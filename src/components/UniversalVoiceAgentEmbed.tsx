@@ -1,6 +1,5 @@
 'use client'
 
-import { useState } from 'react'
 import dynamic from 'next/dynamic'
 import { ExternalLink, Radio } from 'lucide-react'
 import {
@@ -53,8 +52,6 @@ export default function UniversalVoiceAgentEmbed({
   playgroundAppId,
   onCallEnded,
 }: UniversalVoiceAgentEmbedProps) {
-  const [vapiViewMode, setVapiViewMode] = useState<'native' | 'share'>('native')
-
   const effectiveHint: VoicePlatformHint =
     platformHint !== 'auto'
       ? platformHint
@@ -94,61 +91,34 @@ export default function UniversalVoiceAgentEmbed({
       (defaultVapiPublicKey || '').trim() ||
       undefined
 
-    const canShowShareIframe = Boolean(parsed.isShareUrl && parsed.rawUrl)
-    const safeShareHref = parsed.rawUrl ? sanitizeHref(parsed.rawUrl, '') : ''
+    const safeShareHref = parsed.isShareUrl && parsed.rawUrl ? sanitizeHref(parsed.rawUrl, '') : ''
 
     return (
       <div className="space-y-3">
-        {canShowShareIframe && safeShareHref && (
-          <div className="w-full max-w-2xl mx-auto flex items-center justify-between gap-2 text-xs">
+        {safeShareHref && (
+          <div className="w-full max-w-2xl mx-auto flex items-center justify-between gap-2 text-xs px-1">
             <div className="inline-flex items-center gap-1.5 text-gray-500 dark:text-gray-400">
               <Radio className="w-3.5 h-3.5 text-blue-500" />
-              <span>Vapi.ai Live Agent</span>
+              <span>Vapi.ai Live Agent (Native WebRTC)</span>
             </div>
-            <div className="inline-flex rounded-lg border border-black/10 dark:border-white/10 bg-black/5 dark:bg-white/5 p-0.5">
-              <button
-                type="button"
-                onClick={() => setVapiViewMode('native')}
-                className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
-                  vapiViewMode === 'native'
-                    ? 'bg-white dark:bg-zinc-800 text-black dark:text-white shadow-sm'
-                    : 'text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white'
-                }`}
-              >
-                Native Console
-              </button>
-              <button
-                type="button"
-                onClick={() => setVapiViewMode('share')}
-                className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
-                  vapiViewMode === 'share'
-                    ? 'bg-white dark:bg-zinc-800 text-black dark:text-white shadow-sm'
-                    : 'text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white'
-                }`}
-              >
-                Vapi Widget
-              </button>
-            </div>
+            <a
+              href={safeShareHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-gray-500 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+            >
+              <span>Open on Vapi</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
           </div>
         )}
 
-        {vapiViewMode === 'share' && canShowShareIframe && safeShareHref ? (
-          <div className="w-full max-w-2xl mx-auto h-[540px] sm:h-[600px] rounded-2xl overflow-hidden border border-black/10 dark:border-white/10 shadow-sm bg-white dark:bg-black">
-            <iframe
-              src={safeShareHref}
-              title={`${agentRole} Vapi Demo`}
-              className="w-full h-full border-0"
-              allow="microphone; camera; display-capture; autoplay; clipboard-read; clipboard-write"
-            />
-          </div>
-        ) : (
-          <WebRTCVoiceDemo
-            agentRole={agentRole}
-            vapiAgentId={parsed.agentId}
-            apiKey={resolvedPublicKey}
-            onCallEnded={onCallEnded}
-          />
-        )}
+        <WebRTCVoiceDemo
+          agentRole={agentRole}
+          vapiAgentId={parsed.agentId}
+          apiKey={resolvedPublicKey}
+          onCallEnded={onCallEnded}
+        />
       </div>
     )
   }
