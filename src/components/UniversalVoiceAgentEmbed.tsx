@@ -72,16 +72,53 @@ export default function UniversalVoiceAgentEmbed({
     )
   }
 
-  if (parsed.platform === 'retell' && parsed.agentId) {
-    return (
-      <RetellVoiceDemo
-        agentRole={agentRole}
-        projectId={projectId}
-        playgroundAppId={playgroundAppId}
-        agentId={parsed.agentId}
-        onCallEnded={onCallEnded}
-      />
-    )
+  if (parsed.platform === 'retell') {
+    // Public Retell Shared Voice Orb links (https://agent.retellai.com/orb/agent_...?token=...)
+    // embed cleanly inline with zero Retell Secret API key required!
+    if (parsed.isShareUrl && parsed.rawUrl) {
+      const safeOrbSrc = sanitizeHref(parsed.rawUrl, '')
+      if (safeOrbSrc) {
+        return (
+          <div className="w-full max-w-2xl mx-auto space-y-2">
+            <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 px-1">
+              <div className="inline-flex items-center gap-1.5">
+                <Radio className="w-3.5 h-3.5 text-emerald-500" />
+                <span>Retell AI Live Voice Orb</span>
+              </div>
+              <a
+                href={safeOrbSrc}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+              >
+                <span>Open in new tab</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+            <div className="w-full h-[540px] sm:h-[600px] rounded-2xl overflow-hidden border border-black/10 dark:border-white/10 shadow-sm bg-white dark:bg-black">
+              <iframe
+                src={safeOrbSrc}
+                title={`${agentRole} Retell AI Voice Orb`}
+                className="w-full h-full border-0"
+                allow="microphone; camera; display-capture; autoplay; clipboard-read; clipboard-write"
+              />
+            </div>
+          </div>
+        )
+      }
+    }
+
+    if (parsed.agentId) {
+      return (
+        <RetellVoiceDemo
+          agentRole={agentRole}
+          projectId={projectId}
+          playgroundAppId={playgroundAppId}
+          agentId={parsed.agentId}
+          onCallEnded={onCallEnded}
+        />
+      )
+    }
   }
 
   if (parsed.platform === 'vapi' && parsed.agentId) {

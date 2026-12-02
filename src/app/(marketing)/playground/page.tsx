@@ -168,7 +168,9 @@ export default function Playground() {
                                         {detectedMeta.platform === 'elevenlabs'
                                             ? 'ElevenLabs ConvAI'
                                             : detectedMeta.platform === 'retell'
-                                            ? 'Retell WebRTC'
+                                            ? detectedMeta.isShareUrl
+                                                ? 'Retell Voice Orb'
+                                                : 'Retell WebRTC'
                                             : detectedMeta.platform === 'vapi'
                                             ? 'Vapi WebRTC'
                                             : 'Interactive Embed'}

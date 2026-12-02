@@ -219,7 +219,9 @@ export function PlaygroundForm({ initialData }: PlaygroundFormProps) {
                 </div>
                 {detected.platform === 'retell' && (
                   <span className="opacity-85">
-                    Uses your Retell Secret Key from Admin → Settings
+                    {detected.isShareUrl
+                      ? 'Embeds directly inline — no Retell API key needed'
+                      : 'Uses your Retell Secret Key from Admin → Settings'}
                   </span>
                 )}
                 {detected.platform === 'elevenlabs' && (

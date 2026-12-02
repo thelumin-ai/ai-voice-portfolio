@@ -54,11 +54,22 @@ test('parseVoiceAgentInput extracts Vapi shareKey, assistantId, dashboard URLs, 
   assert.ok(canonical.includes('assistantId=087efbdc-3fcf-4329-a12e-819eb64d3882'))
 })
 
-test('parseVoiceAgentInput extracts Retell URLs, raw Retell agent IDs, and custom iframes', () => {
+test('parseVoiceAgentInput extracts Retell shared orb links intact, raw Retell agent IDs, and custom iframes', () => {
+  const sharedOrbUrl =
+    'https://agent.retellai.com/orb/agent_3eaac0e3a35852d8cdd2a11f45?token=9ba92ae1b10d95c7ba70a3d9c75b87e7'
+  const retellOrb = parseVoiceAgentInput(sharedOrbUrl)
+  assert.equal(retellOrb.platform, 'retell')
+  assert.equal(retellOrb.isShareUrl, true)
+  assert.equal(retellOrb.agentId, 'agent_3eaac0e3a35852d8cdd2a11f45')
+  assert.equal(retellOrb.rawUrl, sharedOrbUrl)
+  assert.equal(buildCanonicalVoiceEmbedUrl(sharedOrbUrl, 'auto'), sharedOrbUrl)
+  assert.equal(buildCanonicalVoiceEmbedUrl(sharedOrbUrl, 'retell'), sharedOrbUrl)
+
   const retellUrl = parseVoiceAgentInput(
     'https://dashboard.retellai.com/agents/agent_a1b2c3d4e5f60718293a4b5c'
   )
   assert.equal(retellUrl.platform, 'retell')
+  assert.equal(retellUrl.isShareUrl, false)
   assert.equal(retellUrl.agentId, 'agent_a1b2c3d4e5f60718293a4b5c')
 
   const retellRaw = parseVoiceAgentInput('agent_a1b2c3d4e5f60718293a4b5c', 'retell')

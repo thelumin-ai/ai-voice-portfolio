@@ -169,7 +169,9 @@ export function parseVoiceAgentInput(
         }
       }
 
-      // 4c. Retell AI URLs (e.g. https://dashboard.retellai.com/agents/agent_...)
+      // 4c. Retell AI URLs
+      // Public shareable Voice Orb links (https://agent.retellai.com/orb/agent_...?token=...)
+      // work directly inline in an iframe with zero Retell API key required!
       if (host === 'retellai.com' || host.endsWith('.retellai.com')) {
         const queryAgentId =
           url.searchParams.get('agent_id') ||
@@ -180,11 +182,27 @@ export function parseVoiceAgentInput(
           segments.find((s) => s.startsWith('agent_')) ||
           (segments.length > 0 ? segments[segments.length - 1] : '')
         const agentId = sanitizeAgentIdentifier(queryAgentId || agentSeg)
+        const isRetellShareOrb =
+          host === 'agent.retellai.com' ||
+          url.pathname.toLowerCase().includes('/orb/') ||
+          Boolean(url.searchParams.get('token'))
+
+        if (isRetellShareOrb) {
+          return {
+            platform: 'retell',
+            agentId,
+            rawUrl: trimmed,
+            isShareUrl: true,
+            label: 'Retell AI Shared Orb (No API Key Needed)',
+          }
+        }
+
         if (agentId) {
           return {
             platform: 'retell',
             agentId,
             rawUrl: trimmed,
+            isShareUrl: false,
             label: 'Retell AI Voice Agent',
           }
         }
@@ -280,8 +298,14 @@ export function buildCanonicalVoiceEmbedUrl(
   if (parsed.platform === 'elevenlabs' && parsed.agentId) {
     return `https://elevenlabs.io/app/talk-to?agent_id=${encodeURIComponent(parsed.agentId)}`
   }
-  if (parsed.platform === 'retell' && parsed.agentId) {
-    return `https://dashboard.retellai.com/agents/${encodeURIComponent(parsed.agentId)}`
+  if (parsed.platform === 'retell') {
+    // Always preserve Retell's public shared orb URL (with its ?token=...) intact!
+    if (parsed.isShareUrl && parsed.rawUrl) {
+      return parsed.rawUrl
+    }
+    if (parsed.agentId) {
+      return `https://dashboard.retellai.com/agents/${encodeURIComponent(parsed.agentId)}`
+    }
   }
   if (parsed.platform === 'vapi' && parsed.agentId) {
     const pk = (vapiPublicKeyOverride || parsed.publicKey || '').trim()
