@@ -4,13 +4,18 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
-import { CheckCircle2, Info, Radio } from 'lucide-react'
+import { CheckCircle2, Info, Radio, Search } from 'lucide-react'
 import { playgroundAppSchema, PlaygroundAppFormValues } from '@/lib/validations/playground'
 import {
   buildCanonicalVoiceEmbedUrl,
   parseVoiceAgentInput,
   type VoicePlatformHint,
 } from '@/lib/voiceAgentUrl'
+import {
+  PLAYGROUND_ICON_CHOICES,
+  resolvePlaygroundIconName,
+} from '@/lib/playgroundIcons'
+import { PlaygroundIcon } from '@/components/PlaygroundIcon'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { useAdminToast } from '@/components/admin/AdminToast'
@@ -26,6 +31,7 @@ export function PlaygroundForm({ initialData }: PlaygroundFormProps) {
   const toast = useAdminToast()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [iconQuery, setIconQuery] = useState('')
 
   const initialParsed = parseVoiceAgentInput(initialData?.embed_url || '')
   const [platformHint, setPlatformHint] = useState<VoicePlatformHint>(
@@ -45,6 +51,12 @@ export function PlaygroundForm({ initialData }: PlaygroundFormProps) {
       ? initialData.status
       : 'published'
 
+  const initialIcon = initialData?.icon_name
+    ? resolvePlaygroundIconName(initialData.icon_name, initialData.category, initialData.title)
+    : initialData?.id
+    ? resolvePlaygroundIconName('', initialData.category, initialData.title)
+    : 'Bot'
+
   const form = useForm<PlaygroundAppFormValues>({
     resolver: zodResolver(playgroundAppSchema),
     defaultValues: {
@@ -52,6 +64,7 @@ export function PlaygroundForm({ initialData }: PlaygroundFormProps) {
       title: initialData?.title ?? '',
       description: initialData?.description ?? '',
       category: initialData?.category ?? '',
+      icon_name: initialIcon,
       embed_url: initialData?.embed_url ?? '',
       status: normalizedStatus,
       display_order: typeof initialData?.display_order === 'number' ? initialData.display_order : 0,
@@ -59,7 +72,18 @@ export function PlaygroundForm({ initialData }: PlaygroundFormProps) {
   })
 
   const rawEmbedValue = form.watch('embed_url') || ''
+  const selectedIconName = form.watch('icon_name') || 'Bot'
   const detected = parseVoiceAgentInput(rawEmbedValue, platformHint)
+
+  const normalizedIconSearch = iconQuery.trim().toLowerCase()
+  const visibleIcons = normalizedIconSearch
+    ? PLAYGROUND_ICON_CHOICES.filter(
+        (choice) =>
+          choice.label.toLowerCase().includes(normalizedIconSearch) ||
+          choice.name.toLowerCase().includes(normalizedIconSearch) ||
+          choice.keywords.some((kw) => kw.includes(normalizedIconSearch))
+      )
+    : PLAYGROUND_ICON_CHOICES
 
   const onSubmit = async (values: PlaygroundAppFormValues) => {
     setIsSubmitting(true)
@@ -72,6 +96,7 @@ export function PlaygroundForm({ initialData }: PlaygroundFormProps) {
 
       const payload: PlaygroundAppFormValues = {
         ...values,
+        icon_name: values.icon_name || 'Bot',
         embed_url: canonicalEmbedUrl,
       }
 
@@ -154,6 +179,67 @@ export function PlaygroundForm({ initialData }: PlaygroundFormProps) {
             )}
           </div>
 
+          {/* Visual Agent Icon Picker */}
+          <div className="rounded-xl border border-adm-border bg-adm-surface-2/40 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="h-9 w-9 rounded-lg bg-adm-accent-soft border border-adm-accent/30 text-adm-accent flex items-center justify-center shrink-0">
+                  <PlaygroundIcon name={selectedIconName} className="w-5 h-5" />
+                </div>
+                <div>
+                  <span className="block text-sm font-semibold text-adm-text">
+                    Agent Icon
+                  </span>
+                  <span className="text-xs text-adm-muted">
+                    Selected:{' '}
+                    <strong className="text-adm-text">
+                      {PLAYGROUND_ICON_CHOICES.find((c) => c.name === selectedIconName)?.label ||
+                        selectedIconName}
+                    </strong>
+                  </span>
+                </div>
+              </div>
+
+              <div className="relative w-full sm:w-52">
+                <Search className="w-3.5 h-3.5 text-adm-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={iconQuery}
+                  onChange={(e) => setIconQuery(e.target.value)}
+                  placeholder="Filter icons..."
+                  aria-label="Filter icons"
+                  className="adm-input pl-8 py-1.5 text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2 max-h-[210px] overflow-y-auto custom-scrollbar pr-1">
+              {visibleIcons.map((choice) => {
+                const isSelected = selectedIconName === choice.name
+                return (
+                  <button
+                    key={choice.name}
+                    type="button"
+                    onClick={() =>
+                      form.setValue('icon_name', choice.name, { shouldValidate: true })
+                    }
+                    className={`flex flex-col items-center justify-center gap-1.5 rounded-xl border p-2.5 text-center transition-all ${
+                      isSelected
+                        ? 'border-adm-accent bg-adm-accent-soft text-adm-accent shadow-sm'
+                        : 'border-adm-border bg-adm-surface text-adm-muted hover:text-adm-text hover:border-adm-accent/40'
+                    }`}
+                  >
+                    <PlaygroundIcon name={choice.name} className="w-4 h-4 shrink-0" />
+                    <span className="text-[11px] font-medium leading-tight truncate w-full">
+                      {choice.label}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+            <input type="hidden" {...form.register('icon_name')} />
+          </div>
+
           {/* Universal Voice Agent Link / Embed Config */}
           <div className="rounded-xl border border-adm-border bg-adm-surface-2/40 p-4 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -183,12 +269,12 @@ export function PlaygroundForm({ initialData }: PlaygroundFormProps) {
                 id="pg-embed-url"
                 {...form.register('embed_url')}
                 className="adm-input font-mono text-xs sm:text-sm"
-                placeholder="Paste ElevenLabs talk-to URL / <elevenlabs-convai>, Vapi share link / UUID, or Retell agent_..."
+                placeholder="Paste ElevenLabs talk-to URL, Retell orb link, Vapi share link / UUID, or agent_..."
               />
               <p className="adm-hint">
-                Examples: <code>https://elevenlabs.io/app/talk-to?agent_id=agent_...</code> •{' '}
-                <code>https://vapi.ai?demo=true&amp;shareKey=...&amp;assistantId=...</code> •{' '}
-                <code>agent_...</code>
+                Examples: <code>https://agent.retellai.com/orb/agent_...?token=...</code> •{' '}
+                <code>https://elevenlabs.io/app/talk-to?agent_id=agent_...</code> •{' '}
+                <code>https://vapi.ai?demo=true&amp;shareKey=...&amp;assistantId=...</code>
               </p>
               {form.formState.errors.embed_url && (
                 <p className="adm-error">{form.formState.errors.embed_url.message}</p>

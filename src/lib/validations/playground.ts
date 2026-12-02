@@ -27,6 +27,7 @@ export const playgroundAppSchema = z.object({
   title: z.string().min(1, 'Title is required'),
   description: z.string().min(1, 'Description is required'),
   category: z.string().min(1, 'Category is required'),
+  icon_name: z.string().trim().max(40).optional().or(z.literal('')),
   embed_url: optionalVoiceEmbedOrUrlSchema,
   status: z.enum(['published', 'draft', 'archived']),
   display_order: z.number().int(),

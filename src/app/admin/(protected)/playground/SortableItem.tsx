@@ -3,10 +3,11 @@
 import React, { useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { GripVertical, Edit, PlayCircle, Trash2 } from 'lucide-react'
+import { GripVertical, Edit, Trash2 } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
+import { PlaygroundIcon } from '@/components/PlaygroundIcon'
 import { AdminConfirmDialog, AdminStatusBadge } from '@/components/admin/AdminStates'
 import { useAdminToast } from '@/components/admin/AdminToast'
 import { deletePlaygroundApp } from './actions'
@@ -16,6 +17,7 @@ export interface PlaygroundItem {
   title?: string | null
   description?: string | null
   category?: string | null
+  icon_name?: string | null
   status?: string | null
   display_order?: number | null
 }
@@ -100,7 +102,12 @@ export function SortableItem({
             </button>
 
             <div className="w-10 h-10 rounded-lg border border-adm-border bg-adm-accent-soft text-adm-accent flex items-center justify-center shrink-0">
-              <PlayCircle className="h-5 w-5" />
+              <PlaygroundIcon
+                name={item.icon_name}
+                category={item.category}
+                title={item.title}
+                className="h-5 w-5"
+              />
             </div>
 
             <div className="min-w-0 flex-1">

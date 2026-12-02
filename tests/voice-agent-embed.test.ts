@@ -5,6 +5,7 @@ import {
   parseVoiceAgentInput,
 } from '../src/lib/voiceAgentUrl.ts'
 import { playgroundAppSchema } from '../src/lib/validations/playground.ts'
+import { resolvePlaygroundIconName } from '../src/lib/playgroundIcons.ts'
 
 test('parseVoiceAgentInput detects ElevenLabs talk-to URLs, dashboard URLs, and widget snippets', () => {
   const fromTalkUrl = parseVoiceAgentInput(
@@ -120,4 +121,11 @@ test('playgroundAppSchema accepts voice agent links/IDs/snippets while rejecting
     }).success,
     false
   )
+})
+
+test('resolvePlaygroundIconName prefers explicit admin-chosen icon and falls back cleanly', () => {
+  assert.equal(resolvePlaygroundIconName('Utensils', 'Real Estate', 'Broker'), 'Utensils')
+  assert.equal(resolvePlaygroundIconName('InvalidIconName', 'Solar', 'Agent'), 'Sun')
+  assert.equal(resolvePlaygroundIconName('', 'Real Estate', 'Agent'), 'Home')
+  assert.equal(resolvePlaygroundIconName('', 'General', 'Custom'), 'Cpu')
 })

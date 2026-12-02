@@ -188,11 +188,14 @@ CREATE TABLE IF NOT EXISTS public.playground_apps (
     title TEXT NOT NULL,
     description TEXT NOT NULL,
     category TEXT NOT NULL,
+    icon_name TEXT,
     embed_url TEXT,
     status TEXT NOT NULL DEFAULT 'published',
     display_order INTEGER NOT NULL DEFAULT 0,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
+
+ALTER TABLE public.playground_apps ADD COLUMN IF NOT EXISTS icon_name TEXT;
 
 ALTER TABLE public.playground_apps ENABLE ROW LEVEL SECURITY;
 
