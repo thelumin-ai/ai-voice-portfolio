@@ -19,6 +19,7 @@ const PUBLIC_SETTING_KEYS = [
   'consultation_link_upwork',
   'consultation_link_fiverr',
   'consultation_link_calendly',
+  'vapi_public_key',
 ] as const
 
 const ALL_SETTING_KEYS = [
@@ -26,6 +27,9 @@ const ALL_SETTING_KEYS = [
   'openai_api_key',
   'anthropic_api_key',
   'gemini_api_key',
+  'openrouter_api_key',
+  'retell_api_key',
+  'elevenlabs_api_key',
 ] as const
 
 function buildSettingsObject(
@@ -47,6 +51,10 @@ function buildSettingsObject(
     openai_api_key: '',
     anthropic_api_key: '',
     gemini_api_key: '',
+    openrouter_api_key: '',
+    vapi_public_key: '',
+    retell_api_key: '',
+    elevenlabs_api_key: '',
   }
 
   rows?.forEach((row) => {
@@ -67,10 +75,14 @@ function buildSettingsObject(
     if (row.setting_key === 'consultation_link_upwork') settingsObj.consultation_link_upwork = String(val || '')
     if (row.setting_key === 'consultation_link_fiverr') settingsObj.consultation_link_fiverr = String(val || '')
     if (row.setting_key === 'consultation_link_calendly') settingsObj.consultation_link_calendly = String(val || '')
+    if (row.setting_key === 'vapi_public_key') settingsObj.vapi_public_key = String(val || '')
     if (includeSecrets) {
       if (row.setting_key === 'openai_api_key') settingsObj.openai_api_key = String(val || '')
       if (row.setting_key === 'anthropic_api_key') settingsObj.anthropic_api_key = String(val || '')
       if (row.setting_key === 'gemini_api_key') settingsObj.gemini_api_key = String(val || '')
+      if (row.setting_key === 'openrouter_api_key') settingsObj.openrouter_api_key = String(val || '')
+      if (row.setting_key === 'retell_api_key') settingsObj.retell_api_key = String(val || '')
+      if (row.setting_key === 'elevenlabs_api_key') settingsObj.elevenlabs_api_key = String(val || '')
     }
   })
 
@@ -162,6 +174,10 @@ export async function updateSiteSettings(data: SettingsFormValues) {
     { setting_key: 'openai_api_key', setting_value: validatedData.openai_api_key || '' },
     { setting_key: 'anthropic_api_key', setting_value: validatedData.anthropic_api_key || '' },
     { setting_key: 'gemini_api_key', setting_value: validatedData.gemini_api_key || '' },
+    { setting_key: 'openrouter_api_key', setting_value: validatedData.openrouter_api_key || '' },
+    { setting_key: 'vapi_public_key', setting_value: validatedData.vapi_public_key || '' },
+    { setting_key: 'retell_api_key', setting_value: validatedData.retell_api_key || '' },
+    { setting_key: 'elevenlabs_api_key', setting_value: validatedData.elevenlabs_api_key || '' },
   ]
 
   for (const update of updates) {

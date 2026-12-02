@@ -30,6 +30,10 @@ export const settingsSchema = z.object({
   openai_api_key: z.string().optional().or(z.literal('')),
   anthropic_api_key: z.string().optional().or(z.literal('')),
   gemini_api_key: z.string().optional().or(z.literal('')),
+  openrouter_api_key: z.string().optional().or(z.literal('')),
+  vapi_public_key: z.string().optional().or(z.literal('')),
+  retell_api_key: z.string().optional().or(z.literal('')),
+  elevenlabs_api_key: z.string().optional().or(z.literal('')),
 })
 
 export type SettingsFormValues = z.infer<typeof settingsSchema>

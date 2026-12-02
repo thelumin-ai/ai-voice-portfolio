@@ -1,25 +1,30 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import dynamic from "next/dynamic";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import { ChevronRight, ShieldCheck, Zap, Activity, Home, Sun, Headphones, PhoneOutgoing, Cpu } from "lucide-react";
 import { getPublishedPlaygroundApps } from "@/app/admin/(protected)/playground/actions";
+import { getSiteSettings } from "@/app/admin/(protected)/settings/actions";
 import { DEFAULT_VAPI_AGENT_ID, VAPI_DEMO_AGENTS } from "@/lib/vapiConfig";
+import { parseVoiceAgentInput } from "@/lib/voiceAgentUrl";
+import UniversalVoiceAgentEmbed from "@/components/UniversalVoiceAgentEmbed";
 
-const WebRTCVoiceDemo = dynamic(() => import("@/components/WebRTCVoiceDemo"), {
-    ssr: false,
-    loading: () => (
-        <div className="w-full max-w-2xl mx-auto h-[540px] sm:h-[600px] rounded-2xl bg-black/5 dark:bg-zinc-900/50 animate-pulse border border-black/10 dark:border-white/10" />
-    ),
-});
+interface PlaygroundAgentItem {
+    id: string;
+    playgroundAppId?: string;
+    agentInput: string;
+    name: string;
+    category?: string;
+    icon: typeof Home;
+    desc: string;
+}
 
-const defaultAgentConfigs = [
-    { id: "real-estate", vapiAgentId: VAPI_DEMO_AGENTS.realEstate, name: "Real Estate Agent", icon: Home, desc: "Qualifies buyers/sellers and books property walkthroughs." },
-    { id: "solar", vapiAgentId: VAPI_DEMO_AGENTS.solar, name: "Solar Sales Agent", icon: Sun, desc: "Verifies homeownership and estimates utility bills." },
-    { id: "support", vapiAgentId: VAPI_DEMO_AGENTS.support, name: "Customer Support", icon: Headphones, desc: "Answers basic business and routing questions." },
-    { id: "cold-caller", vapiAgentId: VAPI_DEMO_AGENTS.coldCaller, name: "Cold Calling AI", icon: PhoneOutgoing, desc: "Aggressive outbound dialing and objection handling." }
+const defaultAgentConfigs: PlaygroundAgentItem[] = [
+    { id: "real-estate", agentInput: VAPI_DEMO_AGENTS.realEstate, name: "Real Estate Agent", category: "Real Estate", icon: Home, desc: "Qualifies buyers/sellers and books property walkthroughs." },
+    { id: "solar", agentInput: VAPI_DEMO_AGENTS.solar, name: "Solar Sales Agent", category: "Solar", icon: Sun, desc: "Verifies homeownership and estimates utility bills." },
+    { id: "support", agentInput: VAPI_DEMO_AGENTS.support, name: "Customer Support", category: "Support", icon: Headphones, desc: "Answers basic business and routing questions." },
+    { id: "cold-caller", agentInput: VAPI_DEMO_AGENTS.coldCaller, name: "Cold Calling AI", category: "Outbound Sales", icon: PhoneOutgoing, desc: "Aggressive outbound dialing and objection handling." }
 ];
 
 function resolveCategoryIcon(category?: string) {
@@ -31,25 +36,11 @@ function resolveCategoryIcon(category?: string) {
     return Cpu;
 }
 
-function extractVapiAgentId(rawId: string): string {
-    if (rawId.includes('vapi.ai')) {
-        try {
-            const url = new URL(rawId);
-            const queryId = url.searchParams.get('id') || url.searchParams.get('assistantId');
-            if (queryId) return queryId;
-            const pathId = url.pathname.split('/').filter(Boolean).pop();
-            if (pathId) return pathId;
-        } catch {
-            return rawId.split('/').pop() || rawId;
-        }
-    }
-    return rawId;
-}
-
 export default function Playground() {
-    const [agentConfigs, setAgentConfigs] = useState(defaultAgentConfigs);
+    const [agentConfigs, setAgentConfigs] = useState<PlaygroundAgentItem[]>(defaultAgentConfigs);
     const [selectedAgentId, setSelectedAgentId] = useState(defaultAgentConfigs[0].id);
     const [showConsultPopup, setShowConsultPopup] = useState(false);
+    const [vapiPublicKey, setVapiPublicKey] = useState<string>("");
     const [consultationLink, setConsultationLink] = useState("https://www.upwork.com/services/product/development-it-abimbola-1889268991195383021");
 
     useEffect(() => {
@@ -62,15 +53,27 @@ export default function Playground() {
                 const link = parent?.getAttribute('data-consultation-link');
                 if (active && link) setConsultationLink(link);
 
-                const { data } = await getPublishedPlaygroundApps();
-                if (active && data && data.length > 0) {
-                    const mapped = data.map((app: { id: string; title: string; description: string; category?: string; embed_url?: string }) => ({
-                        id: app.id,
-                        vapiAgentId: app.embed_url || DEFAULT_VAPI_AGENT_ID,
-                        name: app.title,
-                        icon: resolveCategoryIcon(app.category || app.title),
-                        desc: app.description,
-                    }));
+                const [{ data: apps }, { data: settings }] = await Promise.all([
+                    getPublishedPlaygroundApps(),
+                    getSiteSettings(),
+                ]);
+
+                if (active && settings?.vapi_public_key) {
+                    setVapiPublicKey(settings.vapi_public_key);
+                }
+
+                if (active && apps && apps.length > 0) {
+                    const mapped: PlaygroundAgentItem[] = apps.map(
+                        (app: { id: string; title: string; description: string; category?: string; embed_url?: string }) => ({
+                            id: app.id,
+                            playgroundAppId: app.id,
+                            agentInput: app.embed_url || DEFAULT_VAPI_AGENT_ID,
+                            name: app.title,
+                            category: app.category || "",
+                            icon: resolveCategoryIcon(app.category || app.title),
+                            desc: app.description,
+                        })
+                    );
                     setAgentConfigs(mapped);
                     setSelectedAgentId(mapped[0].id);
                 }
@@ -88,6 +91,11 @@ export default function Playground() {
     const selectedAgent = useMemo(
         () => agentConfigs.find((a) => a.id === selectedAgentId) || agentConfigs[0],
         [agentConfigs, selectedAgentId]
+    );
+
+    const detectedMeta = useMemo(
+        () => parseVoiceAgentInput(selectedAgent.agentInput),
+        [selectedAgent.agentInput]
     );
 
     return (
@@ -116,7 +124,7 @@ export default function Playground() {
                         transition={{ delay: 0.1 }}
                         className="text-xl text-gray-600 dark:text-gray-400 transition-colors duration-300"
                     >
-                        Experience ultra-low latency voice AI in real-time. Select an agent profile below and click &apos;Start Call&apos;. Ensure your microphone is enabled.
+                        Experience ultra-low latency voice AI across ElevenLabs, Vapi, and Retell directly in your browser. Select an agent below and click &apos;Start Call&apos;.
                     </motion.p>
                 </div>
 
@@ -141,6 +149,9 @@ export default function Playground() {
                                         <agent.icon className={`w-5 h-5 mr-3 shrink-0 ${selectedAgent.id === agent.id ? 'text-blue-600 dark:text-blue-400' : ''}`} />
                                         <div className="min-w-0">
                                             <div className="font-medium text-sm truncate">{agent.name}</div>
+                                            {agent.desc && (
+                                                <div className="text-[11px] opacity-70 truncate mt-0.5">{agent.desc}</div>
+                                            )}
                                         </div>
                                     </button>
                                 ))}
@@ -152,12 +163,20 @@ export default function Playground() {
                             <h2 className="text-gray-500 dark:text-gray-400 font-semibold mb-4 uppercase tracking-wider text-xs transition-colors duration-300">System Metrics</h2>
                             <div className="space-y-4">
                                 <div className="flex justify-between items-center text-sm gap-2">
-                                    <span className="text-gray-600 dark:text-gray-400 flex items-center transition-colors duration-300"><Zap className="w-3 h-3 mr-2 shrink-0" /> Latency</span>
-                                    <span className="text-green-600 dark:text-green-400 font-mono transition-colors duration-300">~400ms</span>
+                                    <span className="text-gray-600 dark:text-gray-400 flex items-center transition-colors duration-300"><Zap className="w-3 h-3 mr-2 shrink-0" /> Engine</span>
+                                    <span className="text-blue-600 dark:text-blue-400 font-medium text-xs truncate">
+                                        {detectedMeta.platform === 'elevenlabs'
+                                            ? 'ElevenLabs ConvAI'
+                                            : detectedMeta.platform === 'retell'
+                                            ? 'Retell WebRTC'
+                                            : detectedMeta.platform === 'vapi'
+                                            ? 'Vapi WebRTC'
+                                            : 'Interactive Embed'}
+                                    </span>
                                 </div>
                                 <div className="flex justify-between items-center text-sm gap-2">
-                                    <span className="text-gray-600 dark:text-gray-400 flex items-center transition-colors duration-300"><Activity className="w-3 h-3 mr-2 shrink-0" /> STT Engine</span>
-                                    <span className="text-black dark:text-white transition-colors duration-300">Deepgram Nova-2</span>
+                                    <span className="text-gray-600 dark:text-gray-400 flex items-center transition-colors duration-300"><Activity className="w-3 h-3 mr-2 shrink-0" /> Latency</span>
+                                    <span className="text-green-600 dark:text-green-400 font-mono transition-colors duration-300">~400ms</span>
                                 </div>
                                 <div className="flex justify-between items-center text-sm gap-2">
                                     <span className="text-gray-600 dark:text-gray-400 flex items-center transition-colors duration-300"><ShieldCheck className="w-3 h-3 mr-2 shrink-0" /> Security</span>
@@ -167,24 +186,16 @@ export default function Playground() {
                         </div>
                     </div>
 
-                    {/* Center Console - WebRTC Demo or Iframe */}
+                    {/* Center Console - Universal ElevenLabs / Vapi / Retell / Iframe Demo */}
                     <div className="lg:col-span-3">
-                        {selectedAgent.vapiAgentId.startsWith('http') && !selectedAgent.vapiAgentId.includes('vapi.ai') ? (
-                            <div className="w-full h-[600px] rounded-2xl overflow-hidden border border-black/10 dark:border-white/10 shadow-sm bg-white dark:bg-black">
-                                <iframe
-                                    src={selectedAgent.vapiAgentId}
-                                    title={selectedAgent.name}
-                                    className="w-full h-full border-0"
-                                    allow="microphone; camera; display-capture; autoplay; clipboard-read; clipboard-write"
-                                />
-                            </div>
-                        ) : (
-                            <WebRTCVoiceDemo
-                                agentRole={selectedAgent.name}
-                                vapiAgentId={extractVapiAgentId(selectedAgent.vapiAgentId)}
-                                onCallEnded={() => setShowConsultPopup(true)}
-                            />
-                        )}
+                        <UniversalVoiceAgentEmbed
+                            agentInput={selectedAgent.agentInput}
+                            agentRole={selectedAgent.name}
+                            categoryHint={selectedAgent.category}
+                            playgroundAppId={selectedAgent.playgroundAppId}
+                            defaultVapiPublicKey={vapiPublicKey}
+                            onCallEnded={() => setShowConsultPopup(true)}
+                        />
 
                         <div className="mt-8 bg-blue-100 dark:bg-blue-900/10 border border-blue-500/20 rounded-xl p-6 text-center lg:hidden block transition-colors duration-300">
                             <p className="text-gray-700 dark:text-gray-300 mb-4 transition-colors duration-300">Want this exact system deployed into your business?</p>

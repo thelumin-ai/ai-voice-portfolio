@@ -46,6 +46,10 @@ export function SettingsForm({ initialData }: { initialData: SettingsFormValues 
       openai_api_key: initialData.openai_api_key ?? '',
       anthropic_api_key: initialData.anthropic_api_key ?? '',
       gemini_api_key: initialData.gemini_api_key ?? '',
+      openrouter_api_key: initialData.openrouter_api_key ?? '',
+      vapi_public_key: initialData.vapi_public_key ?? '',
+      retell_api_key: initialData.retell_api_key ?? '',
+      elevenlabs_api_key: initialData.elevenlabs_api_key ?? '',
     },
   })
 
@@ -372,6 +376,75 @@ export function SettingsForm({ initialData }: { initialData: SettingsFormValues 
               className="adm-input"
               placeholder="AIzaSy..."
             />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="set-openrouter" className="adm-label">
+              OpenRouter API Key (Optional — Perplexity, DeepSeek, Grok, Llama)
+            </label>
+            <input
+              id="set-openrouter"
+              {...form.register('openrouter_api_key')}
+              type="password"
+              className="adm-input"
+              placeholder="sk-or-v1-..."
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Voice AI Platform Keys */}
+      <Card id="voice-platform-keys">
+        <CardHeader>
+          <CardTitle>Voice AI Platform Keys (Playground &amp; Portfolio)</CardTitle>
+          <CardDescription>
+            Connect your own Vapi, Retell AI, and ElevenLabs accounts so pasted agent links and IDs work natively inside your website.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4 max-w-2xl">
+          <div className="space-y-1.5">
+            <label htmlFor="set-vapi-pk" className="adm-label">
+              Vapi Public Key
+            </label>
+            <input
+              id="set-vapi-pk"
+              {...form.register('vapi_public_key')}
+              type="text"
+              className="adm-input font-mono text-sm"
+              placeholder="e.g. f34943b9-1b82-42e4-9d69-..."
+            />
+            <p className="adm-hint">
+              Your publishable Vapi Public Key from Vapi Dashboard → API Keys. Used when embedding your Vapi assistants.
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="set-retell-key" className="adm-label">
+              Retell Secret API Key
+            </label>
+            <input
+              id="set-retell-key"
+              {...form.register('retell_api_key')}
+              type="password"
+              className="adm-input"
+              placeholder="key_..."
+            />
+            <p className="adm-hint">
+              Stays strictly on the server to mint temporary Retell WebRTC access tokens for your published Playground &amp; Portfolio agents.
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="set-elevenlabs-key" className="adm-label">
+              ElevenLabs API Key (Optional — Required Only for Private Agents)
+            </label>
+            <input
+              id="set-elevenlabs-key"
+              {...form.register('elevenlabs_api_key')}
+              type="password"
+              className="adm-input"
+              placeholder="sk_..."
+            />
+            <p className="adm-hint">
+              Public ElevenLabs agents work without a key. Add your key only if your agents require signed URL authentication.
+            </p>
           </div>
         </CardContent>
       </Card>

@@ -139,6 +139,10 @@ export interface SiteSettingsRecord {
   openai_api_key?: string
   anthropic_api_key?: string
   gemini_api_key?: string
+  openrouter_api_key?: string
+  vapi_public_key?: string
+  retell_api_key?: string
+  elevenlabs_api_key?: string
 }
 
 export interface DashboardRecentLead {

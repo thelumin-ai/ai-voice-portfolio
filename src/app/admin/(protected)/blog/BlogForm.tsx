@@ -9,6 +9,7 @@ import { blogPostSchema, BlogPostFormValues } from '@/lib/validations/blog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { AdminImageUpload } from '@/components/admin/AdminImageUpload'
+import { BlogAiStudio, type GeneratedBlogDraft } from '@/components/admin/BlogAiStudio'
 import { useAdminToast } from '@/components/admin/AdminToast'
 import { createClient } from '@/lib/supabase/client'
 import { getErrorMessage } from '@/lib/errors'
@@ -28,11 +29,6 @@ export function BlogForm({ initialData }: BlogFormProps) {
   const supabase = createClient()
 
   const [showAiWriter, setShowAiWriter] = useState(false)
-  const [aiPrompt, setAiPrompt] = useState('')
-  const [aiProvider, setAiProvider] = useState('openai')
-  const [aiContentType, setAiContentType] = useState('SEO Article')
-  const [isGenerating, setIsGenerating] = useState(false)
-  const [aiError, setAiError] = useState<string | null>(null)
 
   const [showImageAi, setShowImageAi] = useState(false)
   const [imageAiPrompt, setImageAiPrompt] = useState('')
@@ -70,43 +66,23 @@ export function BlogForm({ initialData }: BlogFormProps) {
     }
   }
 
-  const handleGenerateAI = async () => {
-    if (!aiPrompt.trim()) {
-      setAiError('Please enter a prompt')
-      return
+  const handleDraftGenerated = (draft: GeneratedBlogDraft) => {
+    if (draft.title) form.setValue('title', draft.title, { shouldValidate: true })
+    if (draft.slug) {
+      form.setValue('slug', draft.slug, { shouldValidate: true })
+      setSlugManuallyEdited(true)
     }
-
-    setIsGenerating(true)
-    setAiError(null)
-
-    try {
-      const promptToSend = `Write a ${aiContentType} about: ${aiPrompt}. Ensure it is highly SEO optimized.`
-      const response = await fetch('/api/generate-blog', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: promptToSend, provider: aiProvider }),
-      })
-
-      const data = await response.json()
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to generate')
-      }
-
-      if (data.title) form.setValue('title', data.title, { shouldValidate: true })
-      if (data.slug) {
-        form.setValue('slug', data.slug, { shouldValidate: true })
-        setSlugManuallyEdited(true)
-      }
-      if (data.excerpt) form.setValue('excerpt', data.excerpt, { shouldValidate: true })
-      if (data.content) form.setValue('content', data.content, { shouldValidate: true })
-
-      setShowAiWriter(false)
-      toast.success('AI draft generated')
-    } catch (err: unknown) {
-      setAiError(getErrorMessage(err, 'Failed to generate'))
-    } finally {
-      setIsGenerating(false)
+    if (draft.excerpt) form.setValue('excerpt', draft.excerpt, { shouldValidate: true })
+    if (draft.content) form.setValue('content', draft.content, { shouldValidate: true })
+    if (draft.coverImagePrompt) {
+      setImageAiPrompt(draft.coverImagePrompt)
     }
+    setShowAiWriter(false)
+    toast.success(
+      draft.modelUsed
+        ? `News-grounded draft generated with ${draft.modelUsed}`
+        : 'AI draft generated'
+    )
   }
 
   const handleGenerateCoverImage = async () => {
@@ -255,68 +231,10 @@ export function BlogForm({ initialData }: BlogFormProps) {
             </div>
 
             {showAiWriter && (
-              <div className="p-4 bg-adm-accent-soft border border-adm-accent/30 rounded-xl space-y-4">
-                <div className="flex flex-wrap justify-between items-center gap-3">
-                  <h4 className="text-sm font-semibold text-adm-text flex items-center gap-2">
-                    <Bot className="w-4 h-4 text-adm-accent" />
-                    Generate Draft with AI
-                  </h4>
-                  <div className="flex flex-wrap gap-2">
-                    <select
-                      value={aiContentType}
-                      onChange={(e) => setAiContentType(e.target.value)}
-                      className="adm-input w-auto"
-                    >
-                      <option value="SEO Article">SEO Article</option>
-                      <option value="Case Study">Case Study</option>
-                      <option value="How-To Guide">How-To Guide</option>
-                      <option value="Thought Leadership">Thought Leadership</option>
-                    </select>
-                    <select
-                      value={aiProvider}
-                      onChange={(e) => setAiProvider(e.target.value)}
-                      className="adm-input w-auto"
-                    >
-                      <option value="openai">OpenAI (GPT-4o)</option>
-                      <option value="anthropic">Anthropic (Claude 3 Opus)</option>
-                      <option value="gemini">Google (Gemini 2.5 Flash)</option>
-                    </select>
-                  </div>
-                </div>
-                <textarea
-                  value={aiPrompt}
-                  onChange={(e) => setAiPrompt(e.target.value)}
-                  placeholder="Describe the topic, target audience, and key takeaways..."
-                  className="adm-input"
-                  rows={3}
-                />
-                {aiError && <p className="adm-error">{aiError}</p>}
-                <div className="flex justify-end gap-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setShowAiWriter(false)}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={handleGenerateAI}
-                    disabled={isGenerating}
-                  >
-                    {isGenerating ? (
-                      <>
-                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                        Generating...
-                      </>
-                    ) : (
-                      'Generate Post'
-                    )}
-                  </Button>
-                </div>
-              </div>
+              <BlogAiStudio
+                onDraftGenerated={handleDraftGenerated}
+                onClose={() => setShowAiWriter(false)}
+              />
             )}
 
             <textarea

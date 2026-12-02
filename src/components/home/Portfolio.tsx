@@ -5,25 +5,13 @@ import { PlayCircle, X, ArrowRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import dynamic from "next/dynamic";
 import { getPublicPortfolioProjects } from "@/app/admin/(protected)/portfolio/actions";
+import { getSiteSettings } from "@/app/admin/(protected)/settings/actions";
 import { sanitizeHref } from "@/lib/url";
 import { DEFAULT_VAPI_AGENT_ID } from "@/lib/vapiConfig";
 import type { PortfolioMediaFile, PortfolioMetric, PortfolioProject } from "@/lib/types";
-
-const WebRTCVoiceDemo = dynamic(() => import("@/components/WebRTCVoiceDemo"), {
-    ssr: false,
-    loading: () => (
-        <div className="w-full max-w-2xl mx-auto h-[540px] sm:h-[600px] rounded-2xl bg-black/5 dark:bg-zinc-900/50 animate-pulse border border-black/10 dark:border-white/10" />
-    ),
-});
-
-const RetellVoiceDemo = dynamic(() => import("@/components/RetellVoiceDemo"), {
-    ssr: false,
-    loading: () => (
-        <div className="w-full max-w-2xl mx-auto h-[540px] sm:h-[600px] rounded-2xl bg-black/5 dark:bg-zinc-900/50 animate-pulse border border-black/10 dark:border-white/10" />
-    ),
-});
+import type { VoicePlatformHint } from "@/lib/voiceAgentUrl";
+import UniversalVoiceAgentEmbed from "@/components/UniversalVoiceAgentEmbed";
 
 const defaultPortfolioItems: PortfolioProject[] = [
     {
@@ -66,11 +54,19 @@ const colorThemes = [
 export default function Portfolio({ showAll = false }: { showAll?: boolean }) {
     const [allItems, setAllItems] = useState<PortfolioProject[]>(defaultPortfolioItems);
     const [selectedProject, setSelectedProject] = useState<PortfolioProject | null>(null);
+    const [vapiPublicKey, setVapiPublicKey] = useState<string>("");
 
     useEffect(() => {
         const fetchPortfolios = async () => {
             try {
-                const published = (await getPublicPortfolioProjects()) as PortfolioProject[];
+                const [publishedRaw, settingsRes] = await Promise.all([
+                    getPublicPortfolioProjects(),
+                    getSiteSettings(),
+                ]);
+                if (settingsRes?.data?.vapi_public_key) {
+                    setVapiPublicKey(settingsRes.data.vapi_public_key);
+                }
+                const published = publishedRaw as PortfolioProject[];
                 if (published && published.length > 0) {
                     if (showAll) {
                         setAllItems(published.map((p, index) => ({
@@ -248,48 +244,30 @@ export default function Portfolio({ showAll = false }: { showAll?: boolean }) {
                                         </div>
                                     )}
 
-                                    {selectedProject.project_type === 'webrtc' && (() => {
+                                    {(selectedProject.project_type === 'webrtc' || selectedProject.project_type === 'iframe') && (() => {
                                         const urlOrId = selectedProject.media_url || DEFAULT_VAPI_AGENT_ID;
-                                        const isVapiShareUrl = urlOrId.includes('vapi.ai') && urlOrId.includes('shareKey=');
-                                        const isRetellPlatform = selectedProject.voice_platform === 'retell';
-
-                                        if (isVapiShareUrl) {
-                                            return (
-                                                <div className="max-w-md mx-auto h-[520px] sm:h-[600px] bg-zinc-100 dark:bg-black rounded-3xl overflow-hidden shadow-2xl border border-black/10 dark:border-white/10 relative">
-                                                    <iframe
-                                                        src={sanitizeHref(urlOrId, 'about:blank')}
-                                                        title={`${selectedProject.title} Vapi Demo`}
-                                                        allow="microphone; camera; display-capture; autoplay; clipboard-read; clipboard-write"
-                                                        className="w-full h-full border-0"
-                                                    />
-                                                </div>
-                                            );
-                                        }
-
-                                        if (isRetellPlatform) {
-                                            return (
-                                                <div className="max-w-2xl mx-auto">
-                                                    <RetellVoiceDemo
-                                                        agentRole={selectedProject.title}
-                                                        projectId={selectedProject.id}
-                                                        agentId={urlOrId}
-                                                    />
-                                                    <p className="text-center text-xs text-gray-500 mt-6 font-medium">
-                                                        Live Retell WebRTC demo. Ensure your microphone is enabled.
-                                                    </p>
-                                                </div>
-                                            );
-                                        }
+                                        const hint: VoicePlatformHint =
+                                            selectedProject.voice_platform === 'elevenlabs'
+                                                ? 'elevenlabs'
+                                                : selectedProject.voice_platform === 'retell'
+                                                ? 'retell'
+                                                : selectedProject.project_type === 'iframe'
+                                                ? 'auto'
+                                                : 'vapi';
 
                                         return (
                                             <div className="max-w-2xl mx-auto">
-                                                <WebRTCVoiceDemo
+                                                <UniversalVoiceAgentEmbed
+                                                    agentInput={urlOrId}
                                                     agentRole={selectedProject.title}
-                                                    vapiAgentId={urlOrId}
+                                                    platformHint={hint}
+                                                    categoryHint={selectedProject.industry_tag}
                                                     apiKey={selectedProject.api_key || undefined}
+                                                    defaultVapiPublicKey={vapiPublicKey}
+                                                    projectId={selectedProject.id}
                                                 />
-                                                <p className="text-center text-xs text-gray-500 mt-6 font-medium">
-                                                    Live WebRTC demo. Ensure your microphone is enabled.
+                                                <p className="text-center text-xs text-gray-500 mt-5 font-medium">
+                                                    Live interactive AI voice demo. Ensure your microphone is enabled.
                                                 </p>
                                             </div>
                                         );

@@ -1,0 +1,112 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  buildCanonicalVoiceEmbedUrl,
+  parseVoiceAgentInput,
+} from '../src/lib/voiceAgentUrl.ts'
+import { playgroundAppSchema } from '../src/lib/validations/playground.ts'
+
+test('parseVoiceAgentInput detects ElevenLabs talk-to URLs, dashboard URLs, and widget snippets', () => {
+  const fromTalkUrl = parseVoiceAgentInput(
+    'https://elevenlabs.io/app/talk-to?agent_id=agent_7101k5zvyjhmfg983brhmhkd98n6'
+  )
+  assert.equal(fromTalkUrl.platform, 'elevenlabs')
+  assert.equal(fromTalkUrl.agentId, 'agent_7101k5zvyjhmfg983brhmhkd98n6')
+
+  const fromDashboard = parseVoiceAgentInput(
+    'https://elevenlabs.io/app/conversational-ai/agents/agent_01jx9k8z2w3q4r5t6y7u8i9o0p'
+  )
+  assert.equal(fromDashboard.platform, 'elevenlabs')
+  assert.equal(fromDashboard.agentId, 'agent_01jx9k8z2w3q4r5t6y7u8i9o0p')
+
+  const fromSnippet = parseVoiceAgentInput(
+    '<elevenlabs-convai agent-id="agent_7101k5zvyjhmfg983brhmhkd98n6" variant="expanded"></elevenlabs-convai>'
+  )
+  assert.equal(fromSnippet.platform, 'elevenlabs')
+  assert.equal(fromSnippet.agentId, 'agent_7101k5zvyjhmfg983brhmhkd98n6')
+})
+
+test('parseVoiceAgentInput extracts Vapi shareKey, assistantId, dashboard URLs, and raw UUIDs', () => {
+  const shareUrl = parseVoiceAgentInput(
+    'https://vapi.ai?demo=true&shareKey=f34943b9-1b82-42e4-9d69-42bf4834b1f7&assistantId=087efbdc-3fcf-4329-a12e-819eb64d3882'
+  )
+  assert.equal(shareUrl.platform, 'vapi')
+  assert.equal(shareUrl.agentId, '087efbdc-3fcf-4329-a12e-819eb64d3882')
+  assert.equal(shareUrl.publicKey, 'f34943b9-1b82-42e4-9d69-42bf4834b1f7')
+  assert.equal(shareUrl.isShareUrl, true)
+
+  const dashUrl = parseVoiceAgentInput(
+    'https://dashboard.vapi.ai/assistants/087efbdc-3fcf-4329-a12e-819eb64d3882'
+  )
+  assert.equal(dashUrl.platform, 'vapi')
+  assert.equal(dashUrl.agentId, '087efbdc-3fcf-4329-a12e-819eb64d3882')
+
+  const rawUuid = parseVoiceAgentInput('087efbdc-3fcf-4329-a12e-819eb64d3882')
+  assert.equal(rawUuid.platform, 'vapi')
+  assert.equal(rawUuid.agentId, '087efbdc-3fcf-4329-a12e-819eb64d3882')
+
+  const canonical = buildCanonicalVoiceEmbedUrl(
+    '087efbdc-3fcf-4329-a12e-819eb64d3882',
+    'vapi',
+    'pk_custom_123'
+  )
+  assert.ok(canonical.includes('shareKey=pk_custom_123'))
+  assert.ok(canonical.includes('assistantId=087efbdc-3fcf-4329-a12e-819eb64d3882'))
+})
+
+test('parseVoiceAgentInput extracts Retell URLs, raw Retell agent IDs, and custom iframes', () => {
+  const retellUrl = parseVoiceAgentInput(
+    'https://dashboard.retellai.com/agents/agent_a1b2c3d4e5f60718293a4b5c'
+  )
+  assert.equal(retellUrl.platform, 'retell')
+  assert.equal(retellUrl.agentId, 'agent_a1b2c3d4e5f60718293a4b5c')
+
+  const retellRaw = parseVoiceAgentInput('agent_a1b2c3d4e5f60718293a4b5c', 'retell')
+  assert.equal(retellRaw.platform, 'retell')
+  assert.equal(retellRaw.agentId, 'agent_a1b2c3d4e5f60718293a4b5c')
+
+  const iframeSnippet = parseVoiceAgentInput(
+    '<iframe src="https://demo.example.com/widget" allow="microphone"></iframe>'
+  )
+  assert.equal(iframeSnippet.platform, 'iframe')
+  assert.equal(iframeSnippet.rawUrl, 'https://demo.example.com/widget')
+})
+
+test('playgroundAppSchema accepts voice agent links/IDs/snippets while rejecting unsafe scripts', () => {
+  const base = {
+    title: 'Solar Agent',
+    description: 'Live qualification demo',
+    category: 'Solar',
+    status: 'published' as const,
+    display_order: 0,
+  }
+
+  assert.equal(
+    playgroundAppSchema.safeParse({
+      ...base,
+      embed_url: 'https://elevenlabs.io/app/talk-to?agent_id=agent_7101k5zvyjhmfg983brhmhkd98n6',
+    }).success,
+    true
+  )
+  assert.equal(
+    playgroundAppSchema.safeParse({
+      ...base,
+      embed_url: '087efbdc-3fcf-4329-a12e-819eb64d3882',
+    }).success,
+    true
+  )
+  assert.equal(
+    playgroundAppSchema.safeParse({
+      ...base,
+      embed_url: '<elevenlabs-convai agent-id="agent_7101k5zvyjhmfg983brhmhkd98n6"></elevenlabs-convai>',
+    }).success,
+    true
+  )
+  assert.equal(
+    playgroundAppSchema.safeParse({
+      ...base,
+      embed_url: 'javascript:alert(1)',
+    }).success,
+    false
+  )
+})

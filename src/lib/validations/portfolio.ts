@@ -46,7 +46,7 @@ export const portfolioSchema = z.object({
   media_url: z.string().optional().or(z.literal('')),
   api_key: z.string().optional().or(z.literal('')),
   cover_image_url: requiredSafeImageSchema,
-  voice_platform: z.enum(['vapi', 'retell']).optional().default('vapi'),
+  voice_platform: z.enum(['vapi', 'retell', 'elevenlabs']).optional().default('vapi'),
   status: z.enum(['published', 'draft', 'archived']),
   is_featured: z.boolean().optional(),
   display_order: z.number().int(),

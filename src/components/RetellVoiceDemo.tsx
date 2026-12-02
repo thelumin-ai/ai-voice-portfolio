@@ -25,17 +25,19 @@ interface RetellUpdateEvent {
 interface RetellVoiceDemoProps {
     agentRole?: string;
     projectId?: string;
+    playgroundAppId?: string;
     agentId?: string;
+    onCallEnded?: () => void;
 }
 
 const BAR_DURATIONS = [0.55, 0.72, 0.61, 0.84, 0.58, 0.9, 0.66, 0.77, 0.52, 0.81, 0.69, 0.63, 0.88, 0.59, 0.74];
 const BAR_DELAYS = [0, 0.12, 0.25, 0.08, 0.34, 0.19, 0.41, 0.05, 0.29, 0.15, 0.38, 0.11, 0.22, 0.44, 0.17];
 
-export default function RetellVoiceDemo({ agentRole = 'AI Agent', projectId, agentId }: RetellVoiceDemoProps) {
+export default function RetellVoiceDemo({ agentRole = 'AI Agent', projectId, playgroundAppId, agentId, onCallEnded }: RetellVoiceDemoProps) {
     const [state, setState] = useState<AgentState>('idle');
     const [messages, setMessages] = useState<Message[]>([]);
     const [error, setError] = useState<string | null>(null);
-    const sourceKey = `${projectId || ''}:${agentId || ''}`;
+    const sourceKey = `${projectId || ''}:${playgroundAppId || ''}:${agentId || ''}`;
     const [prevSourceKey, setPrevSourceKey] = useState(sourceKey);
     if (prevSourceKey !== sourceKey) {
         setPrevSourceKey(sourceKey);
@@ -46,6 +48,11 @@ export default function RetellVoiceDemo({ agentRole = 'AI Agent', projectId, age
 
     const transcriptRef = useRef<HTMLDivElement>(null);
     const retellClientRef = useRef<RetellWebClient | null>(null);
+    const onCallEndedRef = useRef(onCallEnded);
+
+    useEffect(() => {
+        onCallEndedRef.current = onCallEnded;
+    }, [onCallEnded]);
 
     useEffect(() => {
         if (transcriptRef.current) {
@@ -65,6 +72,7 @@ export default function RetellVoiceDemo({ agentRole = 'AI Agent', projectId, age
 
         client.on("call_ended", () => {
             setState('idle');
+            onCallEndedRef.current?.();
         });
 
         client.on("agent_start_talking", () => {
@@ -125,12 +133,13 @@ export default function RetellVoiceDemo({ agentRole = 'AI Agent', projectId, age
                 }
             }
 
-            // Server resolves secret Retell API key using projectId or verified published agentId
+            // Server resolves secret Retell API key using projectId, playgroundAppId, or verified published agentId
             const response = await fetch('/api/retell/create-web-call', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     projectId: projectId || undefined,
+                    playgroundAppId: playgroundAppId || undefined,
                     agentId: parsedAgentId || undefined,
                 })
             });

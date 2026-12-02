@@ -60,7 +60,11 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
       : 'webrtc'
 
   const normalizedPlatform =
-    initialData?.voice_platform === 'retell' ? 'retell' : 'vapi'
+    initialData?.voice_platform === 'retell'
+      ? 'retell'
+      : initialData?.voice_platform === 'elevenlabs'
+      ? 'elevenlabs'
+      : 'vapi'
 
   const normalizedStatus =
     initialData?.status === 'draft' || initialData?.status === 'archived'
@@ -343,7 +347,7 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
                 {...form.register('project_type')}
                 className="adm-input"
               >
-                <option value="webrtc">Interactive WebRTC (Native Vapi / Retell)</option>
+                <option value="webrtc">Interactive Voice Agent (ElevenLabs / Vapi / Retell)</option>
                 <option value="iframe">Shareable AI Demo Link (Embed)</option>
                 <option value="audio">Audio Call Recording</option>
                 <option value="video">Video Demonstration</option>
@@ -361,6 +365,7 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
                   className="adm-input"
                 >
                   <option value="vapi">Vapi.ai</option>
+                  <option value="elevenlabs">ElevenLabs Conversational AI</option>
                   <option value="retell">Retell AI</option>
                 </select>
               </div>
@@ -369,9 +374,9 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
             <div className="space-y-1.5">
               <label htmlFor="pf-media-url" className="adm-label">
                 {projectType === 'webrtc'
-                  ? `${voicePlatform === 'retell' ? 'Retell' : 'Vapi'} Agent ID`
+                  ? `${voicePlatform === 'retell' ? 'Retell' : voicePlatform === 'elevenlabs' ? 'ElevenLabs' : 'Vapi'} Agent Link or ID`
                   : projectType === 'iframe'
-                  ? 'Shareable Demo URL'
+                  ? 'Shareable Demo URL or Agent Link'
                   : 'Media File / URL (Audio or Video)'}
               </label>
               <div className="flex gap-2">

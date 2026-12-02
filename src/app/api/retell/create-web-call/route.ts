@@ -15,9 +15,15 @@ export async function POST(req: Request) {
 
     const body = await req.json().catch(() => null)
     const projectId = typeof body?.projectId === 'string' ? body.projectId.trim() : undefined
+    const playgroundAppId =
+      typeof body?.playgroundAppId === 'string' ? body.playgroundAppId.trim() : undefined
     const agentId = typeof body?.agentId === 'string' ? body.agentId.trim() : undefined
 
-    const resolved = await resolveServerRetellCredentials({ projectId, agentId })
+    const resolved = await resolveServerRetellCredentials({
+      projectId,
+      playgroundAppId,
+      agentId,
+    })
     if ('error' in resolved) {
       return NextResponse.json({ error: resolved.error }, { status: resolved.status })
     }
