@@ -322,3 +322,70 @@ export function buildCanonicalVoiceEmbedUrl(
   }
   return trimmed
 }
+
+export interface ClientVoiceAgentConfig {
+  platform: 'elevenlabs' | 'vapi' | 'retell' | 'retell-orb' | 'iframe' | 'none'
+  agentId?: string
+  vapiPublicKey?: string
+  iframeSrc?: string
+  engineLabel: string
+}
+
+/**
+ * Strips raw external provider share URLs before sending voice agent metadata
+ * to public browser clients. Only keeps the minimal identifier needed to connect
+ * natively (or `iframeSrc` strictly for iframe-based embeds like Retell Voice Orb).
+ */
+export function sanitizeClientVoiceAgentConfig(
+  rawInput?: string | null,
+  hint: VoicePlatformHint = 'auto'
+): ClientVoiceAgentConfig {
+  const parsed = parseVoiceAgentInput(rawInput, hint)
+
+  if (parsed.platform === 'elevenlabs' && parsed.agentId) {
+    return {
+      platform: 'elevenlabs',
+      agentId: parsed.agentId,
+      engineLabel: 'ElevenLabs ConvAI',
+    }
+  }
+
+  if (parsed.platform === 'vapi' && parsed.agentId) {
+    return {
+      platform: 'vapi',
+      agentId: parsed.agentId,
+      ...(parsed.publicKey ? { vapiPublicKey: parsed.publicKey } : {}),
+      engineLabel: 'Vapi WebRTC',
+    }
+  }
+
+  if (parsed.platform === 'retell') {
+    if (parsed.isShareUrl && parsed.rawUrl) {
+      return {
+        platform: 'retell-orb',
+        iframeSrc: parsed.rawUrl,
+        engineLabel: 'Retell Voice Orb',
+      }
+    }
+    if (parsed.agentId) {
+      return {
+        platform: 'retell',
+        agentId: parsed.agentId,
+        engineLabel: 'Retell WebRTC',
+      }
+    }
+  }
+
+  if (parsed.platform === 'iframe' && parsed.rawUrl) {
+    return {
+      platform: 'iframe',
+      iframeSrc: parsed.rawUrl,
+      engineLabel: 'Interactive Embed',
+    }
+  }
+
+  return {
+    platform: 'none',
+    engineLabel: 'AI Voice Agent',
+  }
+}

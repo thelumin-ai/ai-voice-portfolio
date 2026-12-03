@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   buildCanonicalVoiceEmbedUrl,
   parseVoiceAgentInput,
+  sanitizeClientVoiceAgentConfig,
 } from '../src/lib/voiceAgentUrl.ts'
 import { playgroundAppSchema } from '../src/lib/validations/playground.ts'
 import { resolvePlaygroundIconName } from '../src/lib/playgroundIcons.ts'
@@ -128,4 +129,37 @@ test('resolvePlaygroundIconName prefers explicit admin-chosen icon and falls bac
   assert.equal(resolvePlaygroundIconName('InvalidIconName', 'Solar', 'Agent'), 'Sun')
   assert.equal(resolvePlaygroundIconName('', 'Real Estate', 'Agent'), 'Home')
   assert.equal(resolvePlaygroundIconName('', 'General', 'Custom'), 'Cpu')
+})
+
+test('sanitizeClientVoiceAgentConfig strips raw Vapi, ElevenLabs, and Retell API URLs from client payloads', () => {
+  const vapiCfg = sanitizeClientVoiceAgentConfig(
+    'https://vapi.ai?demo=true&shareKey=pk_123&assistantId=087efbdc-3fcf-4329-a12e-819eb64d3882'
+  )
+  assert.equal(vapiCfg.platform, 'vapi')
+  assert.equal(vapiCfg.agentId, '087efbdc-3fcf-4329-a12e-819eb64d3882')
+  assert.equal(vapiCfg.vapiPublicKey, 'pk_123')
+  assert.equal(vapiCfg.iframeSrc, undefined)
+  assert.equal(JSON.stringify(vapiCfg).includes('vapi.ai'), false)
+
+  const elCfg = sanitizeClientVoiceAgentConfig(
+    'https://elevenlabs.io/app/talk-to?agent_id=agent_7101k5zvyjhmfg983brhmhkd98n6'
+  )
+  assert.equal(elCfg.platform, 'elevenlabs')
+  assert.equal(elCfg.agentId, 'agent_7101k5zvyjhmfg983brhmhkd98n6')
+  assert.equal(elCfg.iframeSrc, undefined)
+  assert.equal(JSON.stringify(elCfg).includes('elevenlabs.io'), false)
+
+  const retellApiCfg = sanitizeClientVoiceAgentConfig(
+    'https://dashboard.retellai.com/agents/agent_a1b2c3d4e5f60718293a4b5c'
+  )
+  assert.equal(retellApiCfg.platform, 'retell')
+  assert.equal(retellApiCfg.agentId, 'agent_a1b2c3d4e5f60718293a4b5c')
+  assert.equal(retellApiCfg.iframeSrc, undefined)
+  assert.equal(JSON.stringify(retellApiCfg).includes('retellai.com'), false)
+
+  const orbUrl =
+    'https://agent.retellai.com/orb/agent_3eaac0e3a35852d8cdd2a11f45?token=9ba92ae1b10d95c7ba70a3d9c75b87e7'
+  const retellOrbCfg = sanitizeClientVoiceAgentConfig(orbUrl)
+  assert.equal(retellOrbCfg.platform, 'retell-orb')
+  assert.equal(retellOrbCfg.iframeSrc, orbUrl)
 })

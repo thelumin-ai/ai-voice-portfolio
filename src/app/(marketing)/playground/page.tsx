@@ -1,6 +1,10 @@
 import { getPublishedPlaygroundApps } from '@/app/admin/(protected)/playground/actions'
 import { getSiteSettings } from '@/app/admin/(protected)/settings/actions'
 import { DEFAULT_VAPI_AGENT_ID, VAPI_DEMO_AGENTS } from '@/lib/vapiConfig'
+import {
+  inferPlatformHintFromText,
+  sanitizeClientVoiceAgentConfig,
+} from '@/lib/voiceAgentUrl'
 import { sanitizeHref } from '@/lib/url'
 import { PlaygroundClient, type PlaygroundAgentClientItem } from './PlaygroundClient'
 
@@ -9,7 +13,7 @@ export const dynamic = 'force-dynamic'
 const DEFAULT_AGENT_CONFIGS: PlaygroundAgentClientItem[] = [
   {
     id: 'real-estate',
-    agentInput: VAPI_DEMO_AGENTS.realEstate,
+    voiceConfig: sanitizeClientVoiceAgentConfig(VAPI_DEMO_AGENTS.realEstate, 'vapi'),
     name: 'Real Estate Agent',
     category: 'Real Estate',
     iconName: 'Home',
@@ -17,7 +21,7 @@ const DEFAULT_AGENT_CONFIGS: PlaygroundAgentClientItem[] = [
   },
   {
     id: 'solar',
-    agentInput: VAPI_DEMO_AGENTS.solar,
+    voiceConfig: sanitizeClientVoiceAgentConfig(VAPI_DEMO_AGENTS.solar, 'vapi'),
     name: 'Solar Sales Agent',
     category: 'Solar',
     iconName: 'Sun',
@@ -25,7 +29,7 @@ const DEFAULT_AGENT_CONFIGS: PlaygroundAgentClientItem[] = [
   },
   {
     id: 'support',
-    agentInput: VAPI_DEMO_AGENTS.support,
+    voiceConfig: sanitizeClientVoiceAgentConfig(VAPI_DEMO_AGENTS.support, 'vapi'),
     name: 'Customer Support',
     category: 'Support',
     iconName: 'Headphones',
@@ -33,7 +37,7 @@ const DEFAULT_AGENT_CONFIGS: PlaygroundAgentClientItem[] = [
   },
   {
     id: 'cold-caller',
-    agentInput: VAPI_DEMO_AGENTS.coldCaller,
+    voiceConfig: sanitizeClientVoiceAgentConfig(VAPI_DEMO_AGENTS.coldCaller, 'vapi'),
     name: 'Cold Calling AI',
     category: 'Outbound Sales',
     iconName: 'PhoneOutgoing',
@@ -73,15 +77,21 @@ export default async function PlaygroundPage() {
             category?: string
             icon_name?: string
             embed_url?: string
-          }) => ({
-            id: app.id,
-            playgroundAppId: app.id,
-            agentInput: app.embed_url || DEFAULT_VAPI_AGENT_ID,
-            name: app.title,
-            category: app.category || '',
-            iconName: app.icon_name || '',
-            desc: app.description || '',
-          })
+          }) => {
+            const hint = inferPlatformHintFromText(`${app.category || ''} ${app.title || ''}`)
+            return {
+              id: app.id,
+              playgroundAppId: app.id,
+              voiceConfig: sanitizeClientVoiceAgentConfig(
+                app.embed_url || DEFAULT_VAPI_AGENT_ID,
+                hint
+              ),
+              name: app.title,
+              category: app.category || '',
+              iconName: app.icon_name || '',
+              desc: app.description || '',
+            }
+          }
         )
       : DEFAULT_AGENT_CONFIGS
 

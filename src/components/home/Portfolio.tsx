@@ -346,16 +346,6 @@ export default function Portfolio({
                                                 ) : (
                                                     <p className="text-gray-500 text-sm">No audio file found. Please add an audio file in the admin panel.</p>
                                                 )}
-                                                {audioSrc && (
-                                                    <a
-                                                        href={audioSrc}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="text-xs text-blue-600 dark:text-blue-400 underline mt-4"
-                                                    >
-                                                        Open Direct Link
-                                                    </a>
-                                                )}
                                             </div>
                                         );
                                     })()}

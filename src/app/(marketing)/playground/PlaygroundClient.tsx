@@ -4,14 +4,14 @@ import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import Link from 'next/link'
 import { Activity, ChevronRight, ShieldCheck, Zap } from 'lucide-react'
-import { parseVoiceAgentInput } from '@/lib/voiceAgentUrl'
+import type { ClientVoiceAgentConfig } from '@/lib/voiceAgentUrl'
 import { PlaygroundIcon } from '@/components/PlaygroundIcon'
 import UniversalVoiceAgentEmbed from '@/components/UniversalVoiceAgentEmbed'
 
 export interface PlaygroundAgentClientItem {
   id: string
   playgroundAppId?: string
-  agentInput: string
+  voiceConfig: ClientVoiceAgentConfig
   name: string
   category?: string
   iconName?: string
@@ -35,11 +35,6 @@ export function PlaygroundClient({
   const selectedAgent = useMemo(
     () => initialAgents.find((a) => a.id === selectedAgentId) || initialAgents[0],
     [initialAgents, selectedAgentId]
-  )
-
-  const detectedMeta = useMemo(
-    () => parseVoiceAgentInput(selectedAgent?.agentInput || ''),
-    [selectedAgent?.agentInput]
   )
 
   return (
@@ -131,15 +126,7 @@ export function PlaygroundClient({
                     <Zap className="w-3.5 h-3.5 mr-2 shrink-0" /> Engine
                   </span>
                   <span className="text-blue-600 dark:text-blue-400 font-medium text-xs truncate">
-                    {detectedMeta.platform === 'elevenlabs'
-                      ? 'ElevenLabs ConvAI'
-                      : detectedMeta.platform === 'retell'
-                      ? detectedMeta.isShareUrl
-                        ? 'Retell Voice Orb'
-                        : 'Retell WebRTC'
-                      : detectedMeta.platform === 'vapi'
-                      ? 'Vapi WebRTC'
-                      : 'Interactive Embed'}
+                    {selectedAgent?.voiceConfig.engineLabel || 'AI Voice Agent'}
                   </span>
                 </div>
                 <div className="flex justify-between items-center text-sm gap-2">
@@ -167,7 +154,7 @@ export function PlaygroundClient({
             {selectedAgent && (
               <UniversalVoiceAgentEmbed
                 key={selectedAgent.id}
-                agentInput={selectedAgent.agentInput}
+                resolvedConfig={selectedAgent.voiceConfig}
                 agentRole={selectedAgent.name}
                 categoryHint={selectedAgent.category}
                 playgroundAppId={selectedAgent.playgroundAppId}

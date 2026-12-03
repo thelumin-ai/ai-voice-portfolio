@@ -5,10 +5,55 @@ import { revalidatePath } from 'next/cache'
 import { portfolioSchema, PortfolioFormValues } from '@/lib/validations/portfolio'
 import { requireAdmin } from '@/lib/auth/admin'
 import { deleteStorageFileByUrl } from '@/lib/storage'
+import { parseVoiceAgentInput, type VoicePlatformHint } from '@/lib/voiceAgentUrl'
+
+function sanitizePublicPortfolioProject<
+  T extends {
+    project_type?: string | null
+    media_url?: string | null
+    api_key?: string | null
+    voice_platform?: string | null
+  },
+>(project: T): T {
+  const isVoiceEmbed = project.project_type === 'webrtc' || project.project_type === 'iframe'
+  let sanitizedMediaUrl = project.media_url
+  let sanitizedPlatform = project.voice_platform
+  let sanitizedApiKey = project.voice_platform === 'vapi' ? project.api_key : null
+
+  if (isVoiceEmbed && project.media_url) {
+    const hint: VoicePlatformHint =
+      project.voice_platform === 'elevenlabs' ||
+      project.voice_platform === 'retell' ||
+      project.voice_platform === 'vapi'
+        ? project.voice_platform
+        : 'auto'
+    const parsed = parseVoiceAgentInput(project.media_url, hint)
+    if (parsed.platform === 'vapi' && parsed.agentId) {
+      sanitizedMediaUrl = parsed.agentId
+      sanitizedPlatform = 'vapi'
+      sanitizedApiKey = (project.api_key || parsed.publicKey || null)
+    } else if (parsed.platform === 'elevenlabs' && parsed.agentId) {
+      sanitizedMediaUrl = parsed.agentId
+      sanitizedPlatform = 'elevenlabs'
+      sanitizedApiKey = null
+    } else if (parsed.platform === 'retell' && !parsed.isShareUrl && parsed.agentId) {
+      sanitizedMediaUrl = parsed.agentId
+      sanitizedPlatform = 'retell'
+      sanitizedApiKey = null
+    }
+  }
+
+  return {
+    ...project,
+    media_url: sanitizedMediaUrl,
+    voice_platform: sanitizedPlatform,
+    api_key: sanitizedApiKey,
+  }
+}
 
 /**
- * Public-safe portfolio loader: returns ONLY published projects and strips secret
- * Retell API keys (only Vapi public client keys are kept for client-side WebRTC SDK).
+ * Public-safe portfolio loader: returns ONLY published projects, redacts secret keys,
+ * and strips raw Vapi/ElevenLabs/Retell dashboard share URLs from public payloads.
  */
 export async function getPublicPortfolioProjects() {
   try {
@@ -26,11 +71,7 @@ export async function getPublicPortfolioProjects() {
       return []
     }
 
-    return (data || []).map((project) => ({
-      ...project,
-      // Allowlist api_key strictly for Vapi public keys; never expose Retell or ElevenLabs secret keys to browsers
-      api_key: project.voice_platform === 'vapi' ? project.api_key : null,
-    }))
+    return (data || []).map((project) => sanitizePublicPortfolioProject(project))
   } catch (error) {
     console.error('Error fetching public portfolio projects:', error)
     return []

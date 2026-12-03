@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ExternalLink, Loader2, Mic, MicOff, Square, Volume2 } from 'lucide-react'
+import { Loader2, Mic, MicOff, Square, Volume2 } from 'lucide-react'
 import { Conversation, type MessagePayload } from '@elevenlabs/client'
 import { getErrorMessage } from '@/lib/errors'
 
@@ -18,7 +18,6 @@ interface ElevenLabsVoiceDemoProps {
   agentId: string
   projectId?: string
   playgroundAppId?: string
-  shareUrl?: string
   onCallEnded?: () => void
 }
 
@@ -30,7 +29,6 @@ export default function ElevenLabsVoiceDemo({
   agentId,
   projectId,
   playgroundAppId,
-  shareUrl,
   onCallEnded,
 }: ElevenLabsVoiceDemoProps) {
   const [state, setState] = useState<AgentState>('idle')
@@ -203,9 +201,6 @@ export default function ElevenLabsVoiceDemo({
     }
   }
 
-  const fallbackShareUrl =
-    shareUrl || `https://elevenlabs.io/app/talk-to?agent_id=${encodeURIComponent(agentId)}`
-
   return (
     <div className="w-full max-w-2xl mx-auto glass-panel rounded-2xl overflow-hidden flex flex-col h-[540px] sm:h-[600px] border border-black/10 dark:border-white/10 relative transition-colors duration-300 shadow-sm dark:shadow-none bg-white/40 dark:bg-transparent">
       {/* Header Area */}
@@ -274,17 +269,8 @@ export default function ElevenLabsVoiceDemo({
         className="flex-1 p-4 sm:p-6 overflow-y-auto space-y-4 scroll-smooth z-10 bg-white/50 dark:bg-transparent custom-scrollbar"
       >
         {error ? (
-          <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-600 dark:text-red-400 text-sm text-center space-y-3">
+          <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-600 dark:text-red-400 text-sm text-center">
             <p>{error}</p>
-            <a
-              href={fallbackShareUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold underline hover:opacity-80"
-            >
-              <span>Open direct ElevenLabs link</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
           </div>
         ) : messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-gray-400 dark:text-gray-500 space-y-4">

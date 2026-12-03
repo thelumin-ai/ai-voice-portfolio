@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { requireAdmin, isSafeHttpUrl, validateImageFile } from '@/lib/auth/admin'
 import { createPublicClient } from '@/lib/supabase/public'
+import { parseVoiceAgentInput, type VoicePlatformHint } from '@/lib/voiceAgentUrl'
 
 export async function POST(request: Request) {
   try {
@@ -137,7 +138,28 @@ export async function GET() {
       return NextResponse.json({ error: 'Failed to fetch portfolio projects' }, { status: 500 })
     }
 
-    return NextResponse.json({ data })
+    const sanitized = (data || []).map((project) => {
+      if ((project.project_type === 'webrtc' || project.project_type === 'iframe') && project.media_url) {
+        const hint: VoicePlatformHint =
+          project.voice_platform === 'elevenlabs' ||
+          project.voice_platform === 'retell' ||
+          project.voice_platform === 'vapi'
+            ? project.voice_platform
+            : 'auto'
+        const parsed = parseVoiceAgentInput(project.media_url, hint)
+        if (
+          (parsed.platform === 'vapi' ||
+            parsed.platform === 'elevenlabs' ||
+            (parsed.platform === 'retell' && !parsed.isShareUrl)) &&
+          parsed.agentId
+        ) {
+          return { ...project, media_url: parsed.agentId, voice_platform: parsed.platform }
+        }
+      }
+      return project
+    })
+
+    return NextResponse.json({ data: sanitized })
   } catch {
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
