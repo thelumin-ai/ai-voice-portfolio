@@ -267,18 +267,39 @@ export async function seedDefaultServices() {
 
   const { data: existingRows, error: fetchError } = await auth.supabase
     .from('services')
-    .select('id')
+    .select('id, title, display_order')
 
   if (fetchError) {
     return { error: fetchError.message }
   }
 
+  const existingTitles = new Set(
+    (existingRows || [])
+      .map((r) => (typeof r.title === 'string' ? r.title.trim().toLowerCase() : ''))
+      .filter(Boolean)
+  )
+  const maxOrder = (existingRows || []).reduce(
+    (max, r) => (typeof r.display_order === 'number' && r.display_order > max ? r.display_order : max),
+    -1
+  )
+
+  const missingDefaults = defaultServicesList
+    .filter((item) => !existingTitles.has(item.title.trim().toLowerCase()))
+    .map((item, idx) => ({
+      ...item,
+      display_order: maxOrder + 1 + idx,
+    }))
+
+  if (missingDefaults.length === 0) {
+    return { success: true, added: 0 }
+  }
+
   let { error: insertError } = await auth.supabase
     .from('services')
-    .insert(defaultServicesList)
+    .insert(missingDefaults)
 
   if (insertError && isMissingLinkColumnError(insertError.message)) {
-    const withoutLink = defaultServicesList.map(({ link: _link, ...rest }) => {
+    const withoutLink = missingDefaults.map(({ link: _link, ...rest }) => {
       void _link
       return rest
     })
@@ -290,19 +311,7 @@ export async function seedDefaultServices() {
     return { error: insertError.message }
   }
 
-  const oldIds = (existingRows || []).map((r) => r.id).filter(Boolean)
-  if (oldIds.length > 0) {
-    const { error: deleteError } = await auth.supabase
-      .from('services')
-      .delete()
-      .in('id', oldIds)
-
-    if (deleteError) {
-      return { error: deleteError.message }
-    }
-  }
-
   revalidatePath('/admin/services')
   revalidatePath('/')
-  return { success: true }
+  return { success: true, added: missingDefaults.length }
 }

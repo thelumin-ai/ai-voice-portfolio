@@ -3,9 +3,9 @@
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
-import * as LucideIcons from "lucide-react";
-import { ArrowRight, type LucideIcon } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { getPublishedServices } from "@/app/admin/(protected)/services/actions";
+import { DynamicLucideIcon } from "@/components/DynamicLucideIcon";
 import { sanitizeHref } from "@/lib/url";
 import type { ServiceRecord } from "@/lib/types";
 import { Swiper, SwiperSlide } from "swiper/react";
@@ -13,33 +13,40 @@ import { Pagination } from "swiper/modules";
 import "swiper/css";
 import "swiper/css/pagination";
 
-interface SolutionItem extends Pick<ServiceRecord, "id" | "title" | "description" | "icon_name" | "link"> {
+interface SolutionItem
+    extends Pick<ServiceRecord, "id" | "title" | "description" | "icon_name" | "link"> {
     href?: string;
 }
 
-const iconRegistry = LucideIcons as unknown as Record<string, LucideIcon>;
-
+// Specific capability rules MUST come before the broad `customer-support` catch-all
+// so "Multi-Language Support" and "CRM & ERP Integrations (helpdesk)" route accurately!
 const SERVICE_SLUG_HINTS: Array<{ match: RegExp; href: string }> = [
-    { match: /support|inbound|helpdesk|ticket/i, href: "/use-cases/customer-support" },
-    { match: /sales|outbound|qualif|sdr/i, href: "/use-cases/sales" },
-    { match: /ivr|routing|reception|menu/i, href: "/use-cases/ivr" },
-    { match: /schedul|calendar|appointment|booking/i, href: "/use-cases/scheduling" },
+    { match: /language|multilingual|bilingual|global|spanish/i, href: "/use-cases/multi-language" },
     { match: /crm|erp|integrat|webhook|hubspot|salesforce/i, href: "/use-cases/crm-integration" },
-    { match: /language|multilingual|global|spanish/i, href: "/use-cases/multi-language" },
     { match: /dashboard|analytic|sentiment|telemetry|qa/i, href: "/use-cases/custom-dashboards" },
+    { match: /ivr|routing|reception|phone menu|switchboard/i, href: "/use-cases/ivr" },
+    { match: /schedul|calendar|appointment|booking/i, href: "/use-cases/scheduling" },
+    { match: /sales|outbound|qualif|sdr|lead gen/i, href: "/use-cases/sales" },
     { match: /real estate|property|broker/i, href: "/use-cases/real-estate" },
     { match: /solar|energy/i, href: "/use-cases/solar" },
     { match: /home service|hvac|plumb|dispatch/i, href: "/use-cases/home-services" },
     { match: /consult|agency|legal|intake/i, href: "/use-cases/consulting" },
     { match: /finance|insur|mortgage|compliance/i, href: "/use-cases/finance" },
+    { match: /customer support|inbound|helpdesk|ticket|support/i, href: "/use-cases/customer-support" },
 ];
 
-function resolveSolutionHref(solution: SolutionItem): string {
+export function resolveSolutionHref(solution: SolutionItem): string {
     const explicit = solution.href || solution.link;
     if (explicit && explicit.trim() && explicit.trim() !== "/use-cases") {
         return sanitizeHref(explicit, "/use-cases");
     }
-    const haystack = `${solution.title || ""} ${solution.description || ""}`;
+    const titleOnly = solution.title || "";
+    for (const rule of SERVICE_SLUG_HINTS) {
+        if (rule.match.test(titleOnly)) {
+            return rule.href;
+        }
+    }
+    const haystack = `${titleOnly} ${solution.description || ""}`;
     for (const rule of SERVICE_SLUG_HINTS) {
         if (rule.match.test(haystack)) {
             return rule.href;
@@ -101,10 +108,14 @@ const defaultSolutions: SolutionItem[] = [
     }
 ];
 
-export default function Solutions() {
-    const [solutions, setSolutions] = useState<SolutionItem[]>(defaultSolutions);
+export default function Solutions({ initialServices }: { initialServices?: ServiceRecord[] }) {
+    const hasInitial = Array.isArray(initialServices) && initialServices.length > 0;
+    const [solutions, setSolutions] = useState<SolutionItem[]>(
+        hasInitial ? (initialServices as SolutionItem[]) : defaultSolutions
+    );
 
     useEffect(() => {
+        if (hasInitial) return;
         const fetchServices = async () => {
             try {
                 const { data } = await getPublishedServices();
@@ -116,19 +127,15 @@ export default function Solutions() {
             }
         };
         fetchServices();
-    }, []);
-
-    const getIcon = (iconName?: string | null): LucideIcon => {
-        return (iconName && iconRegistry[iconName]) || LucideIcons.Cpu;
-    };
+    }, [hasInitial]);
 
     const [isMobile, setIsMobile] = useState(false);
 
     useEffect(() => {
         const handleResize = () => setIsMobile(window.innerWidth < 768);
         handleResize();
-        window.addEventListener('resize', handleResize);
-        return () => window.removeEventListener('resize', handleResize);
+        window.addEventListener("resize", handleResize);
+        return () => window.removeEventListener("resize", handleResize);
     }, []);
 
     const chunkSize = isMobile ? 4 : 9;
@@ -157,13 +164,7 @@ export default function Solutions() {
                     </motion.p>
                 </div>
 
-                <motion.div
-                    initial={{ opacity: 0, y: 30 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ delay: 0.2 }}
-                    className="relative pb-16"
-                >
+                <div className="relative pb-14">
                     <Swiper
                         key={chunkSize}
                         modules={[Pagination]}
@@ -174,9 +175,8 @@ export default function Solutions() {
                     >
                         {slides.map((slideItems, slideIndex) => (
                             <SwiperSlide key={slideIndex}>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 md:gap-8 auto-rows-fr">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8 auto-rows-fr">
                                     {slideItems.map((solution, index) => {
-                                        const Icon = getIcon(solution.icon_name);
                                         const href = resolveSolutionHref(solution);
                                         return (
                                             <div
@@ -186,7 +186,7 @@ export default function Solutions() {
                                                 <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/5 rounded-bl-full pointer-events-none transition-transform group-hover:scale-150 duration-500" />
 
                                                 <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-900/20 flex items-center justify-center text-blue-600 dark:text-blue-400 mb-6 group-hover:bg-blue-600 group-hover:text-white transition-colors duration-300">
-                                                    <Icon className="h-7 w-7" />
+                                                    <DynamicLucideIcon name={solution.icon_name} fallback="Cpu" className="h-7 w-7" />
                                                 </div>
 
                                                 <h3 className="text-xl font-bold text-black dark:text-white mb-4 transition-colors duration-300">
@@ -210,7 +210,7 @@ export default function Solutions() {
                             </SwiperSlide>
                         ))}
                     </Swiper>
-                </motion.div>
+                </div>
             </div>
         </section>
     );

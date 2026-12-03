@@ -8,7 +8,7 @@ import { Swiper, SwiperSlide } from "swiper/react";
 import { Pagination, Autoplay } from "swiper/modules";
 import "swiper/css";
 import "swiper/css/pagination";
-import { sanitizeHref } from "@/lib/url";
+import { sanitizeHref, isSafeHttpUrl } from "@/lib/url";
 import type { TestimonialRecord } from "@/lib/types";
 
 const defaultTestimonials = [
@@ -58,11 +58,15 @@ const defaultTestimonials = [
 
 function TestimonialAvatar({ imageUrl, name }: { imageUrl?: string | null; name: string }) {
     const [hasError, setHasError] = useState(false);
+    const trimmedUrl = (imageUrl || "").trim();
+    const isSafeSrc =
+        Boolean(trimmedUrl) &&
+        (isSafeHttpUrl(trimmedUrl) || (trimmedUrl.startsWith("/") && !trimmedUrl.startsWith("//")));
 
-    if (imageUrl && !hasError) {
+    if (isSafeSrc && !hasError) {
         return (
             <Image
-                src={imageUrl}
+                src={trimmedUrl}
                 alt={name}
                 width={56}
                 height={56}
@@ -157,7 +161,7 @@ export default function Testimonials({ initialTestimonials }: { initialTestimoni
                             href={videoHref}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center text-sm font-semibold text-blue-600 hover:text-blue-700 transition-colors"
+                            className="inline-flex items-center text-sm font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
                         >
                             <PlayCircle className="w-4 h-4 mr-2" /> Watch Video Testimonial
                         </a>

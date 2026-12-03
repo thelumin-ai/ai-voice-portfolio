@@ -5,8 +5,9 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
 import { processStepSchema, ProcessStepFormValues } from '@/lib/validations/processStep'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { AdminIconPicker } from '@/components/admin/AdminIconPicker'
+import { AdminStickyFormBar } from '@/components/admin/AdminStickyFormBar'
 import { useAdminToast } from '@/components/admin/AdminToast'
 import { getErrorMessage } from '@/lib/errors'
 import { createProcessStep, updateProcessStep } from './actions'
@@ -32,7 +33,7 @@ export function ProcessStepForm({ initialData }: ProcessStepFormProps) {
       id: initialData?.id,
       title: initialData?.title ?? '',
       description: initialData?.description ?? '',
-      icon_url: initialData?.icon_url ?? '',
+      icon_url: initialData?.icon_url ?? 'Sparkles',
       status: normalizedStatus,
       display_order: typeof initialData?.display_order === 'number' ? initialData.display_order : 0,
     },
@@ -62,7 +63,7 @@ export function ProcessStepForm({ initialData }: ProcessStepFormProps) {
   }
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pb-16">
+    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pb-8">
       {error && (
         <div
           role="alert"
@@ -73,7 +74,7 @@ export function ProcessStepForm({ initialData }: ProcessStepFormProps) {
       )}
 
       <Card>
-        <CardContent className="p-6 space-y-5">
+        <CardContent className="pt-6 space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label htmlFor="step-title" className="adm-label">
@@ -118,34 +119,28 @@ export function ProcessStepForm({ initialData }: ProcessStepFormProps) {
             )}
           </div>
 
-          <div className="space-y-1.5">
-            <label htmlFor="step-icon" className="adm-label">
-              Icon Name or Image URL (Optional)
-            </label>
-            <input
-              id="step-icon"
-              {...form.register('icon_url')}
-              className="adm-input"
-              placeholder="e.g. phone-call, cpu, sparkles, or https://..."
-            />
-            {form.formState.errors.icon_url && (
-              <p className="adm-error">{form.formState.errors.icon_url.message}</p>
-            )}
-            <p className="adm-hint">
-              Enter a Lucide icon slug or a safe http(s) image URL.
-            </p>
-          </div>
+          <AdminIconPicker
+            label="Step Icon"
+            description="Choose an icon from the library or switch to Custom URL."
+            allowCustomUrl
+            value={form.watch('icon_url') || 'Sparkles'}
+            onChange={(val) =>
+              form.setValue('icon_url', val, { shouldValidate: true, shouldDirty: true })
+            }
+          />
+          <input type="hidden" {...form.register('icon_url')} />
+          {form.formState.errors.icon_url && (
+            <p className="adm-error">{form.formState.errors.icon_url.message}</p>
+          )}
         </CardContent>
       </Card>
 
-      <div className="flex justify-end gap-3">
-        <Button type="button" variant="outline" onClick={() => router.back()}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? 'Saving...' : initialData?.id ? 'Update Step' : 'Create Step'}
-        </Button>
-      </div>
+      <AdminStickyFormBar
+        isSubmitting={isSubmitting}
+        isDirty={form.formState.isDirty}
+        submitLabel={initialData?.id ? 'Update Step' : 'Create Step'}
+        cancelHref="/admin/process-steps"
+      />
     </form>
   )
 }

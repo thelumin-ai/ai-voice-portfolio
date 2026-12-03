@@ -4,10 +4,11 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
+import { Star } from 'lucide-react'
 import { testimonialSchema, TestimonialFormValues } from '@/lib/validations/testimonial'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { AdminImageUpload } from '@/components/admin/AdminImageUpload'
+import { AdminStickyFormBar } from '@/components/admin/AdminStickyFormBar'
 import { useAdminToast } from '@/components/admin/AdminToast'
 import { getErrorMessage } from '@/lib/errors'
 import { createTestimonial, updateTestimonial } from './actions'
@@ -42,6 +43,8 @@ export function TestimonialForm({ initialData }: TestimonialFormProps) {
     },
   })
 
+  const currentRating = form.watch('rating') ?? 5
+
   const onSubmit = async (values: TestimonialFormValues) => {
     setIsSubmitting(true)
     setError(null)
@@ -66,7 +69,7 @@ export function TestimonialForm({ initialData }: TestimonialFormProps) {
   }
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pb-16">
+    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pb-8">
       {error && (
         <div
           role="alert"
@@ -77,7 +80,7 @@ export function TestimonialForm({ initialData }: TestimonialFormProps) {
       )}
 
       <Card>
-        <CardContent className="p-6 space-y-5">
+        <CardContent className="pt-6 space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label htmlFor="testimonial-client" className="adm-label">
@@ -125,20 +128,39 @@ export function TestimonialForm({ initialData }: TestimonialFormProps) {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="space-y-1.5">
-              <label htmlFor="testimonial-rating" className="adm-label">
-                Rating (1–5)
-              </label>
-              <input
-                id="testimonial-rating"
-                type="number"
-                min="1"
-                max="5"
-                {...form.register('rating', {
-                  setValueAs: (v) =>
-                    v === '' || v === null || Number.isNaN(Number(v)) ? undefined : Number(v),
+              <span className="adm-label">Rating</span>
+              <div
+                className="flex items-center gap-1 h-10 px-3 rounded-lg border border-adm-border bg-adm-surface-2"
+                role="radiogroup"
+                aria-label="Star rating"
+              >
+                {[1, 2, 3, 4, 5].map((star) => {
+                  const active = star <= currentRating
+                  return (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() =>
+                        form.setValue('rating', star, { shouldValidate: true, shouldDirty: true })
+                      }
+                      aria-label={`${star} star${star > 1 ? 's' : ''}`}
+                      aria-pressed={currentRating === star}
+                      className="p-1 rounded hover:scale-110 transition-transform"
+                    >
+                      <Star
+                        className={`w-5 h-5 ${
+                          active
+                            ? 'fill-amber-400 text-amber-400'
+                            : 'text-adm-subtle hover:text-amber-300'
+                        }`}
+                      />
+                    </button>
+                  )
                 })}
-                className="adm-input"
-              />
+                <span className="ml-auto text-xs font-medium text-adm-muted">
+                  {currentRating}/5
+                </span>
+              </div>
               {form.formState.errors.rating && (
                 <p className="adm-error">{form.formState.errors.rating.message}</p>
               )}
@@ -185,21 +207,21 @@ export function TestimonialForm({ initialData }: TestimonialFormProps) {
               allowManualUrl
               placeholderUrl="https://images.unsplash.com/..."
               value={form.watch('image_url') || ''}
-              onChange={(url) => form.setValue('image_url', url, { shouldValidate: true })}
+              onChange={(url) =>
+                form.setValue('image_url', url, { shouldValidate: true, shouldDirty: true })
+              }
               error={form.formState.errors.image_url?.message}
             />
           </div>
         </CardContent>
       </Card>
 
-      <div className="flex justify-end gap-3">
-        <Button type="button" variant="outline" onClick={() => router.back()}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? 'Saving...' : initialData?.id ? 'Update Testimonial' : 'Create Testimonial'}
-        </Button>
-      </div>
+      <AdminStickyFormBar
+        isSubmitting={isSubmitting}
+        isDirty={form.formState.isDirty}
+        submitLabel={initialData?.id ? 'Update Testimonial' : 'Create Testimonial'}
+        cancelHref="/admin/testimonials"
+      />
     </form>
   )
 }

@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { getAdminSiteSettings } from '../settings/actions'
 import { DashboardClient } from './DashboardClient'
 import type { DashboardRecentBlog, DashboardRecentLead } from '@/lib/types'
 
@@ -16,7 +17,10 @@ export default async function DashboardPage() {
     portfolioRes,
     leadsRes,
     recentLeadCountRes,
+    unreadLeadsRes,
     blogRes,
+    draftBlogsRes,
+    draftPortfolioRes,
     useCasesRes,
     servicesRes,
     testimonialsRes,
@@ -26,6 +30,7 @@ export default async function DashboardPage() {
     seoRes,
     recentLeadsRes,
     recentBlogRes,
+    settingsRes,
   ] = await Promise.all([
     supabase.from('portfolio_projects').select('*', { count: 'exact', head: true }),
     supabase.from('leads').select('*', { count: 'exact', head: true }),
@@ -34,9 +39,21 @@ export default async function DashboardPage() {
       .select('*', { count: 'exact', head: true })
       .gte('created_at', sevenDaysAgo),
     supabase
+      .from('leads')
+      .select('*', { count: 'exact', head: true })
+      .eq('status', 'new'),
+    supabase
       .from('blog_posts')
       .select('*', { count: 'exact', head: true })
       .eq('status', 'published'),
+    supabase
+      .from('blog_posts')
+      .select('*', { count: 'exact', head: true })
+      .eq('status', 'draft'),
+    supabase
+      .from('portfolio_projects')
+      .select('*', { count: 'exact', head: true })
+      .eq('status', 'draft'),
     supabase.from('use_cases').select('*', { count: 'exact', head: true }),
     supabase.from('services').select('*', { count: 'exact', head: true }),
     supabase.from('testimonials').select('*', { count: 'exact', head: true }),
@@ -46,7 +63,7 @@ export default async function DashboardPage() {
     supabase.from('seo_settings').select('*', { count: 'exact', head: true }),
     supabase
       .from('leads')
-      .select('id, name, email, company, created_at')
+      .select('id, name, email, company, status, created_at')
       .order('created_at', { ascending: false })
       .limit(5),
     supabase
@@ -54,6 +71,7 @@ export default async function DashboardPage() {
       .select('id, title, status, created_at, slug')
       .order('created_at', { ascending: false })
       .limit(5),
+    getAdminSiteSettings().catch(() => ({ data: null, error: undefined })),
   ])
 
   const queryErrors: Array<{ source: string; err: { message?: string } | null }> = [
@@ -73,6 +91,23 @@ export default async function DashboardPage() {
     .filter((item) => Boolean(item.err?.message))
     .map((item) => `${item.source}: ${item.err?.message}`)
 
+  const settings = settingsRes?.data
+  const hasAiKey = Boolean(
+    settings?.openai_api_key?.trim() ||
+      settings?.anthropic_api_key?.trim() ||
+      settings?.gemini_api_key?.trim() ||
+      settings?.openrouter_api_key?.trim() ||
+      process.env.OPENAI_API_KEY ||
+      process.env.ANTHROPIC_API_KEY ||
+      process.env.GEMINI_API_KEY ||
+      process.env.OPENROUTER_API_KEY
+  )
+  const hasBookingLink = Boolean(
+    settings?.consultation_link_upwork?.trim() ||
+      settings?.consultation_link_fiverr?.trim() ||
+      settings?.consultation_link_calendly?.trim()
+  )
+
   return (
     <DashboardClient
       stats={{
@@ -89,6 +124,13 @@ export default async function DashboardPage() {
         processSteps: processStepsRes.count || 0,
         playground: playgroundRes.count || 0,
         seo: seoRes.count || 0,
+      }}
+      attention={{
+        unreadLeads: unreadLeadsRes.count || 0,
+        draftBlogs: draftBlogsRes.count || 0,
+        draftPortfolio: draftPortfolioRes.count || 0,
+        hasAiKey,
+        hasBookingLink,
       }}
       recentLeads={(recentLeadsRes.data || []) as DashboardRecentLead[]}
       recentBlogs={(recentBlogRes.data || []) as DashboardRecentBlog[]}

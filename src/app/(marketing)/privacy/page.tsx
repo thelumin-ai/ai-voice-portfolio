@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { ArrowLeft, ShieldCheck, Mail, Calendar, Eye, Database, Share2, Lock } from "lucide-react";
+import { getSiteSettings } from "@/app/admin/(protected)/settings/actions";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Privacy Policy | Abimbola Akinsanmi - AI Voice Automation",
@@ -7,7 +10,9 @@ export const metadata = {
   alternates: { canonical: '/privacy' },
 };
 
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
+  const { data: settings } = await getSiteSettings().catch(() => ({ data: undefined }));
+  const contactEmail = settings?.contact_email?.trim() || "contact@abimbola.ai";
   return (
     <div className="bg-white dark:bg-zinc-950 min-h-screen pt-12 pb-24 font-sans transition-colors duration-300">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-4xl">
@@ -72,7 +77,7 @@ export default function PrivacyPage() {
               </div>
               <h3 className="font-bold text-base text-black dark:text-white mb-2">Third Parties</h3>
               <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
-                Data is only shared with essential providers (Vapi.ai, Retell AI, Supabase, Calendly) to enable voice features and scheduling.
+                Data is only shared with essential providers (ElevenLabs, Vapi.ai, Retell AI, Supabase, Calendly) to enable voice features and scheduling.
               </p>
             </div>
           </div>
@@ -120,7 +125,7 @@ export default function PrivacyPage() {
           </p>
           <ul>
             <li>
-              <strong>Retell AI &amp; Vapi.ai:</strong> Used to run WebRTC audio connections, telephony routes, and text-to-speech / speech-to-text models. Call transcripts are stored temporarily to diagnose system errors.
+              <strong>ElevenLabs, Retell AI &amp; Vapi.ai:</strong> Used to run WebRTC/WebSocket audio connections, telephony routes, and text-to-speech / speech-to-text models. Call transcripts are stored temporarily to diagnose system errors.
             </li>
             <li>
               <strong>Calendly:</strong> Used to schedule online meetings and gather initial project inquiries.
@@ -161,11 +166,11 @@ export default function PrivacyPage() {
               <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">Abimbola Akinsanmi — AI Voice Automation Engineer</p>
             </div>
             <a
-              href="mailto:contact@abimbola.ai"
+              href={`mailto:${contactEmail}`}
               className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white dark:bg-blue-500 dark:hover:bg-blue-600 transition-colors shadow-sm w-fit"
             >
               <Mail className="w-4 h-4" />
-              <span>contact@abimbola.ai</span>
+              <span>{contactEmail}</span>
             </a>
           </div>
         </section>

@@ -7,6 +7,8 @@ import { GripVertical, Edit, Trash2 } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
+import { DynamicLucideIcon } from '@/components/DynamicLucideIcon'
+import { isSafeHttpUrl } from '@/lib/url'
 import { AdminConfirmDialog, AdminStatusBadge } from '@/components/admin/AdminStates'
 import { useAdminToast } from '@/components/admin/AdminToast'
 import { deleteProcessStep } from './actions'
@@ -88,7 +90,7 @@ export function SortableItem({
             <button
               type="button"
               disabled={reorderDisabled}
-              className={`p-2 rounded-lg shrink-0 transition-colors ${
+              className={`p-2 rounded-lg shrink-0 transition-colors touch-none ${
                 reorderDisabled
                   ? 'text-adm-subtle opacity-40 cursor-not-allowed'
                   : 'cursor-grab text-adm-muted hover:text-adm-text hover:bg-adm-surface active:cursor-grabbing'
@@ -101,14 +103,29 @@ export function SortableItem({
               <GripVertical className="h-4 w-4" />
             </button>
 
-            <div className="w-10 h-10 flex items-center justify-center bg-adm-accent-soft border border-adm-accent/30 text-adm-accent rounded-full font-bold text-sm shrink-0">
-              {stepNumber}
+            <div className="relative w-10 h-10 flex items-center justify-center bg-adm-accent-soft border border-adm-accent/30 text-adm-accent rounded-xl shrink-0">
+              {item.icon_url &&
+              (isSafeHttpUrl(item.icon_url.trim()) ||
+                (item.icon_url.trim().startsWith('/') && !item.icon_url.trim().startsWith('//'))) ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={item.icon_url.trim()} alt="" className="w-5 h-5 object-contain" />
+              ) : item.icon_url?.trim() ? (
+                <DynamicLucideIcon name={item.icon_url} fallback="Sparkles" className="w-5 h-5" />
+              ) : (
+                <span className="font-bold text-sm">{stepNumber}</span>
+              )}
+              <span className="absolute -top-1.5 -right-1.5 h-5 min-w-[20px] px-1 rounded-full bg-adm-surface border border-adm-border text-[10px] font-bold text-adm-text flex items-center justify-center">
+                {stepNumber}
+              </span>
             </div>
 
             <div className="flex-1 min-w-0">
-              <h3 className="text-sm sm:text-base font-semibold text-adm-text truncate">
+              <Link
+                href={`/admin/process-steps/${id}`}
+                className="text-sm sm:text-base font-semibold text-adm-text hover:text-adm-accent transition-colors truncate block"
+              >
                 {displayTitle}
-              </h3>
+              </Link>
               {item.description && (
                 <p className="text-xs sm:text-sm text-adm-muted line-clamp-1 mt-0.5">
                   {item.description}

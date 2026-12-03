@@ -20,6 +20,10 @@ const fallbackSettings = {
   openai_api_key: '',
   anthropic_api_key: '',
   gemini_api_key: '',
+  openrouter_api_key: '',
+  vapi_public_key: '',
+  retell_api_key: '',
+  elevenlabs_api_key: '',
 }
 
 export default async function SettingsAdminPage() {

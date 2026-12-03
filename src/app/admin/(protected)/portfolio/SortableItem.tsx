@@ -128,9 +128,12 @@ export function SortableItem({ id, item, onPreview, reorderDisabled = false }: P
                     </span>
                   )}
                 </div>
-                <h3 className="font-semibold text-base sm:text-lg text-adm-text truncate">
+                <Link
+                  href={`/admin/portfolio/${id}`}
+                  className="font-semibold text-base sm:text-lg text-adm-text hover:text-adm-accent transition-colors truncate block"
+                >
                   {displayTitle}
-                </h3>
+                </Link>
               </div>
               <AdminStatusBadge status={item.status} />
             </div>
@@ -146,7 +149,7 @@ export function SortableItem({ id, item, onPreview, reorderDisabled = false }: P
             <button
               type="button"
               disabled={reorderDisabled}
-              className={`p-2 rounded-lg transition-colors ${
+              className={`p-2 rounded-lg transition-colors touch-none ${
                 reorderDisabled
                   ? 'text-adm-subtle opacity-40 cursor-not-allowed'
                   : 'cursor-grab text-adm-muted hover:text-adm-text hover:bg-adm-surface active:cursor-grabbing'

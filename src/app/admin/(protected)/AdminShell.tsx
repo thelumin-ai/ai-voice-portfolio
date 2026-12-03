@@ -3,61 +3,166 @@
 import { useState, useEffect } from 'react'
 import { usePathname } from 'next/navigation'
 import Link from 'next/link'
-import { ExternalLink, Moon, Palette, PanelLeft, Sun } from 'lucide-react'
+import {
+  ChevronRight,
+  ExternalLink,
+  Moon,
+  Palette,
+  PanelLeft,
+  Search,
+  Sun,
+} from 'lucide-react'
 import type { AdminBranding } from '@/lib/types'
 import { AdminPreferencesProvider, useAdminPreferences } from '@/components/admin/AdminPreferencesContext'
 import { AdminToastProvider } from '@/components/admin/AdminToast'
 import { AdminAppearanceDrawer } from '@/components/admin/AdminAppearanceDrawer'
+import { AdminCommandPalette } from '@/components/admin/AdminCommandPalette'
 import { AdminSidebar } from './AdminSidebar'
 
 interface AdminShellProps {
   userEmail: string
   branding: AdminBranding
+  newLeadsCount?: number
   children: React.ReactNode
 }
 
-const ROUTE_TITLES: Array<{ prefix: string; title: string }> = [
-  { prefix: '/admin/dashboard', title: 'Dashboard' },
-  { prefix: '/admin/content', title: 'Content Editor' },
-  { prefix: '/admin/portfolio', title: 'Portfolio' },
-  { prefix: '/admin/services', title: 'Services' },
-  { prefix: '/admin/use-cases', title: 'Use Cases' },
-  { prefix: '/admin/testimonials', title: 'Testimonials' },
-  { prefix: '/admin/tech-stack', title: 'Tech Stack' },
-  { prefix: '/admin/process-steps', title: 'Process Steps' },
-  { prefix: '/admin/playground', title: 'Playground' },
-  { prefix: '/admin/blog', title: 'Blog & Insights' },
-  { prefix: '/admin/lead-tracker', title: 'Lead Tracker' },
-  { prefix: '/admin/webhooks', title: 'Webhooks' },
-  { prefix: '/admin/seo', title: 'SEO & Meta' },
-  { prefix: '/admin/settings', title: 'Settings' },
-]
-
-function getRouteTitle(pathname: string): string {
-  const match = ROUTE_TITLES.find(
-    (entry) => pathname === entry.prefix || pathname.startsWith(`${entry.prefix}/`)
-  )
-  return match?.title || 'Admin Workspace'
+interface RouteMeta {
+  prefix: string
+  title: string
+  liveHref: string
+  liveLabel: string
+  newLabel?: string
+  editLabel?: string
 }
 
-function AdminShellInner({ userEmail, branding, children }: AdminShellProps) {
+const ROUTE_META: RouteMeta[] = [
+  { prefix: '/admin/dashboard', title: 'Dashboard', liveHref: '/', liveLabel: 'View Site' },
+  { prefix: '/admin/content', title: 'Content Editor', liveHref: '/', liveLabel: 'View Homepage' },
+  {
+    prefix: '/admin/portfolio',
+    title: 'Portfolio',
+    liveHref: '/portfolio',
+    liveLabel: 'View Portfolio',
+    newLabel: 'New Project',
+    editLabel: 'Edit Project',
+  },
+  {
+    prefix: '/admin/services',
+    title: 'Services',
+    liveHref: '/#solutions',
+    liveLabel: 'View Services',
+    newLabel: 'New Service',
+    editLabel: 'Edit Service',
+  },
+  {
+    prefix: '/admin/use-cases',
+    title: 'Use Cases',
+    liveHref: '/use-cases',
+    liveLabel: 'View Use Cases',
+    newLabel: 'New Use Case',
+    editLabel: 'Edit Use Case',
+  },
+  {
+    prefix: '/admin/testimonials',
+    title: 'Testimonials',
+    liveHref: '/#testimonials',
+    liveLabel: 'View Reviews',
+    newLabel: 'New Review',
+    editLabel: 'Edit Review',
+  },
+  {
+    prefix: '/admin/tech-stack',
+    title: 'Tech Stack',
+    liveHref: '/#tech-stack',
+    liveLabel: 'View Stack',
+    newLabel: 'New Tool',
+    editLabel: 'Edit Tool',
+  },
+  {
+    prefix: '/admin/process-steps',
+    title: 'Process Steps',
+    liveHref: '/#how-it-works',
+    liveLabel: 'View Process',
+    newLabel: 'New Step',
+    editLabel: 'Edit Step',
+  },
+  {
+    prefix: '/admin/playground',
+    title: 'Playground',
+    liveHref: '/playground',
+    liveLabel: 'View Playground',
+    newLabel: 'New Agent',
+    editLabel: 'Edit Agent',
+  },
+  {
+    prefix: '/admin/blog',
+    title: 'Blog & Insights',
+    liveHref: '/blog',
+    liveLabel: 'View Blog',
+    newLabel: 'New Post',
+    editLabel: 'Edit Post',
+  },
+  { prefix: '/admin/lead-tracker', title: 'Lead Tracker', liveHref: '/#consultation', liveLabel: 'View Form' },
+  { prefix: '/admin/webhooks', title: 'Webhooks', liveHref: '/', liveLabel: 'View Site' },
+  {
+    prefix: '/admin/seo',
+    title: 'SEO & Meta',
+    liveHref: '/',
+    liveLabel: 'View Site',
+    newLabel: 'New Rule',
+    editLabel: 'Edit Rule',
+  },
+  { prefix: '/admin/settings', title: 'Settings', liveHref: '/', liveLabel: 'View Site' },
+]
+
+function getRouteContext(pathname: string): {
+  meta: RouteMeta
+  subLabel: string | null
+} {
+  const meta =
+    ROUTE_META.find(
+      (entry) => pathname === entry.prefix || pathname.startsWith(`${entry.prefix}/`)
+    ) || {
+      prefix: '/admin/dashboard',
+      title: 'Admin Workspace',
+      liveHref: '/',
+      liveLabel: 'View Site',
+    }
+
+  if (pathname === meta.prefix) {
+    return { meta, subLabel: null }
+  }
+
+  const remainder = pathname.slice(meta.prefix.length + 1)
+  if (remainder === 'new') {
+    return { meta, subLabel: meta.newLabel || 'New' }
+  }
+  return { meta, subLabel: meta.editLabel || 'Edit' }
+}
+
+function AdminShellInner({ userEmail, branding, newLeadsCount = 0, children }: AdminShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [appearanceOpen, setAppearanceOpen] = useState(false)
+  const [commandOpen, setCommandOpen] = useState(false)
   const pathname = usePathname()
   const [prevPathname, setPrevPathname] = useState(pathname)
-  const { preferences, toggleMode, toggleSidebarCollapsed, setSidebarCollapsed } =
-    useAdminPreferences()
+  const { preferences, toggleMode, toggleSidebarCollapsed } = useAdminPreferences()
 
   if (prevPathname !== pathname) {
     setPrevPathname(pathname)
     setMobileMenuOpen(false)
   }
 
-  // Escape closes mobile drawer; Ctrl/Cmd+B toggles desktop sidebar like ElevenLabs
+  // Global keyboard shortcuts: Esc closes overlays, Cmd/Ctrl+K opens Command Palette, Cmd/Ctrl+B toggles sidebar
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && mobileMenuOpen) {
         setMobileMenuOpen(false)
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setCommandOpen((prev) => !prev)
+        return
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
         const target = e.target as HTMLElement | null
@@ -75,7 +180,7 @@ function AdminShellInner({ userEmail, branding, children }: AdminShellProps) {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [mobileMenuOpen, toggleSidebarCollapsed])
 
-  const sectionTitle = getRouteTitle(pathname)
+  const { meta, subLabel } = getRouteContext(pathname)
   const sidebarTooltipLabel = preferences.sidebarCollapsed ? 'Open sidebar' : 'Close sidebar'
 
   return (
@@ -90,7 +195,8 @@ function AdminShellInner({ userEmail, branding, children }: AdminShellProps) {
         <AdminSidebar
           branding={branding}
           collapsed={preferences.sidebarCollapsed}
-          onExpandAndSearch={() => setSidebarCollapsed(false)}
+          newLeadsCount={newLeadsCount}
+          onOpenCommandPalette={() => setCommandOpen(true)}
         />
       </aside>
 
@@ -110,6 +216,11 @@ function AdminShellInner({ userEmail, branding, children }: AdminShellProps) {
             <AdminSidebar
               branding={branding}
               collapsed={false}
+              newLeadsCount={newLeadsCount}
+              onOpenCommandPalette={() => {
+                setMobileMenuOpen(false)
+                setCommandOpen(true)
+              }}
               onNavigate={() => setMobileMenuOpen(false)}
               onClose={() => setMobileMenuOpen(false)}
             />
@@ -119,7 +230,7 @@ function AdminShellInner({ userEmail, branding, children }: AdminShellProps) {
 
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        {/* Top Bar — ElevenLabs-style sidebar toggle button right beside the sidebar border */}
+        {/* Top Bar */}
         <header className="h-14 border-b border-adm-border bg-adm-surface/95 backdrop-blur-md flex items-center justify-between px-3 sm:px-5 shrink-0 gap-3 relative z-20">
           <div className="flex items-center gap-2 min-w-0">
             {/* Mobile (< 768px) sidebar button */}
@@ -132,7 +243,7 @@ function AdminShellInner({ userEmail, branding, children }: AdminShellProps) {
               <PanelLeft className="h-[18px] w-[18px]" />
             </button>
 
-            {/* Desktop & Tablet (>= 768px) ElevenLabs-style sidebar toggle button with instant pill tooltip */}
+            {/* Desktop & Tablet (>= 768px) sidebar toggle button with instant pill tooltip */}
             <div className="relative hidden md:inline-flex items-center group">
               <button
                 type="button"
@@ -145,7 +256,7 @@ function AdminShellInner({ userEmail, branding, children }: AdminShellProps) {
               </button>
               <span
                 role="tooltip"
-                className="pointer-events-none absolute left-full ml-2 top-1/2 -translate-y-1/2 z-50 rounded-md bg-zinc-900 px-2.5 py-1 text-xs font-medium text-white shadow-lg border border-white/10 whitespace-nowrap opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-all duration-150"
+                className="pointer-events-none absolute left-full ml-2 top-1/2 -translate-y-1/2 z-50 rounded-md bg-adm-text text-adm-bg px-2.5 py-1 text-xs font-medium shadow-lg whitespace-nowrap opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-all duration-150"
               >
                 {sidebarTooltipLabel}
               </span>
@@ -153,24 +264,74 @@ function AdminShellInner({ userEmail, branding, children }: AdminShellProps) {
 
             <div className="h-4 w-px bg-adm-border mx-0.5 hidden sm:block" />
 
-            <div className="min-w-0 flex items-center gap-2">
-              <span className="text-sm font-semibold text-adm-text truncate">{sectionTitle}</span>
-              <span className="hidden sm:inline text-adm-subtle">/</span>
-              <span className="hidden sm:inline text-xs font-medium text-adm-muted truncate">
-                {branding.brandSubtitle}
-              </span>
-            </div>
+            {/* Structured Breadcrumbs */}
+            <nav aria-label="Breadcrumb" className="min-w-0 flex items-center gap-1.5 text-sm">
+              {meta.prefix !== '/admin/dashboard' && (
+                <>
+                  <Link
+                    href="/admin/dashboard"
+                    className="hidden sm:inline text-xs font-medium text-adm-muted hover:text-adm-text transition-colors shrink-0"
+                  >
+                    Dashboard
+                  </Link>
+                  <ChevronRight className="hidden sm:inline w-3.5 h-3.5 text-adm-subtle shrink-0" />
+                </>
+              )}
+
+              {subLabel ? (
+                <>
+                  <Link
+                    href={meta.prefix}
+                    className="text-sm font-medium text-adm-muted hover:text-adm-text transition-colors truncate"
+                  >
+                    {meta.title}
+                  </Link>
+                  <ChevronRight className="w-3.5 h-3.5 text-adm-subtle shrink-0" />
+                  <span className="text-sm font-semibold text-adm-text truncate">{subLabel}</span>
+                </>
+              ) : (
+                <>
+                  <span className="text-sm font-semibold text-adm-text truncate">{meta.title}</span>
+                  {meta.prefix === '/admin/dashboard' && (
+                    <>
+                      <span className="hidden md:inline text-adm-subtle">/</span>
+                      <span className="hidden md:inline text-xs font-medium text-adm-muted truncate">
+                        {branding.brandSubtitle}
+                      </span>
+                    </>
+                  )}
+                </>
+              )}
+            </nav>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {/* Quick Command Palette Trigger */}
+            <button
+              type="button"
+              onClick={() => setCommandOpen(true)}
+              aria-label="Open quick search and actions"
+              title="Quick jump & create (Ctrl+K / ⌘K)"
+              className="inline-flex items-center gap-2 rounded-lg border border-adm-border bg-adm-surface-2/60 px-2.5 py-1.5 text-xs text-adm-muted transition-colors hover:text-adm-text hover:bg-adm-surface-2"
+            >
+              <Search className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden lg:inline">Quick jump...</span>
+              <kbd className="hidden md:inline-flex items-center rounded border border-adm-border bg-adm-surface px-1 py-0.5 text-[10px] font-medium text-adm-subtle">
+                ⌘K
+              </kbd>
+            </button>
+
+            {/* Contextual Live Page Link (available on mobile as icon too) */}
             <Link
-              href="/"
+              href={meta.liveHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="hidden md:inline-flex items-center gap-1.5 rounded-lg border border-adm-border bg-adm-surface-2/60 px-2.5 py-1.5 text-xs font-medium text-adm-muted transition-colors hover:text-adm-text hover:bg-adm-surface-2"
+              title={`${meta.liveLabel} (opens in new tab)`}
+              aria-label={meta.liveLabel}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-adm-border bg-adm-surface-2/60 p-2 md:px-2.5 md:py-1.5 text-xs font-medium text-adm-muted transition-colors hover:text-adm-text hover:bg-adm-surface-2"
             >
-              <span>View Site</span>
-              <ExternalLink className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">{meta.liveLabel}</span>
+              <ExternalLink className="h-3.5 w-3.5 shrink-0" />
             </Link>
 
             <button
@@ -223,15 +384,24 @@ function AdminShellInner({ userEmail, branding, children }: AdminShellProps) {
         open={appearanceOpen}
         onClose={() => setAppearanceOpen(false)}
       />
+
+      <AdminCommandPalette
+        open={commandOpen}
+        onClose={() => setCommandOpen(false)}
+      />
     </div>
   )
 }
 
-export function AdminShell({ userEmail, branding, children }: AdminShellProps) {
+export function AdminShell({ userEmail, branding, newLeadsCount = 0, children }: AdminShellProps) {
   return (
     <AdminPreferencesProvider>
       <AdminToastProvider>
-        <AdminShellInner userEmail={userEmail} branding={branding}>
+        <AdminShellInner
+          userEmail={userEmail}
+          branding={branding}
+          newLeadsCount={newLeadsCount}
+        >
           {children}
         </AdminShellInner>
       </AdminToastProvider>

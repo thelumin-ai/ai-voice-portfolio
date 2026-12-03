@@ -200,7 +200,7 @@ export function PlaygroundClient({
             initial={{ opacity: 0, y: 50 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 50 }}
-            className="fixed bottom-24 right-4 sm:right-8 bg-white dark:bg-zinc-900 border border-black/10 dark:border-white/10 shadow-2xl rounded-2xl p-6 max-w-sm z-40 transition-colors duration-300"
+            className="fixed bottom-6 left-4 sm:left-6 bg-white dark:bg-zinc-900 border border-black/10 dark:border-white/10 shadow-2xl rounded-2xl p-6 max-w-sm z-40 transition-colors duration-300"
             role="dialog"
             aria-label="Consultation invitation"
           >

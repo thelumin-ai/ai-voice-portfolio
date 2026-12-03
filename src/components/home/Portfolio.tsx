@@ -7,7 +7,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { getPublicPortfolioProjects } from "@/app/admin/(protected)/portfolio/actions";
 import { getSiteSettings } from "@/app/admin/(protected)/settings/actions";
-import { sanitizeHref } from "@/lib/url";
+import { sanitizeHref, isSafeHttpUrl } from "@/lib/url";
 import { DEFAULT_VAPI_AGENT_ID } from "@/lib/vapiConfig";
 import type { PortfolioMediaFile, PortfolioMetric, PortfolioProject } from "@/lib/types";
 import type { VoicePlatformHint } from "@/lib/voiceAgentUrl";
@@ -51,12 +51,91 @@ const colorThemes = [
     { color: "from-pink-500/20 to-rose-500/20", borderClass: "border-black/10 dark:border-pink-500/30" },
 ];
 
-export default function Portfolio({ showAll = false }: { showAll?: boolean }) {
-    const [allItems, setAllItems] = useState<PortfolioProject[]>(defaultPortfolioItems);
+function isSafeImageUrl(url?: string | null): boolean {
+    if (!url) return false;
+    const trimmed = url.trim();
+    return isSafeHttpUrl(trimmed) || (trimmed.startsWith("/") && !trimmed.startsWith("//"));
+}
+
+function buildEmbedVideoUrl(videoSrc: string): { kind: 'iframe' | 'video'; src: string } {
+    if (videoSrc.includes('youtube.com') || videoSrc.includes('youtu.be')) {
+        try {
+            const url = new URL(videoSrc);
+            let id = '';
+            if (url.hostname.includes('youtu.be')) {
+                id = url.pathname.split('/').filter(Boolean)[0] || '';
+            } else if (url.pathname.includes('/embed/')) {
+                id = url.pathname.split('/embed/')[1]?.split('/')[0] || '';
+            } else if (url.pathname.includes('/shorts/')) {
+                id = url.pathname.split('/shorts/')[1]?.split('/')[0] || '';
+            } else {
+                id = url.searchParams.get('v') || '';
+            }
+            if (id) {
+                return { kind: 'iframe', src: `https://www.youtube.com/embed/${encodeURIComponent(id)}` };
+            }
+        } catch {
+            // Fall back cleanly
+        }
+    }
+    if (videoSrc.includes('vimeo.com')) {
+        try {
+            const url = new URL(videoSrc);
+            const id = url.pathname.split('/').filter(Boolean).pop() || '';
+            if (id && /^\d+$/.test(id)) {
+                return { kind: 'iframe', src: `https://player.vimeo.com/video/${id}` };
+            }
+        } catch {
+            // Fall back cleanly
+        }
+    }
+    return { kind: 'video', src: videoSrc };
+}
+
+function mapDisplayProjects(published: PortfolioProject[], showAll: boolean): PortfolioProject[] {
+    if (!published || published.length === 0) return defaultPortfolioItems;
+    if (showAll) {
+        return published.map((p, index) => ({
+            ...p,
+            color: colorThemes[index % colorThemes.length].color,
+            borderClass: colorThemes[index % colorThemes.length].borderClass,
+        }));
+    }
+    const featured = published.filter((p) => p.is_featured);
+    const others = published.filter((p) => !p.is_featured);
+    const finalItems: PortfolioProject[] = [...featured, ...others].slice(0, 3);
+    if (finalItems.length < 3) {
+        defaultPortfolioItems.forEach((defItem) => {
+            if (finalItems.length < 3 && !finalItems.find((p) => p.title === defItem.title)) {
+                finalItems.push(defItem);
+            }
+        });
+    }
+    return finalItems.map((p, index) => ({
+        ...p,
+        color: colorThemes[index % colorThemes.length].color,
+        borderClass: colorThemes[index % colorThemes.length].borderClass,
+    }));
+}
+
+export default function Portfolio({
+    showAll = false,
+    initialProjects,
+    initialVapiPublicKey = "",
+}: {
+    showAll?: boolean;
+    initialProjects?: PortfolioProject[];
+    initialVapiPublicKey?: string;
+}) {
+    const hasInitial = Array.isArray(initialProjects) && initialProjects.length > 0;
+    const [allItems, setAllItems] = useState<PortfolioProject[]>(
+        hasInitial ? mapDisplayProjects(initialProjects, showAll) : defaultPortfolioItems
+    );
     const [selectedProject, setSelectedProject] = useState<PortfolioProject | null>(null);
-    const [vapiPublicKey, setVapiPublicKey] = useState<string>("");
+    const [vapiPublicKey, setVapiPublicKey] = useState<string>(initialVapiPublicKey);
 
     useEffect(() => {
+        if (hasInitial) return;
         const fetchPortfolios = async () => {
             try {
                 const [publishedRaw, settingsRes] = await Promise.all([
@@ -68,38 +147,14 @@ export default function Portfolio({ showAll = false }: { showAll?: boolean }) {
                 }
                 const published = publishedRaw as PortfolioProject[];
                 if (published && published.length > 0) {
-                    if (showAll) {
-                        setAllItems(published.map((p, index) => ({
-                            ...p,
-                            color: colorThemes[index % colorThemes.length].color,
-                            borderClass: colorThemes[index % colorThemes.length].borderClass,
-                        })));
-                    } else {
-                        const featured = published.filter(p => p.is_featured);
-                        const others = published.filter(p => !p.is_featured);
-                        const finalItems: PortfolioProject[] = [...featured, ...others].slice(0, 3);
-
-                        if (finalItems.length < 3) {
-                            defaultPortfolioItems.forEach(defItem => {
-                                if (finalItems.length < 3 && !finalItems.find(p => p.title === defItem.title)) {
-                                    finalItems.push(defItem);
-                                }
-                            });
-                        }
-
-                        setAllItems(finalItems.map((p, index) => ({
-                            ...p,
-                            color: colorThemes[index % colorThemes.length].color,
-                            borderClass: colorThemes[index % colorThemes.length].borderClass,
-                        })));
-                    }
+                    setAllItems(mapDisplayProjects(published, showAll));
                 }
             } catch (error) {
                 console.error("Failed to fetch portfolios:", error);
             }
         };
         fetchPortfolios();
-    }, [showAll]);
+    }, [showAll, hasInitial]);
 
     useEffect(() => {
         if (!selectedProject) return;
@@ -122,14 +177,20 @@ export default function Portfolio({ showAll = false }: { showAll?: boolean }) {
         <section className={`py-24 bg-gray-50 dark:bg-zinc-950 relative border-t border-black/5 dark:border-white/5 transition-colors duration-300 ${showAll ? 'min-h-screen pt-16' : ''}`} id="portfolio">
             <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-[1400px]">
                 <div className="text-center max-w-3xl mx-auto mb-16">
-                    <motion.h2
-                        initial={{ opacity: 0, y: 20 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true }}
-                        className="text-3xl md:text-5xl font-bold tracking-tight text-black dark:text-white mb-6 transition-colors duration-300"
-                    >
-                        {showAll ? <>All <span className="text-blue-600 dark:text-blue-500">Projects</span></> : <>Systems I&apos;ve <span className="text-blue-600 dark:text-blue-500">Built</span></>}
-                    </motion.h2>
+                    {showAll ? (
+                        <h1 className="text-3xl md:text-5xl font-bold tracking-tight text-black dark:text-white mb-6 transition-colors duration-300">
+                            All <span className="text-blue-600 dark:text-blue-500">Projects</span>
+                        </h1>
+                    ) : (
+                        <motion.h2
+                            initial={{ opacity: 0, y: 20 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={{ once: true }}
+                            className="text-3xl md:text-5xl font-bold tracking-tight text-black dark:text-white mb-6 transition-colors duration-300"
+                        >
+                            Systems I&apos;ve <span className="text-blue-600 dark:text-blue-500">Built</span>
+                        </motion.h2>
+                    )}
                     <motion.p
                         initial={{ opacity: 0, y: 20 }}
                         whileInView={{ opacity: 1, y: 0 }}
@@ -221,25 +282,14 @@ export default function Portfolio({ showAll = false }: { showAll?: boolean }) {
                                 </div>
 
                                 <div className="p-5 sm:p-8 md:p-10 max-h-[75dvh] overflow-y-auto custom-scrollbar">
-                                    {selectedProject.cover_image_url && (
+                                    {isSafeImageUrl(selectedProject.cover_image_url) && (
                                         <div className="relative mb-8 rounded-2xl overflow-hidden aspect-[16/9] max-h-80 w-full border border-black/10 dark:border-white/10 bg-zinc-950 shadow-md">
                                             <Image
-                                                src={selectedProject.cover_image_url}
+                                                src={selectedProject.cover_image_url!.trim()}
                                                 alt={selectedProject.title}
                                                 fill
                                                 sizes="(max-width: 1024px) 100vw, 896px"
                                                 className="object-cover"
-                                            />
-                                        </div>
-                                    )}
-
-                                    {selectedProject.project_type === 'iframe' && (
-                                        <div className="max-w-md mx-auto h-[520px] sm:h-[600px] bg-zinc-100 dark:bg-black rounded-3xl overflow-hidden shadow-2xl border border-black/10 dark:border-white/10 relative">
-                                            <iframe
-                                                src={sanitizeHref(selectedProject.media_url, 'about:blank')}
-                                                title={`${selectedProject.title} Interactive Demo`}
-                                                allow="microphone; camera; display-capture; autoplay; clipboard-read; clipboard-write"
-                                                className="w-full h-full border-0"
                                             />
                                         </div>
                                     )}
@@ -314,32 +364,24 @@ export default function Portfolio({ showAll = false }: { showAll?: boolean }) {
                                         const rawVideoSrc = selectedProject.media_url ||
                                             (selectedProject.media_files || []).find((f: PortfolioMediaFile) => f.type === 'video')?.url;
                                         const videoSrc = rawVideoSrc ? sanitizeHref(rawVideoSrc, '') : '';
+                                        const resolvedVideo = videoSrc ? buildEmbedVideoUrl(videoSrc) : null;
                                         return (
                                             <div className="aspect-video w-full rounded-2xl overflow-hidden bg-black shadow-2xl">
-                                                {!videoSrc ? (
+                                                {!resolvedVideo ? (
                                                     <div className="w-full h-full flex items-center justify-center text-gray-500 text-sm">No video source found.</div>
-                                                ) : videoSrc.includes('youtube.com') || videoSrc.includes('youtu.be') ? (
+                                                ) : resolvedVideo.kind === 'iframe' ? (
                                                     <iframe
-                                                        key={videoSrc}
+                                                        key={resolvedVideo.src}
                                                         title={`${selectedProject.title} Video Demo`}
-                                                        src={videoSrc.includes('youtube.com/embed/') ? videoSrc : videoSrc.replace('watch?v=', 'embed/').split('&')[0].replace('youtu.be/', 'youtube.com/embed/')}
+                                                        src={resolvedVideo.src}
                                                         className="w-full h-full border-0"
                                                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                                                         allowFullScreen
                                                     />
-                                                ) : videoSrc.includes('vimeo.com') ? (
-                                                    <iframe
-                                                        key={videoSrc}
-                                                        title={`${selectedProject.title} Vimeo Demo`}
-                                                        src={`https://player.vimeo.com/video/${videoSrc.split('/').pop()}`}
-                                                        className="w-full h-full border-0"
-                                                        allow="autoplay; fullscreen; picture-in-picture"
-                                                        allowFullScreen
-                                                    />
                                                 ) : (
                                                     <video
-                                                        key={videoSrc}
-                                                        src={videoSrc}
+                                                        key={resolvedVideo.src}
+                                                        src={resolvedVideo.src}
                                                         controls
                                                         className="w-full h-full"
                                                     >
@@ -359,6 +401,24 @@ export default function Portfolio({ showAll = false }: { showAll?: boolean }) {
                                                 {selectedProject.short_description || getPremiumDescription(selectedProject.title, '')}
                                             </div>
                                         </div>
+
+                                        {Array.isArray(selectedProject.integrations) && selectedProject.integrations.filter(Boolean).length > 0 && (
+                                            <div>
+                                                <h4 className="font-bold text-black dark:text-white mb-3 uppercase tracking-wider text-xs">
+                                                    Integrations &amp; Stack
+                                                </h4>
+                                                <div className="flex flex-wrap gap-2">
+                                                    {selectedProject.integrations.filter(Boolean).map((item, idx) => (
+                                                        <span
+                                                            key={`${item}-${idx}`}
+                                                            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 dark:bg-zinc-800 border border-black/10 dark:border-white/10 text-gray-800 dark:text-gray-200"
+                                                        >
+                                                            {item}
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
 
                                         {modalMetrics.length > 0 && (
                                             <div>
@@ -401,8 +461,8 @@ export default function Portfolio({ showAll = false }: { showAll?: boolean }) {
 
 function getPremiumDescription(title: string, desc: string): string {
     const d = (desc || '').trim();
-    const isGibberish = !d || d.length < 18 || (d.length < 35 && !d.includes(' ')) || d.toLowerCase().includes('testing') || d.includes(';');
-    if (isGibberish) {
+    // Only synthesize fallback copy when description is empty or trivially short (<12 chars)
+    if (!d || d.length < 12) {
         const lowerTitle = title.toLowerCase();
         if (lowerTitle.includes('nursing') || lowerTitle.includes('nurse') || lowerTitle.includes('health')) {
             return "An intelligent healthcare coordinator agent that pre-qualifies patients, processes initial symptoms, and automates appointment bookings seamlessly.";
@@ -418,13 +478,13 @@ function getPremiumDescription(title: string, desc: string): string {
         }
         return "An enterprise-grade workflow automation agent built to eliminate manual entries, integrate platforms, and accelerate business performance.";
     }
-    return desc;
+    return d;
 }
 
 function getPremiumTag(title: string, tag: string): string {
-    const t = (tag || '').trim().toLowerCase();
-    const isGeneric = !t || t.length < 3 || t === 'testing' || t === 'test' || t === 'health' || t === 'real estate';
-    if (isGeneric) {
+    const t = (tag || '').trim();
+    const lower = t.toLowerCase();
+    if (!t || t.length < 2 || lower === 'testing' || lower === 'test') {
         const lowerTitle = title.toLowerCase();
         if (lowerTitle.includes('nursing') || lowerTitle.includes('nurse') || lowerTitle.includes('health')) {
             return "Healthcare AI";
@@ -440,7 +500,7 @@ function getPremiumTag(title: string, tag: string): string {
         }
         return "AI Automation";
     }
-    return tag;
+    return t;
 }
 
 function getPremiumMetrics(title: string, metrics: unknown): PortfolioMetric[] {
@@ -499,9 +559,9 @@ function PortfolioCard({ item, index, onClick }: { item: PortfolioProject; index
                 <div className="relative z-10 flex flex-col h-full">
                     {/* 1. PORTFOLIO IMAGE */}
                     <div className="relative aspect-[16/10] w-full rounded-2xl overflow-hidden bg-zinc-950/80 mb-5 flex-shrink-0 border border-black/5 dark:border-white/10 shadow-inner">
-                        {item.cover_image_url ? (
+                        {isSafeImageUrl(item.cover_image_url) ? (
                             <Image
-                                src={item.cover_image_url}
+                                src={item.cover_image_url!.trim()}
                                 alt={title}
                                 fill
                                 sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"

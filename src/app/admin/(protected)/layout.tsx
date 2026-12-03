@@ -28,8 +28,16 @@ export default async function AdminLayout({
     logoUrl: '',
   }
 
+  let newLeadsCount = 0
+
   try {
-    const { data: settings } = await getSiteSettings()
+    const [{ data: settings }, leadsCountRes] = await Promise.all([
+      getSiteSettings(),
+      supabase
+        .from('leads')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'new'),
+    ])
     if (settings) {
       branding = {
         brandName: settings.admin_brand_name?.trim() || 'Admin Panel',
@@ -37,12 +45,15 @@ export default async function AdminLayout({
         logoUrl: settings.admin_logo_url?.trim() || '',
       }
     }
+    if (typeof leadsCountRes.count === 'number') {
+      newLeadsCount = leadsCountRes.count
+    }
   } catch {
-    // Use default branding cleanly if site_settings has not been initialized yet
+    // Use default branding cleanly if tables have not been initialized yet
   }
 
   return (
-    <AdminShell userEmail={user?.email || ''} branding={branding}>
+    <AdminShell userEmail={user?.email || ''} branding={branding} newLeadsCount={newLeadsCount}>
       {children}
     </AdminShell>
   )

@@ -26,10 +26,12 @@ import {
   Layers,
   Pencil,
   Plus,
+  RotateCcw,
   Search,
   Trash2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { DynamicLucideIcon } from '@/components/DynamicLucideIcon'
 import {
   AdminConfirmDialog,
   AdminEmptyState,
@@ -43,6 +45,7 @@ export interface UseCaseListItem {
   industry_slug?: string | null
   name?: string | null
   headline?: string | null
+  icon_name?: string | null
   status?: string | null
   display_order?: number | null
 }
@@ -90,7 +93,7 @@ function SortableUseCaseRow({
           <button
             type="button"
             disabled={reorderDisabled}
-            className={`p-2 rounded-lg shrink-0 transition-colors ${
+            className={`p-2 rounded-lg shrink-0 transition-colors touch-none ${
               reorderDisabled
                 ? 'text-adm-subtle opacity-40 cursor-not-allowed'
                 : 'cursor-grab text-adm-muted hover:text-adm-text hover:bg-adm-surface active:cursor-grabbing'
@@ -104,14 +107,17 @@ function SortableUseCaseRow({
           </button>
 
           <div className="w-10 h-10 rounded-lg bg-adm-accent-soft border border-adm-accent/25 flex items-center justify-center text-adm-accent shrink-0">
-            <Layers className="w-5 h-5" />
+            <DynamicLucideIcon name={item.icon_name} fallback="Layers" className="w-5 h-5" />
           </div>
 
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-sm sm:text-base font-semibold text-adm-text truncate">
+              <Link
+                href={`/admin/use-cases/${item.id}`}
+                className="text-sm sm:text-base font-semibold text-adm-text hover:text-adm-accent transition-colors truncate"
+              >
                 {nameLabel}
-              </h3>
+              </Link>
               {slugLabel && (
                 <span className="text-xs font-mono text-adm-subtle truncate">
                   /use-cases/{slugLabel}
@@ -188,7 +194,7 @@ export function UseCasesList({
   }
 
   const sensors = useSensors(
-    useSensor(PointerSensor),
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
     })
@@ -324,8 +330,20 @@ export function UseCasesList({
       </div>
 
       {filteredItems.length === 0 ? (
-        <div className="rounded-xl border border-adm-border bg-adm-surface-2/40 p-8 text-center text-sm text-adm-muted">
-          No use cases match your current filter.
+        <div className="rounded-xl border border-adm-border bg-adm-surface-2/40 p-8 text-center space-y-3">
+          <p className="text-sm text-adm-muted">No use cases match your current filter.</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setSearchQuery('')
+              setStatusFilter('all')
+            }}
+          >
+            <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
+            Reset filters
+          </Button>
         </div>
       ) : (
         <div className={`space-y-3 ${isUpdating ? 'opacity-60 pointer-events-none' : ''}`}>

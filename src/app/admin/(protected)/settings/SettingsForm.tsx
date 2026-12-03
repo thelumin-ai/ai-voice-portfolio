@@ -4,9 +4,8 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
-import { Save } from 'lucide-react'
+import { Calendar, Eye, EyeOff, Globe, KeyRound, Palette } from 'lucide-react'
 import { settingsSchema, SettingsFormValues } from '@/lib/validations/settings'
-import { Button } from '@/components/ui/button'
 import {
   Card,
   CardContent,
@@ -15,15 +14,49 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { AdminImageUpload } from '@/components/admin/AdminImageUpload'
+import { AdminStickyFormBar } from '@/components/admin/AdminStickyFormBar'
 import { useAdminToast } from '@/components/admin/AdminToast'
 import { getErrorMessage } from '@/lib/errors'
 import { updateSiteSettings } from './actions'
+
+type SecretKeyField =
+  | 'openai_api_key'
+  | 'anthropic_api_key'
+  | 'gemini_api_key'
+  | 'openrouter_api_key'
+  | 'retell_api_key'
+  | 'elevenlabs_api_key'
+
+const SECTION_LINKS = [
+  { id: 'admin-branding', label: 'Branding', icon: Palette },
+  { id: 'site-social', label: 'Site & Social', icon: Globe },
+  { id: 'consultation-booking', label: 'Consultation', icon: Calendar },
+  { id: 'ai-voice-keys', label: 'AI & Voice Keys', icon: KeyRound },
+]
+
+function KeyStatusPill({ configured }: { configured: boolean }) {
+  return configured ? (
+    <span className="inline-flex items-center gap-1 rounded-full border border-adm-success-border bg-adm-success-bg px-2 py-0.5 text-[11px] font-medium text-adm-success-text">
+      <span className="h-1.5 w-1.5 rounded-full bg-current" />
+      Configured
+    </span>
+  ) : (
+    <span className="inline-flex items-center rounded-full border border-adm-border bg-adm-surface-2 px-2 py-0.5 text-[11px] font-medium text-adm-subtle">
+      Not set
+    </span>
+  )
+}
 
 export function SettingsForm({ initialData }: { initialData: SettingsFormValues }) {
   const router = useRouter()
   const toast = useAdminToast()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [revealedKeys, setRevealedKeys] = useState<Partial<Record<SecretKeyField, boolean>>>({})
+
+  const toggleReveal = (key: SecretKeyField) => {
+    setRevealedKeys((prev) => ({ ...prev, [key]: !prev[key] }))
+  }
 
   const form = useForm<SettingsFormValues>({
     resolver: zodResolver(settingsSchema),
@@ -53,6 +86,8 @@ export function SettingsForm({ initialData }: { initialData: SettingsFormValues 
     },
   })
 
+  const activeProvider = form.watch('consultation_provider')
+
   const onSubmit = async (values: SettingsFormValues) => {
     setIsSubmitting(true)
     setError(null)
@@ -63,6 +98,7 @@ export function SettingsForm({ initialData }: { initialData: SettingsFormValues 
         setError(result.error)
         toast.error(result.error)
       } else {
+        form.reset(values)
         toast.success('Settings & admin branding saved')
         router.refresh()
       }
@@ -75,8 +111,68 @@ export function SettingsForm({ initialData }: { initialData: SettingsFormValues 
     }
   }
 
+  const renderSecretField = (
+    field: SecretKeyField,
+    id: string,
+    label: string,
+    placeholder: string,
+    hint?: string
+  ) => {
+    const val = (form.watch(field) || '').trim()
+    const isVisible = Boolean(revealedKeys[field])
+    return (
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label htmlFor={id} className="adm-label">
+            {label}
+          </label>
+          <KeyStatusPill configured={val.length > 0} />
+        </div>
+        <div className="relative">
+          <input
+            id={id}
+            {...form.register(field)}
+            type={isVisible ? 'text' : 'password'}
+            autoComplete="off"
+            className="adm-input font-mono text-xs sm:text-sm pr-10"
+            placeholder={placeholder}
+          />
+          <button
+            type="button"
+            onClick={() => toggleReveal(field)}
+            aria-label={isVisible ? `Hide ${label}` : `Show ${label}`}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-adm-muted hover:text-adm-text transition-colors"
+          >
+            {isVisible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+          </button>
+        </div>
+        {hint && <p className="adm-hint">{hint}</p>}
+      </div>
+    )
+  }
+
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pb-16">
+    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pb-8">
+      {/* Section Jump Nav */}
+      <nav
+        aria-label="Settings sections"
+        className="adm-surface p-1.5 flex flex-wrap gap-1.5 sticky top-0 z-10 backdrop-blur-md bg-adm-surface/95"
+      >
+        {SECTION_LINKS.map((sec) => {
+          const Icon = sec.icon
+          return (
+            <a
+              key={sec.id}
+              href={`#${sec.id}`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-adm-muted hover:text-adm-text hover:bg-adm-surface-2 transition-colors"
+            >
+              <Icon className="w-3.5 h-3.5 text-adm-accent" />
+              <span>{sec.label}</span>
+            </a>
+          )
+        })}
+      </nav>
+
       {error && (
         <div
           role="alert"
@@ -87,7 +183,7 @@ export function SettingsForm({ initialData }: { initialData: SettingsFormValues 
       )}
 
       {/* Admin Branding */}
-      <Card id="admin-branding">
+      <Card id="admin-branding" className="scroll-mt-20">
         <CardHeader>
           <CardTitle>Admin Panel Branding</CardTitle>
           <CardDescription>
@@ -136,7 +232,7 @@ export function SettingsForm({ initialData }: { initialData: SettingsFormValues 
             allowManualUrl
             value={form.watch('admin_logo_url') || ''}
             onChange={(url) =>
-              form.setValue('admin_logo_url', url, { shouldValidate: true })
+              form.setValue('admin_logo_url', url, { shouldValidate: true, shouldDirty: true })
             }
             error={form.formState.errors.admin_logo_url?.message}
           />
@@ -144,7 +240,7 @@ export function SettingsForm({ initialData }: { initialData: SettingsFormValues 
       </Card>
 
       {/* Global Information */}
-      <Card>
+      <Card id="site-social" className="scroll-mt-20">
         <CardHeader>
           <CardTitle>Global Information</CardTitle>
           <CardDescription>Basic contact details and footer text shown across the public site.</CardDescription>
@@ -248,7 +344,7 @@ export function SettingsForm({ initialData }: { initialData: SettingsFormValues 
             allowManualUrl
             value={form.watch('profile_image_url') || ''}
             onChange={(url) =>
-              form.setValue('profile_image_url', url, { shouldValidate: true })
+              form.setValue('profile_image_url', url, { shouldValidate: true, shouldDirty: true })
             }
             error={form.formState.errors.profile_image_url?.message}
           />
@@ -256,7 +352,7 @@ export function SettingsForm({ initialData }: { initialData: SettingsFormValues 
       </Card>
 
       {/* Consultation & Booking */}
-      <Card>
+      <Card id="consultation-booking" className="scroll-mt-20">
         <CardHeader>
           <CardTitle>Consultation &amp; Booking</CardTitle>
           <CardDescription>
@@ -280,9 +376,16 @@ export function SettingsForm({ initialData }: { initialData: SettingsFormValues 
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="set-upwork" className="adm-label">
-              Upwork Service Link
-            </label>
+            <div className="flex items-center gap-2">
+              <label htmlFor="set-upwork" className="adm-label">
+                Upwork Service Link
+              </label>
+              {activeProvider === 'upwork' && (
+                <span className="rounded-full border border-adm-success-border bg-adm-success-bg px-2 py-0.5 text-[11px] font-semibold text-adm-success-text">
+                  Active CTA
+                </span>
+              )}
+            </div>
             <input
               id="set-upwork"
               {...form.register('consultation_link_upwork')}
@@ -297,9 +400,16 @@ export function SettingsForm({ initialData }: { initialData: SettingsFormValues 
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="set-fiverr" className="adm-label">
-              Fiverr Gig Link
-            </label>
+            <div className="flex items-center gap-2">
+              <label htmlFor="set-fiverr" className="adm-label">
+                Fiverr Gig Link
+              </label>
+              {activeProvider === 'fiverr' && (
+                <span className="rounded-full border border-adm-success-border bg-adm-success-bg px-2 py-0.5 text-[11px] font-semibold text-adm-success-text">
+                  Active CTA
+                </span>
+              )}
+            </div>
             <input
               id="set-fiverr"
               {...form.register('consultation_link_fiverr')}
@@ -314,9 +424,16 @@ export function SettingsForm({ initialData }: { initialData: SettingsFormValues 
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="set-calendly" className="adm-label">
-              Calendly Booking Link
-            </label>
+            <div className="flex items-center gap-2">
+              <label htmlFor="set-calendly" className="adm-label">
+                Calendly Booking Link
+              </label>
+              {activeProvider === 'calendly' && (
+                <span className="rounded-full border border-adm-success-border bg-adm-success-bg px-2 py-0.5 text-[11px] font-semibold text-adm-success-text">
+                  Active CTA
+                </span>
+              )}
+            </div>
             <input
               id="set-calendly"
               {...form.register('consultation_link_calendly')}
@@ -333,7 +450,7 @@ export function SettingsForm({ initialData }: { initialData: SettingsFormValues 
       </Card>
 
       {/* AI Keys */}
-      <Card>
+      <Card id="ai-voice-keys" className="scroll-mt-20">
         <CardHeader>
           <CardTitle>AI Integration Keys</CardTitle>
           <CardDescription>
@@ -341,59 +458,25 @@ export function SettingsForm({ initialData }: { initialData: SettingsFormValues 
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4 max-w-2xl">
-          <div className="space-y-1.5">
-            <label htmlFor="set-openai" className="adm-label">
-              OpenAI API Key
-            </label>
-            <input
-              id="set-openai"
-              {...form.register('openai_api_key')}
-              type="password"
-              className="adm-input"
-              placeholder="sk-..."
-            />
-          </div>
-          <div className="space-y-1.5">
-            <label htmlFor="set-anthropic" className="adm-label">
-              Anthropic API Key (Claude)
-            </label>
-            <input
-              id="set-anthropic"
-              {...form.register('anthropic_api_key')}
-              type="password"
-              className="adm-input"
-              placeholder="sk-ant-..."
-            />
-          </div>
-          <div className="space-y-1.5">
-            <label htmlFor="set-gemini" className="adm-label">
-              Gemini API Key
-            </label>
-            <input
-              id="set-gemini"
-              {...form.register('gemini_api_key')}
-              type="password"
-              className="adm-input"
-              placeholder="AIzaSy..."
-            />
-          </div>
-          <div className="space-y-1.5">
-            <label htmlFor="set-openrouter" className="adm-label">
-              OpenRouter API Key (Optional — Perplexity, DeepSeek, Grok, Llama)
-            </label>
-            <input
-              id="set-openrouter"
-              {...form.register('openrouter_api_key')}
-              type="password"
-              className="adm-input"
-              placeholder="sk-or-v1-..."
-            />
-          </div>
+          {renderSecretField('openai_api_key', 'set-openai', 'OpenAI API Key', 'sk-...')}
+          {renderSecretField(
+            'anthropic_api_key',
+            'set-anthropic',
+            'Anthropic API Key (Claude)',
+            'sk-ant-...'
+          )}
+          {renderSecretField('gemini_api_key', 'set-gemini', 'Gemini API Key', 'AIzaSy...')}
+          {renderSecretField(
+            'openrouter_api_key',
+            'set-openrouter',
+            'OpenRouter API Key (Optional — Perplexity, DeepSeek, Grok, Llama)',
+            'sk-or-v1-...'
+          )}
         </CardContent>
       </Card>
 
       {/* Voice AI Platform Keys */}
-      <Card id="voice-platform-keys">
+      <Card id="voice-platform-keys" className="scroll-mt-20">
         <CardHeader>
           <CardTitle>Voice AI Platform Keys (Playground &amp; Portfolio)</CardTitle>
           <CardDescription>
@@ -402,59 +485,48 @@ export function SettingsForm({ initialData }: { initialData: SettingsFormValues 
         </CardHeader>
         <CardContent className="space-y-4 max-w-2xl">
           <div className="space-y-1.5">
-            <label htmlFor="set-vapi-pk" className="adm-label">
-              Vapi Public Key
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="set-vapi-pk" className="adm-label">
+                Vapi Public Key
+              </label>
+              <KeyStatusPill configured={(form.watch('vapi_public_key') || '').trim().length > 0} />
+            </div>
             <input
               id="set-vapi-pk"
               {...form.register('vapi_public_key')}
               type="text"
-              className="adm-input font-mono text-sm"
+              className="adm-input font-mono text-xs sm:text-sm"
               placeholder="e.g. f34943b9-1b82-42e4-9d69-..."
             />
             <p className="adm-hint">
               Your publishable Vapi Public Key from Vapi Dashboard → API Keys. Used when embedding your Vapi assistants.
             </p>
           </div>
-          <div className="space-y-1.5">
-            <label htmlFor="set-retell-key" className="adm-label">
-              Retell Secret API Key
-            </label>
-            <input
-              id="set-retell-key"
-              {...form.register('retell_api_key')}
-              type="password"
-              className="adm-input"
-              placeholder="key_..."
-            />
-            <p className="adm-hint">
-              Stays strictly on the server to mint temporary Retell WebRTC access tokens for your published Playground &amp; Portfolio agents.
-            </p>
-          </div>
-          <div className="space-y-1.5">
-            <label htmlFor="set-elevenlabs-key" className="adm-label">
-              ElevenLabs API Key (Optional — Required Only for Private Agents)
-            </label>
-            <input
-              id="set-elevenlabs-key"
-              {...form.register('elevenlabs_api_key')}
-              type="password"
-              className="adm-input"
-              placeholder="sk_..."
-            />
-            <p className="adm-hint">
-              Public ElevenLabs agents work without a key. Add your key only if your agents require signed URL authentication.
-            </p>
-          </div>
+
+          {renderSecretField(
+            'retell_api_key',
+            'set-retell-key',
+            'Retell Secret API Key',
+            'key_...',
+            'Stays strictly on the server to mint temporary Retell WebRTC access tokens for your published Playground & Portfolio agents.'
+          )}
+
+          {renderSecretField(
+            'elevenlabs_api_key',
+            'set-elevenlabs-key',
+            'ElevenLabs API Key (Optional — Required Only for Private Agents)',
+            'sk_...',
+            'Public ElevenLabs agents work without a key. Add your key only if your agents require signed URL authentication.'
+          )}
         </CardContent>
       </Card>
 
-      <div className="flex justify-end">
-        <Button type="submit" disabled={isSubmitting}>
-          <Save className="w-4 h-4 mr-2" />
-          {isSubmitting ? 'Saving Changes...' : 'Save Settings'}
-        </Button>
-      </div>
+      <AdminStickyFormBar
+        isSubmitting={isSubmitting}
+        isDirty={form.formState.isDirty}
+        submitLabel="Save Settings"
+        submittingLabel="Saving Changes..."
+      />
     </form>
   )
 }

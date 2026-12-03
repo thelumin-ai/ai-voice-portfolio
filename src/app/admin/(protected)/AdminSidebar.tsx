@@ -31,6 +31,8 @@ interface NavItem {
   name: string
   href: string
   icon: LucideIcon
+  keywords?: string[]
+  badgeCount?: number
 }
 
 interface NavGroup {
@@ -42,50 +44,132 @@ const mainNavGroups: NavGroup[] = [
   {
     label: 'Overview',
     items: [
-      { name: 'Dashboard', href: '/admin/dashboard', icon: LayoutDashboard },
+      {
+        name: 'Dashboard',
+        href: '/admin/dashboard',
+        icon: LayoutDashboard,
+        keywords: ['home', 'stats', 'summary'],
+      },
     ],
   },
   {
-    label: 'Content',
+    label: 'Site Sections',
     items: [
-      { name: 'Content Editor', href: '/admin/content', icon: FileEdit },
-      { name: 'Portfolio', href: '/admin/portfolio', icon: FolderOpen },
-      { name: 'Services', href: '/admin/services', icon: Briefcase },
-      { name: 'Use Cases', href: '/admin/use-cases', icon: Layers },
-      { name: 'Testimonials', href: '/admin/testimonials', icon: MessageSquare },
-      { name: 'Tech Stack', href: '/admin/tech-stack', icon: Wrench },
-      { name: 'Process Steps', href: '/admin/process-steps', icon: ListOrdered },
-      { name: 'Playground', href: '/admin/playground', icon: PlayCircle },
-      { name: 'Blog & Insights', href: '/admin/blog', icon: FileText },
+      {
+        name: 'Content Editor',
+        href: '/admin/content',
+        icon: FileEdit,
+        keywords: ['hero', 'about', 'bio', 'copy', 'homepage'],
+      },
+      {
+        name: 'Services',
+        href: '/admin/services',
+        icon: Briefcase,
+        keywords: ['solutions', 'offerings'],
+      },
+      {
+        name: 'Process Steps',
+        href: '/admin/process-steps',
+        icon: ListOrdered,
+        keywords: ['how it works', 'workflow'],
+      },
+      {
+        name: 'Tech Stack',
+        href: '/admin/tech-stack',
+        icon: Wrench,
+        keywords: ['tools', 'integrations'],
+      },
+      {
+        name: 'Testimonials',
+        href: '/admin/testimonials',
+        icon: MessageSquare,
+        keywords: ['reviews', 'clients'],
+      },
+    ],
+  },
+  {
+    label: 'Showcase & Publishing',
+    items: [
+      {
+        name: 'Portfolio',
+        href: '/admin/portfolio',
+        icon: FolderOpen,
+        keywords: ['projects', 'case studies'],
+      },
+      {
+        name: 'Use Cases',
+        href: '/admin/use-cases',
+        icon: Layers,
+        keywords: ['industries', 'verticals'],
+      },
+      {
+        name: 'Playground',
+        href: '/admin/playground',
+        icon: PlayCircle,
+        keywords: ['voice', 'vapi', 'retell', 'elevenlabs', 'agents'],
+      },
+      {
+        name: 'Blog & Insights',
+        href: '/admin/blog',
+        icon: FileText,
+        keywords: ['articles', 'posts', 'ai writer', 'news'],
+      },
     ],
   },
   {
     label: 'Growth & SEO',
     items: [
-      { name: 'Lead Tracker', href: '/admin/lead-tracker', icon: Users },
-      { name: 'Webhooks', href: '/admin/webhooks', icon: Webhook },
-      { name: 'SEO & Meta', href: '/admin/seo', icon: Globe },
+      {
+        name: 'Lead Tracker',
+        href: '/admin/lead-tracker',
+        icon: Users,
+        keywords: ['crm', 'contacts', 'inquiries'],
+      },
+      {
+        name: 'Webhooks',
+        href: '/admin/webhooks',
+        icon: Webhook,
+        keywords: ['n8n', 'zapier', 'make', 'automation'],
+      },
+      {
+        name: 'SEO & Meta',
+        href: '/admin/seo',
+        icon: Globe,
+        keywords: ['meta', 'google', 'opengraph'],
+      },
     ],
   },
 ]
 
 const footerNavItems: NavItem[] = [
-  { name: 'Settings', href: '/admin/settings', icon: Settings },
+  {
+    name: 'Settings',
+    href: '/admin/settings',
+    icon: Settings,
+    keywords: ['api', 'keys', 'branding', 'social', 'calendly', 'upwork', 'openai', 'gemini'],
+  },
 ]
 
 interface AdminSidebarProps {
   branding: AdminBranding
   collapsed?: boolean
-  onExpandAndSearch?: () => void
+  newLeadsCount?: number
+  onOpenCommandPalette?: () => void
   onNavigate?: () => void
   onClose?: () => void
   className?: string
 }
 
+function matchesItem(item: NavItem, query: string): boolean {
+  if (item.name.toLowerCase().includes(query)) return true
+  return (item.keywords || []).some((kw) => kw.includes(query))
+}
+
 export function AdminSidebar({
   branding,
   collapsed = false,
-  onExpandAndSearch,
+  newLeadsCount = 0,
+  onOpenCommandPalette,
   onNavigate,
   onClose,
   className = '',
@@ -102,13 +186,19 @@ export function AdminSidebar({
   const monogram = (branding.brandName || 'AP').slice(0, 2).toUpperCase()
 
   const normalizedQuery = query.trim().toLowerCase()
+
+  const allGroupsWithSettingsWhenSearching: NavGroup[] = normalizedQuery
+    ? [
+        ...mainNavGroups,
+        { label: 'System', items: footerNavItems },
+      ]
+    : mainNavGroups
+
   const filteredGroups = normalizedQuery
-    ? mainNavGroups
+    ? allGroupsWithSettingsWhenSearching
         .map((group) => ({
           ...group,
-          items: group.items.filter((item) =>
-            item.name.toLowerCase().includes(normalizedQuery)
-          ),
+          items: group.items.filter((item) => matchesItem(item, normalizedQuery)),
         }))
         .filter((group) => group.items.length > 0)
     : mainNavGroups
@@ -126,11 +216,8 @@ export function AdminSidebar({
 
   const handleCollapsedSearchClick = () => {
     setRailTooltip(null)
-    if (onExpandAndSearch) {
-      onExpandAndSearch()
-      window.setTimeout(() => {
-        searchInputRef.current?.focus()
-      }, 80)
+    if (onOpenCommandPalette) {
+      onOpenCommandPalette()
     }
   }
 
@@ -189,14 +276,14 @@ export function AdminSidebar({
         )}
       </div>
 
-      {/* ElevenLabs-style Quick Search Pill / Circular Rail Button */}
+      {/* Quick Search Pill / Circular Rail Command Palette Button */}
       <div className={collapsed ? 'px-2 pb-2 flex justify-center shrink-0' : 'px-3 pb-2 shrink-0'}>
         {collapsed ? (
           <button
             type="button"
             onClick={handleCollapsedSearchClick}
-            aria-label="Quick search navigation"
-            onMouseEnter={(e) => handleRailTooltip('Quick search', e.currentTarget.getBoundingClientRect())}
+            aria-label="Quick search & actions"
+            onMouseEnter={(e) => handleRailTooltip('Quick search (⌘K)', e.currentTarget.getBoundingClientRect())}
             onMouseLeave={() => handleRailTooltip(null)}
             className="h-9 w-9 rounded-full border border-adm-border bg-adm-surface-2/50 flex items-center justify-center text-adm-muted hover:text-adm-text hover:bg-adm-surface-2 transition-colors"
           >
@@ -210,11 +297,11 @@ export function AdminSidebar({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Quick search..."
+              placeholder="Filter menu..."
               aria-label="Filter navigation"
-              className="w-full h-8 pl-8 pr-7 rounded-full border border-adm-border bg-adm-surface-2/50 text-xs text-adm-text placeholder:text-adm-subtle focus:outline-none focus:border-adm-accent/60 transition-colors"
+              className="w-full h-8 pl-8 pr-11 rounded-full border border-adm-border bg-adm-surface-2/50 text-xs text-adm-text placeholder:text-adm-subtle focus:outline-none focus:border-adm-accent/60 transition-colors"
             />
-            {query && (
+            {query ? (
               <button
                 type="button"
                 onClick={() => setQuery('')}
@@ -223,6 +310,18 @@ export function AdminSidebar({
               >
                 <X className="h-3 w-3" />
               </button>
+            ) : (
+              onOpenCommandPalette && (
+                <button
+                  type="button"
+                  onClick={onOpenCommandPalette}
+                  aria-label="Open command palette"
+                  title="Open quick command palette (⌘K)"
+                  className="absolute right-1.5 rounded-full border border-adm-border bg-adm-surface px-1.5 py-0.5 text-[10px] font-medium text-adm-subtle hover:text-adm-text transition-colors"
+                >
+                  ⌘K
+                </button>
+              )
             )}
           </div>
         )}
@@ -249,34 +348,56 @@ export function AdminSidebar({
                 const Icon = item.icon
                 const isActive =
                   pathname === item.href || pathname.startsWith(`${item.href}/`)
+                const badgeCount =
+                  item.href === '/admin/lead-tracker' && newLeadsCount > 0 ? newLeadsCount : 0
+
                 return (
                   <li key={item.href}>
                     <Link
                       href={item.href}
                       onClick={() => {
                         setRailTooltip(null)
+                        setQuery('')
                         onNavigate?.()
                       }}
                       onMouseEnter={(e) =>
-                        handleRailTooltip(item.name, e.currentTarget.getBoundingClientRect())
+                        handleRailTooltip(
+                          badgeCount > 0 ? `${item.name} (${badgeCount} new)` : item.name,
+                          e.currentTarget.getBoundingClientRect()
+                        )
                       }
                       onMouseLeave={() => handleRailTooltip(null)}
-                      className={`flex items-center transition-colors ${
+                      className={`relative flex items-center transition-colors ${
                         collapsed
                           ? 'h-9 w-9 mx-auto justify-center rounded-xl'
-                          : 'px-2.5 py-2 rounded-lg text-[13px] font-medium'
+                          : 'px-2.5 py-2 rounded-lg text-[13px] font-medium justify-between'
                       } ${
                         isActive
                           ? 'bg-adm-accent-soft text-adm-accent font-semibold'
                           : 'text-adm-muted hover:bg-adm-surface-2 hover:text-adm-text'
                       }`}
                     >
-                      <Icon
-                        className={`h-[18px] w-[18px] shrink-0 ${
-                          collapsed ? '' : 'mr-2.5'
-                        } ${isActive ? 'text-adm-accent' : 'text-adm-muted'}`}
-                      />
-                      {!collapsed && <span className="truncate">{item.name}</span>}
+                      <span className="flex items-center min-w-0">
+                        <Icon
+                          className={`h-[18px] w-[18px] shrink-0 ${
+                            collapsed ? '' : 'mr-2.5'
+                          } ${isActive ? 'text-adm-accent' : 'text-adm-muted'}`}
+                        />
+                        {!collapsed && <span className="truncate">{item.name}</span>}
+                      </span>
+
+                      {badgeCount > 0 && !collapsed && (
+                        <span className="ml-2 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-semibold bg-adm-accent text-adm-accent-fg shrink-0">
+                          {badgeCount > 99 ? '99+' : badgeCount}
+                        </span>
+                      )}
+
+                      {badgeCount > 0 && collapsed && (
+                        <span
+                          aria-label={`${badgeCount} new leads`}
+                          className="absolute top-1 right-1 h-2 w-2 rounded-full bg-adm-accent ring-2 ring-adm-surface"
+                        />
+                      )}
                     </Link>
                   </li>
                 )
@@ -286,16 +407,25 @@ export function AdminSidebar({
         ))}
 
         {!collapsed && filteredGroups.length === 0 && (
-          <p className="px-2.5 py-4 text-xs text-adm-subtle text-center">
-            No matching sections
-          </p>
+          <div className="px-2.5 py-4 text-center space-y-2">
+            <p className="text-xs text-adm-subtle">No matching sections</p>
+            {onOpenCommandPalette && (
+              <button
+                type="button"
+                onClick={onOpenCommandPalette}
+                className="text-xs font-medium text-adm-accent hover:underline"
+              >
+                Search actions in ⌘K →
+              </button>
+            )}
+          </div>
         )}
       </nav>
 
-      {/* Bottom Pinned System Actions (ElevenLabs-style footer rail) */}
+      {/* Bottom Pinned System Actions */}
       <div
         className={`border-t border-adm-border shrink-0 ${
-          collapsed ? 'py-2.5 px-2 space-y-1' : 'p-2.5 space-y-0.5'
+          collapsed ? 'py-2.5 px-2 space-y-1' : 'py-2.5 px-3 space-y-0.5'
         }`}
       >
         {footerNavItems.map((item) => {
@@ -316,7 +446,7 @@ export function AdminSidebar({
               className={`flex items-center transition-colors ${
                 collapsed
                   ? 'h-9 w-9 mx-auto justify-center rounded-xl'
-                  : 'px-3 py-2 rounded-lg text-[13px] font-medium'
+                  : 'px-2.5 py-2 rounded-lg text-[13px] font-medium'
               } ${
                 isActive
                   ? 'bg-adm-accent-soft text-adm-accent font-semibold'
@@ -325,7 +455,7 @@ export function AdminSidebar({
             >
               <Icon
                 className={`h-[18px] w-[18px] shrink-0 ${
-                  collapsed ? '' : 'mr-3'
+                  collapsed ? '' : 'mr-2.5'
                 } ${isActive ? 'text-adm-accent' : 'text-adm-muted'}`}
               />
               {!collapsed && <span className="truncate">{item.name}</span>}
@@ -340,7 +470,7 @@ export function AdminSidebar({
       {collapsed && railTooltip && (
         <div
           style={{ top: `${railTooltip.top}px`, left: '68px' }}
-          className="fixed z-50 -translate-y-1/2 rounded-md bg-zinc-900 px-2.5 py-1 text-xs font-medium text-white shadow-lg border border-white/10 pointer-events-none whitespace-nowrap"
+          className="fixed z-50 -translate-y-1/2 rounded-md bg-adm-text text-adm-bg px-2.5 py-1 text-xs font-medium shadow-lg pointer-events-none whitespace-nowrap"
         >
           {railTooltip.label}
         </div>

@@ -4,6 +4,12 @@ import { getSeoSettings } from "@/app/admin/(protected)/seo/actions";
 import { getSiteSettings } from "@/app/admin/(protected)/settings/actions";
 import { getContentSettings } from "@/app/admin/(protected)/content/actions";
 import { getTestimonials } from "@/app/admin/(protected)/testimonials/actions";
+import { getPublishedServices } from "@/app/admin/(protected)/services/actions";
+import { getPublishedUseCases } from "@/app/admin/(protected)/use-cases/actions";
+import { getPublicPortfolioProjects } from "@/app/admin/(protected)/portfolio/actions";
+import { getPublishedProcessSteps } from "@/app/admin/(protected)/process-steps/actions";
+import { getPublishedTechStack } from "@/app/admin/(protected)/tech-stack/actions";
+import type { PortfolioProject } from "@/lib/types";
 import { defaultHeroContent, defaultAboutContent, defaultProblemContent } from "@/app/admin/(protected)/content/defaults";
 import { sanitizeHref } from "@/lib/url";
 import { serializeJsonLd } from "@/lib/seo/jsonLd";
@@ -56,10 +62,24 @@ const Estimator = nextDynamic(() => import("@/components/home/Estimator"));
 const RoiCalculator = nextDynamic(() => import("@/components/home/RoiCalculator"));
 
 export default async function Home() {
-  const [settingsRes, contentRes, testimonialsRes] = await Promise.allSettled([
+  const [
+    settingsRes,
+    contentRes,
+    testimonialsRes,
+    servicesRes,
+    useCasesRes,
+    portfolioRes,
+    processStepsRes,
+    techStackRes,
+  ] = await Promise.allSettled([
     getSiteSettings(),
     getContentSettings(),
     getTestimonials(),
+    getPublishedServices(),
+    getPublishedUseCases(),
+    getPublicPortfolioProjects(),
+    getPublishedProcessSteps(),
+    getPublishedTechStack(),
   ]);
 
   const settings = settingsRes.status === 'fulfilled' ? settingsRes.value?.data : undefined;
@@ -67,6 +87,12 @@ export default async function Home() {
     ? contentRes.value
     : { hero: defaultHeroContent, about: defaultAboutContent, problem: defaultProblemContent };
   const testimonials = testimonialsRes.status === 'fulfilled' ? testimonialsRes.value?.data || [] : [];
+  const services = servicesRes.status === 'fulfilled' ? servicesRes.value?.data || [] : [];
+  const useCases = useCasesRes.status === 'fulfilled' ? useCasesRes.value?.data || [] : [];
+  const portfolioProjects =
+    portfolioRes.status === 'fulfilled' ? ((portfolioRes.value || []) as PortfolioProject[]) : [];
+  const processSteps = processStepsRes.status === 'fulfilled' ? processStepsRes.value?.data || [] : [];
+  const techStack = techStackRes.status === 'fulfilled' ? techStackRes.value?.data || [] : [];
 
   let rawConsult = "https://www.upwork.com/services/product/development-it-abimbola-1889268991195383021";
   if (settings?.consultation_provider === 'fiverr' && settings?.consultation_link_fiverr) {
@@ -119,14 +145,17 @@ export default async function Home() {
       />
       <Hero consultationLink={consultationLink} content={contentSettings.hero} />
       <Problem content={contentSettings.problem} />
-      <Solutions />
-      <UseCases />
-      <Portfolio />
+      <Solutions initialServices={services} />
+      <UseCases initialUseCases={useCases} />
+      <Portfolio
+        initialProjects={portfolioProjects}
+        initialVapiPublicKey={settings?.vapi_public_key || ''}
+      />
       <Estimator />
       <RoiCalculator />
       <Testimonials initialTestimonials={testimonials} />
-      <HowItWorks />
-      <TechStack />
+      <HowItWorks initialSteps={processSteps} />
+      <TechStack initialTechStack={techStack} />
       <About
         profileImageUrl={settings?.profile_image_url}
         consultationLink={consultationLink}

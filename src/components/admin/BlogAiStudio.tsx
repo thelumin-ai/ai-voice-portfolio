@@ -434,7 +434,7 @@ export function BlogAiStudio({ onDraftGenerated, onClose }: BlogAiStudioProps) {
                 type="checkbox"
                 checked={useCustomModel}
                 onChange={(e) => setUseCustomModel(e.target.checked)}
-                className="rounded border-adm-border"
+                className="adm-checkbox"
               />
               <span>Custom ID</span>
             </label>
@@ -446,7 +446,7 @@ export function BlogAiStudio({ onDraftGenerated, onClose }: BlogAiStudioProps) {
                 type="checkbox"
                 checked={useWebSearch}
                 onChange={(e) => setUseWebSearch(e.target.checked)}
-                className="rounded border-adm-border"
+                className="adm-checkbox"
               />
               <Globe className="w-3.5 h-3.5 text-adm-accent" />
               <span>Live Web Search</span>
@@ -716,8 +716,8 @@ export function BlogAiStudio({ onDraftGenerated, onClose }: BlogAiStudioProps) {
               <div className="text-xs text-adm-muted">
                 {selectedNews.length > 0 ? (
                   <span>
-                    <strong className="text-adm-text">{selectedNews.length}</strong> news story
-                    {selectedNews.length > 1 ? 'ies' : ''} selected as source grounding (max 5).
+                    <strong className="text-adm-text">{selectedNews.length}</strong> news{' '}
+                    {selectedNews.length === 1 ? 'story' : 'stories'} selected as source grounding (max 5).
                   </span>
                 ) : (
                   <span>Select 1–5 stories above, or jump straight to write a custom topic.</span>

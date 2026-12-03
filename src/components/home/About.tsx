@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { CheckCircle2 } from "lucide-react";
 import { AboutContent } from "@/app/admin/(protected)/content/defaults";
-import { sanitizeHref } from "@/lib/url";
+import { isSafeHttpUrl, sanitizeHref } from "@/lib/url";
 
 interface AboutProps {
     profileImageUrl?: string;
@@ -30,10 +30,17 @@ export default function About({ profileImageUrl, consultationLink = "https://www
     const ctaText = content?.cta_text || "Hire Me";
     const linkedinText = content?.linkedin_text || "Connect on LinkedIn";
     const safeConsultationLink = sanitizeHref(consultationLink, "/#consultation");
+    const isExternalConsult = safeConsultationLink.startsWith("http");
     const safeLinkedinUrl = sanitizeHref(
         socialLinks?.linkedin || "https://www.linkedin.com/in/luminous1automation/?skipRedirect=true",
         "https://www.linkedin.com"
     );
+    const safeProfileImage =
+        profileImageUrl &&
+        (isSafeHttpUrl(profileImageUrl) ||
+            (profileImageUrl.startsWith("/") && !profileImageUrl.startsWith("//")))
+            ? profileImageUrl
+            : "https://images.unsplash.com/photo-1556157382-97eda2d62296?q=80&w=1000&auto=format&fit=crop";
 
     const ampIdx = title.indexOf(' & ');
 
@@ -55,7 +62,7 @@ export default function About({ profileImageUrl, consultationLink = "https://www
 
                             <div className="aspect-[3/4] rounded-2xl overflow-hidden relative border border-black/10 dark:border-white/10 shadow-sm dark:shadow-none bg-gray-200 dark:bg-zinc-900 transition-colors duration-300 group">
                                 <Image
-                                    src={profileImageUrl || "https://images.unsplash.com/photo-1556157382-97eda2d62296?q=80&w=1000&auto=format&fit=crop"}
+                                    src={safeProfileImage}
                                     alt={`${name} - AI Engineer`}
                                     fill
                                     sizes="(max-width: 1024px) 100vw, 50vw"
@@ -63,7 +70,7 @@ export default function About({ profileImageUrl, consultationLink = "https://www
                                 />
                                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent pointer-events-none" />
                                 <div className="absolute bottom-6 left-6 right-6 z-20">
-                                    <h3 className="text-2xl font-bold text-white">{name}</h3>
+                                    <p className="text-2xl font-bold text-white">{name}</p>
                                     <p className="text-blue-400 font-medium">{title}</p>
                                 </div>
                             </div>
@@ -101,8 +108,8 @@ export default function About({ profileImageUrl, consultationLink = "https://www
                         <div className="flex flex-wrap gap-4 mt-8">
                             <Link
                                 href={safeConsultationLink}
-                                target="_blank"
-                                rel="noopener noreferrer"
+                                target={isExternalConsult ? "_blank" : undefined}
+                                rel={isExternalConsult ? "noopener noreferrer" : undefined}
                                 className="inline-flex items-center justify-center rounded-lg bg-black dark:bg-white px-8 py-4 text-sm font-semibold text-white dark:text-black shadow-sm hover:bg-gray-800 dark:hover:bg-gray-200 transition-all"
                             >
                                 {ctaText}

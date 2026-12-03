@@ -150,6 +150,7 @@ export interface DashboardRecentLead {
   name: string
   email: string
   company?: string | null
+  status?: string | null
   created_at: string
 }
 

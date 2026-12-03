@@ -12,6 +12,7 @@ import { portfolioSchema, PortfolioFormValues } from '@/lib/validations/portfoli
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { AdminImageUpload } from '@/components/admin/AdminImageUpload'
+import { AdminStickyFormBar } from '@/components/admin/AdminStickyFormBar'
 import { useAdminToast } from '@/components/admin/AdminToast'
 import { createClient } from '@/lib/supabase/client'
 import { isSafeHttpUrl } from '@/lib/url'
@@ -760,18 +761,12 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
         </CardContent>
       </Card>
 
-      <div className="flex justify-end gap-3">
-        <Button type="button" variant="outline" onClick={() => router.back()}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting
-            ? 'Saving...'
-            : initialData?.id
-            ? 'Update Project'
-            : 'Create Project'}
-        </Button>
-      </div>
+      <AdminStickyFormBar
+        isSubmitting={isSubmitting}
+        isDirty={form.formState.isDirty}
+        submitLabel={initialData?.id ? 'Update Project' : 'Create Project'}
+        cancelHref="/admin/portfolio"
+      />
     </form>
   )
 }

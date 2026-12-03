@@ -3,16 +3,19 @@
 import React, { useState } from 'react'
 import Link from 'next/link'
 import {
+  AlertCircle,
   ArrowDown,
   ArrowUp,
   ArrowUpRight,
   Briefcase,
+  CheckCircle2,
   Clock,
   Eye,
   EyeOff,
   FileEdit,
   FileText,
   FolderKanban,
+  KeyRound,
   Layers,
   LayoutGrid,
   ListOrdered,
@@ -58,6 +61,13 @@ interface DashboardClientProps {
     playground: number
     seo: number
   }
+  attention?: {
+    unreadLeads: number
+    draftBlogs: number
+    draftPortfolio: number
+    hasAiKey: boolean
+    hasBookingLink: boolean
+  }
   recentLeads: DashboardRecentLead[]
   recentBlogs: DashboardRecentBlog[]
   errors: string[]
@@ -72,6 +82,7 @@ function formatSafeDate(raw: string | null | undefined): string {
 export function DashboardClient({
   stats,
   moduleCounts,
+  attention,
   recentLeads,
   recentBlogs,
   errors,
@@ -86,6 +97,68 @@ export function DashboardClient({
 
   const hiddenSet = new Set(preferences.hiddenWidgets)
   const visibleWidgets = preferences.widgetOrder.filter((id) => !hiddenSet.has(id))
+
+  const attentionItems: Array<{
+    id: string
+    label: string
+    cta: string
+    href: string
+    tone: 'warn' | 'info'
+    icon: LucideIcon
+  }> = []
+
+  if (attention) {
+    if (attention.unreadLeads > 0) {
+      attentionItems.push({
+        id: 'unread-leads',
+        label: `${attention.unreadLeads} new lead${attention.unreadLeads === 1 ? '' : 's'} waiting for follow-up`,
+        cta: 'Open Leads',
+        href: '/admin/lead-tracker',
+        tone: 'warn',
+        icon: Users,
+      })
+    }
+    if (attention.draftBlogs > 0) {
+      attentionItems.push({
+        id: 'draft-blogs',
+        label: `${attention.draftBlogs} draft blog post${attention.draftBlogs === 1 ? '' : 's'} ready to review`,
+        cta: 'Review Drafts',
+        href: '/admin/blog',
+        tone: 'info',
+        icon: FileText,
+      })
+    }
+    if (attention.draftPortfolio > 0) {
+      attentionItems.push({
+        id: 'draft-portfolio',
+        label: `${attention.draftPortfolio} draft portfolio project${attention.draftPortfolio === 1 ? '' : 's'}`,
+        cta: 'Review Projects',
+        href: '/admin/portfolio',
+        tone: 'info',
+        icon: FolderKanban,
+      })
+    }
+    if (!attention.hasAiKey) {
+      attentionItems.push({
+        id: 'missing-ai-key',
+        label: 'Connect an OpenAI, Claude, Gemini, or OpenRouter key for AI Blog Studio',
+        cta: 'Add Key',
+        href: '/admin/settings#ai-voice-keys',
+        tone: 'info',
+        icon: KeyRound,
+      })
+    }
+    if (!attention.hasBookingLink) {
+      attentionItems.push({
+        id: 'missing-booking',
+        label: 'Add your Calendly, Upwork, or Fiverr booking URL',
+        cta: 'Configure',
+        href: '/admin/settings#consultation-booking',
+        tone: 'warn',
+        icon: AlertCircle,
+      })
+    }
+  }
 
   const kpiCards: Array<{
     label: string
@@ -133,15 +206,15 @@ export function DashboardClient({
     },
     {
       label: 'Write Blog Post',
-      description: 'Draft with Markdown or AI',
+      description: 'Draft with Markdown or AI News Studio',
       href: '/admin/blog/new',
       icon: FileText,
     },
     {
-      label: 'Add Testimonial',
-      description: 'Highlight a client review',
-      href: '/admin/testimonials/new',
-      icon: MessageSquare,
+      label: 'Add Voice Agent',
+      description: 'Embed Vapi, Retell, or ElevenLabs demo',
+      href: '/admin/playground/new',
+      icon: PlayCircle,
     },
     {
       label: 'Edit Site Copy',
@@ -151,13 +224,13 @@ export function DashboardClient({
     },
     {
       label: 'Review Leads',
-      description: 'Update inbound lead status',
+      description: 'Update status or export CSV',
       href: '/admin/lead-tracker',
       icon: Users,
     },
     {
-      label: 'Branding & Logo',
-      description: 'Customize admin title & logo',
+      label: 'Branding & Keys',
+      description: 'Logo, social links & AI/Voice keys',
       href: '/admin/settings#admin-branding',
       icon: Palette,
     },
@@ -225,7 +298,7 @@ export function DashboardClient({
           <section key="quick-actions" aria-label="Quick Actions" className="adm-surface adm-card-pad">
             <div className="flex items-center justify-between gap-2 mb-4">
               <h2 className="text-base font-semibold text-adm-text">Quick Actions</h2>
-              <span className="adm-hint">Jump directly to common tasks</span>
+              <span className="adm-hint">Tip: Press ⌘K anywhere for instant jump</span>
             </div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {quickActions.map((action) => {
@@ -282,7 +355,7 @@ export function DashboardClient({
 
       case 'recent-leads':
         return (
-          <section key="recent-leads" aria-label="Recent Leads" className="adm-surface adm-card-pad min-w-0">
+          <section key="recent-leads" aria-label="Recent Leads" className="adm-surface adm-card-pad min-w-0 flex flex-col">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-base font-semibold text-adm-text">Recent Leads</h2>
               <Link
@@ -293,7 +366,7 @@ export function DashboardClient({
               </Link>
             </div>
             {recentLeads.length === 0 ? (
-              <div className="text-center py-8">
+              <div className="text-center py-8 my-auto">
                 <Users className="h-8 w-8 text-adm-subtle mx-auto mb-2" />
                 <p className="text-sm text-adm-muted">
                   No leads yet. Visitors who submit your contact form will appear here.
@@ -304,9 +377,10 @@ export function DashboardClient({
                 {recentLeads.map((lead) => {
                   const displayName = lead.name?.trim() || 'Unknown'
                   return (
-                    <div
+                    <Link
                       key={lead.id}
-                      className="flex items-center justify-between gap-3 p-3 bg-adm-surface-2/50 border border-adm-border rounded-xl"
+                      href="/admin/lead-tracker"
+                      className="group flex items-center justify-between gap-3 p-3 bg-adm-surface-2/50 border border-adm-border rounded-xl hover:border-adm-accent/40 transition-all"
                     >
                       <div className="flex items-center gap-3 min-w-0 flex-1">
                         <div className="w-8 h-8 rounded-full bg-adm-accent-soft border border-adm-accent/25 flex items-center justify-center shrink-0">
@@ -315,19 +389,28 @@ export function DashboardClient({
                           </span>
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="text-sm font-medium text-adm-text truncate">
+                          <p className="text-sm font-medium text-adm-text group-hover:text-adm-accent transition-colors truncate">
                             {displayName}
+                            {lead.company ? (
+                              <span className="text-xs font-normal text-adm-muted">
+                                {' '}
+                                • {lead.company}
+                              </span>
+                            ) : null}
                           </p>
                           <p className="text-xs text-adm-muted truncate">
                             {lead.email || '—'}
                           </p>
                         </div>
                       </div>
-                      <span className="text-xs text-adm-subtle flex items-center gap-1 whitespace-nowrap shrink-0">
-                        <Clock className="h-3 w-3" />
-                        {formatSafeDate(lead.created_at)}
-                      </span>
-                    </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {lead.status && <AdminStatusBadge status={lead.status} />}
+                        <span className="text-xs text-adm-subtle hidden sm:flex items-center gap-1 whitespace-nowrap">
+                          <Clock className="h-3 w-3" />
+                          {formatSafeDate(lead.created_at)}
+                        </span>
+                      </div>
+                    </Link>
                   )
                 })}
               </div>
@@ -337,7 +420,7 @@ export function DashboardClient({
 
       case 'recent-posts':
         return (
-          <section key="recent-posts" aria-label="Recent Blog Posts" className="adm-surface adm-card-pad min-w-0">
+          <section key="recent-posts" aria-label="Recent Blog Posts" className="adm-surface adm-card-pad min-w-0 flex flex-col">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-base font-semibold text-adm-text">Recent Blog Posts</h2>
               <Link
@@ -348,7 +431,7 @@ export function DashboardClient({
               </Link>
             </div>
             {recentBlogs.length === 0 ? (
-              <div className="text-center py-8">
+              <div className="text-center py-8 my-auto">
                 <FileText className="h-8 w-8 text-adm-subtle mx-auto mb-2" />
                 <p className="text-sm text-adm-muted">
                   No blog posts yet. Create your first post to start sharing insights.
@@ -362,9 +445,14 @@ export function DashboardClient({
                     href={`/admin/blog/${post.id}`}
                     className="flex items-center justify-between gap-3 p-3 bg-adm-surface-2/50 border border-adm-border rounded-xl hover:border-adm-accent/40 transition-all group"
                   >
-                    <p className="text-sm font-medium text-adm-text truncate group-hover:text-adm-accent transition-colors min-w-0">
-                      {post.title || 'Untitled Post'}
-                    </p>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-adm-text truncate group-hover:text-adm-accent transition-colors">
+                        {post.title || 'Untitled Post'}
+                      </p>
+                      <p className="text-xs text-adm-subtle mt-0.5">
+                        {formatSafeDate(post.created_at)}
+                      </p>
+                    </div>
                     <div className="shrink-0">
                       <AdminStatusBadge status={post.status} />
                     </div>
@@ -374,6 +462,28 @@ export function DashboardClient({
             )}
           </section>
         )
+    }
+  }
+
+  // Pair recent-leads & recent-posts side-by-side when adjacent for balanced desktop layout
+  const renderedWidgets: React.ReactNode[] = []
+  for (let i = 0; i < visibleWidgets.length; i++) {
+    const curr = visibleWidgets[i]
+    const next = visibleWidgets[i + 1]
+    const isPaired =
+      (curr === 'recent-leads' && next === 'recent-posts') ||
+      (curr === 'recent-posts' && next === 'recent-leads')
+
+    if (isPaired && next) {
+      renderedWidgets.push(
+        <div key={`${curr}-${next}`} className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {renderWidget(curr)}
+          {renderWidget(next)}
+        </div>
+      )
+      i++
+    } else {
+      renderedWidgets.push(renderWidget(curr))
     }
   }
 
@@ -413,6 +523,55 @@ export function DashboardClient({
           title="Some dashboard metrics failed to load"
           message={errors.join(' • ')}
         />
+      )}
+
+      {/* Actionable Needs Attention & Workspace Health Strip */}
+      {attention && (
+        <section
+          aria-label="Workspace readiness"
+          className="adm-surface p-4 flex flex-col gap-2.5"
+        >
+          {attentionItems.length === 0 ? (
+            <div className="flex items-center gap-2.5 text-sm text-adm-success-text">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span className="font-medium">
+                Workspace healthy — no unread leads, pending drafts, or missing integrations.
+              </span>
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wider text-adm-muted">
+                  Needs Attention ({attentionItems.length})
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                {attentionItems.map((item) => {
+                  const Icon = item.icon
+                  return (
+                    <Link
+                      key={item.id}
+                      href={item.href}
+                      className={`group flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-xs transition-colors ${
+                        item.tone === 'warn'
+                          ? 'border-adm-warn-border bg-adm-warn-bg text-adm-warn-text'
+                          : 'border-adm-border bg-adm-surface-2/60 text-adm-text hover:border-adm-accent/40'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate font-medium">{item.label}</span>
+                      </span>
+                      <span className="font-semibold whitespace-nowrap shrink-0 group-hover:underline">
+                        {item.cta} →
+                      </span>
+                    </Link>
+                  )
+                })}
+              </div>
+            </>
+          )}
+        </section>
       )}
 
       {customizing && (
@@ -514,7 +673,7 @@ export function DashboardClient({
           />
         </div>
       ) : (
-        <div className="space-y-6">{visibleWidgets.map((id) => renderWidget(id))}</div>
+        <div className="space-y-6">{renderedWidgets}</div>
       )}
     </div>
   )

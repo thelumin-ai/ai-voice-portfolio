@@ -3,7 +3,7 @@
 import React, { useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { GripVertical, Edit, Trash2 } from 'lucide-react'
+import { GripVertical, Edit, Star, Trash2 } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
@@ -17,6 +17,8 @@ export interface TestimonialItem {
   id: string
   client_name?: string | null
   company?: string | null
+  content?: string | null
+  rating?: number | null
   status?: string | null
   display_order?: number | null
   image_url?: string | null
@@ -92,7 +94,7 @@ export function SortableItem({
             <button
               type="button"
               disabled={reorderDisabled}
-              className={`p-2 rounded-lg shrink-0 transition-colors ${
+              className={`p-2 rounded-lg shrink-0 transition-colors touch-none ${
                 reorderDisabled
                   ? 'text-adm-subtle opacity-40 cursor-not-allowed'
                   : 'cursor-grab text-adm-muted hover:text-adm-text hover:bg-adm-surface active:cursor-grabbing'
@@ -123,11 +125,31 @@ export function SortableItem({
             )}
 
             <div className="min-w-0 flex-1">
-              <h3 className="text-sm sm:text-base font-semibold text-adm-text truncate">
-                {displayName}
-              </h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href={`/admin/testimonials/${id}`}
+                  className="text-sm sm:text-base font-semibold text-adm-text hover:text-adm-accent transition-colors truncate"
+                >
+                  {displayName}
+                </Link>
+                {typeof item.rating === 'number' && item.rating > 0 && (
+                  <span
+                    aria-label={`${item.rating} out of 5 stars`}
+                    className="inline-flex items-center gap-0.5 text-amber-400 shrink-0"
+                  >
+                    {Array.from({ length: Math.min(5, Math.max(1, item.rating)) }).map((_, i) => (
+                      <Star key={i} className="w-3 h-3 fill-amber-400" />
+                    ))}
+                  </span>
+                )}
+              </div>
               {item.company && (
                 <p className="text-xs text-adm-muted truncate mt-0.5">{item.company}</p>
+              )}
+              {item.content && (
+                <p className="text-xs text-adm-subtle line-clamp-1 mt-0.5">
+                  &ldquo;{item.content}&rdquo;
+                </p>
               )}
             </div>
           </div>

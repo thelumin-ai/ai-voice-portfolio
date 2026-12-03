@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { ArrowLeft, Lock } from 'lucide-react'
+import { ArrowLeft, Eye, EyeOff, Lock } from 'lucide-react'
 import type { AdminBranding } from '@/lib/types'
 import { isSafeHttpUrl } from '@/lib/url'
 import { useAdminPreferencesSnapshot } from '@/components/admin/AdminPreferencesContext'
@@ -13,6 +13,7 @@ import { login } from './actions'
 export function LoginForm({ branding }: { branding: AdminBranding }) {
   const [error, setError] = useState<string | null>(null)
   const [isPending, setIsPending] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
   const preferences = useAdminPreferencesSnapshot()
 
   const logoUrl = branding.logoUrl.trim()
@@ -82,15 +83,25 @@ export function LoginForm({ branding }: { branding: AdminBranding }) {
               <label htmlFor="admin-login-password" className="adm-label">
                 Password
               </label>
-              <input
-                id="admin-login-password"
-                name="password"
-                type="password"
-                required
-                autoComplete="current-password"
-                placeholder="Enter your password"
-                className="adm-input"
-              />
+              <div className="relative">
+                <input
+                  id="admin-login-password"
+                  name="password"
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
+                  className="adm-input pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-adm-muted hover:text-adm-text transition-colors"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
 
             {error && (

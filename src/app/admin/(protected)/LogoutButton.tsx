@@ -27,10 +27,10 @@ export function LogoutButton({ collapsed = false, onHoverTooltip }: LogoutButton
       className={`flex items-center transition-colors ${
         collapsed
           ? 'h-9 w-9 mx-auto justify-center rounded-xl text-adm-muted hover:text-adm-danger-text hover:bg-adm-danger-bg'
-          : 'w-full px-3 py-2 rounded-lg text-sm font-medium text-adm-danger-text hover:bg-adm-danger-bg'
+          : 'w-full px-2.5 py-2 rounded-lg text-[13px] font-medium text-adm-danger-text hover:bg-adm-danger-bg'
       }`}
     >
-      <LogOut className={`h-[18px] w-[18px] shrink-0 ${collapsed ? '' : 'mr-3'}`} />
+      <LogOut className={`h-[18px] w-[18px] shrink-0 ${collapsed ? '' : 'mr-2.5'}`} />
       {!collapsed && <span>Sign out</span>}
     </button>
   )

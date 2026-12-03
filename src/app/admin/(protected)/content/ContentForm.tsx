@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useEffect, useState, useTransition } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { AlertTriangle, Loader2, Plus, RotateCcw, Save, Type, User, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -43,9 +43,18 @@ export default function ContentForm({
   const toast = useAdminToast()
 
   const [hero, setHero] = useState<HeroContent>(initialHero)
+  const [savedHero, setSavedHero] = useState<HeroContent>(initialHero)
   const [about, setAbout] = useState<AboutContent>(initialAbout)
+  const [savedAbout, setSavedAbout] = useState<AboutContent>(initialAbout)
   const [newSkill, setNewSkill] = useState('')
   const [problem, setProblem] = useState<ProblemContent>(initialProblem)
+  const [savedProblem, setSavedProblem] = useState<ProblemContent>(initialProblem)
+
+  const dirtyMap: Record<TabId, boolean> = {
+    hero: JSON.stringify(hero) !== JSON.stringify(savedHero),
+    about: JSON.stringify(about) !== JSON.stringify(savedAbout),
+    problem: JSON.stringify(problem) !== JSON.stringify(savedProblem),
+  }
 
   const handleSave = (section: TabId) => {
     startTransition(async () => {
@@ -64,19 +73,34 @@ export default function ContentForm({
       if (result?.error) {
         toast.error(result.error)
       } else {
+        if (section === 'hero') setSavedHero(hero)
+        if (section === 'about') setSavedAbout(about)
+        if (section === 'problem') setSavedProblem(problem)
         const label = tabs.find((t) => t.id === section)?.label || 'Content'
         toast.success(`${label} saved`)
       }
     })
   }
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        if (!isPending) handleSave(activeTab)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  })
+
   return (
-    <div className="space-y-6 pb-16">
+    <div className="space-y-6 pb-8">
       {/* Tab Bar */}
       <div className="adm-surface p-1.5 flex flex-wrap gap-1.5">
         {tabs.map((tab) => {
           const Icon = tab.icon
           const active = activeTab === tab.id
+          const tabDirty = dirtyMap[tab.id]
           return (
             <button
               key={tab.id}
@@ -90,6 +114,15 @@ export default function ContentForm({
             >
               <Icon className="w-4 h-4" />
               <span>{tab.label}</span>
+              {tabDirty && (
+                <span
+                  aria-label="Unsaved changes"
+                  title="Unsaved changes"
+                  className={`h-2 w-2 rounded-full ${
+                    active ? 'bg-amber-200' : 'bg-amber-500'
+                  }`}
+                />
+              )}
             </button>
           )
         })}
@@ -440,11 +473,23 @@ export default function ContentForm({
         </motion.div>
       </AnimatePresence>
 
-      {/* Save Bar */}
-      <div className="adm-surface p-4 flex items-center justify-between gap-4">
-        <span className="text-xs text-adm-muted">
-          Editing <strong className="text-adm-text">{tabs.find((t) => t.id === activeTab)?.label}</strong>
-        </span>
+      {/* Sticky Save Bar */}
+      <div className="sticky bottom-3 z-20 rounded-xl border border-adm-border bg-adm-surface/95 backdrop-blur-md px-4 py-3 shadow-lg flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-2 text-xs text-adm-muted">
+          {dirtyMap[activeTab] ? (
+            <>
+              <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse shrink-0" />
+              <span className="font-medium text-adm-text">
+                Unsaved edits in {tabs.find((t) => t.id === activeTab)?.label}
+              </span>
+              <span className="hidden sm:inline text-adm-subtle">• ⌘S / Ctrl+S to save</span>
+            </>
+          ) : (
+            <span>
+              Editing <strong className="text-adm-text">{tabs.find((t) => t.id === activeTab)?.label}</strong> • ⌘S to save
+            </span>
+          )}
+        </div>
         <Button type="button" onClick={() => handleSave(activeTab)} disabled={isPending}>
           {isPending ? (
             <Loader2 className="w-4 h-4 mr-2 animate-spin" />

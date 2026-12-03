@@ -5,39 +5,54 @@ import { Calendar, ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { sanitizeHref } from "@/lib/url";
 
-export default function Consultation({ consultationLink = "https://www.upwork.com/services/product/development-it-abimbola-1889268991195383021" }: { consultationLink?: string }) {
+export default function Consultation({
+    consultationLink = "https://www.upwork.com/services/product/development-it-abimbola-1889268991195383021",
+}: {
+    consultationLink?: string;
+}) {
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [submitStatus, setSubmitStatus] = useState<'idle' | 'success' | 'error'>('idle');
+    const [submitStatus, setSubmitStatus] = useState<"idle" | "success" | "error">("idle");
+    const [errorMessage, setErrorMessage] = useState<string>("");
     const safeConsultationLink = sanitizeHref(consultationLink, "https://www.upwork.com");
+    const isExternalConsult = safeConsultationLink.startsWith("http");
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         setIsSubmitting(true);
-        setSubmitStatus('idle');
+        setSubmitStatus("idle");
+        setErrorMessage("");
 
         const formData = new FormData(e.currentTarget);
         const data = {
-            name: String(formData.get('name') || '').trim(),
-            email: String(formData.get('email') || '').trim(),
-            company: String(formData.get('company') || '').trim(),
-            phone: String(formData.get('phone') || '').trim(),
-            message: String(formData.get('message') || '').trim(),
+            name: String(formData.get("name") || "").trim(),
+            email: String(formData.get("email") || "").trim(),
+            company: String(formData.get("company") || "").trim(),
+            phone: String(formData.get("phone") || "").trim(),
+            message: String(formData.get("message") || "").trim(),
+            website: String(formData.get("website") || "").trim(),
         };
 
         try {
-            const res = await fetch('/api/leads', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+            const res = await fetch("/api/leads", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(data),
             });
 
             if (res.ok) {
-                setSubmitStatus('success');
+                setSubmitStatus("success");
             } else {
-                setSubmitStatus('error');
+                const payload = await res.json().catch(() => ({}));
+                setErrorMessage(
+                    typeof payload?.error === "string" && payload.error.trim()
+                        ? payload.error
+                        : "There was an error sending your message. Please check your details and try again."
+                );
+                setSubmitStatus("error");
             }
         } catch {
-            setSubmitStatus('error');
+            setErrorMessage("Network error while sending your message. Please try again.");
+            setSubmitStatus("error");
         } finally {
             setIsSubmitting(false);
         }
@@ -45,7 +60,6 @@ export default function Consultation({ consultationLink = "https://www.upwork.co
 
     return (
         <section className="py-24 bg-blue-950 text-white relative overflow-hidden" id="consultation">
-            {/* Abstract background (pure CSS, zero external 402 SVG requests) */}
             <div className="absolute inset-0 z-0 pointer-events-none">
                 <div className="absolute inset-0 bg-[radial-gradient(rgba(96,165,250,0.22)_1px,transparent_1px)] [background-size:24px_24px] opacity-30" />
                 <div className="absolute top-0 right-0 w-full h-full bg-gradient-to-br from-blue-900/90 via-transparent to-black" />
@@ -54,7 +68,7 @@ export default function Consultation({ consultationLink = "https://www.upwork.co
             <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10 max-w-[1400px]">
                 <div className="bg-zinc-950/85 backdrop-blur-lg border border-blue-500/30 rounded-2xl p-5 sm:p-8 md:p-14 max-w-4xl mx-auto text-center shadow-2xl">
                     <motion.div
-                        initial={{ opacity: 0, scale: 0.95 }}
+                        initial={{ opacity: 0, scale: 0.96 }}
                         whileInView={{ opacity: 1, scale: 1 }}
                         viewport={{ once: true }}
                     >
@@ -71,36 +85,99 @@ export default function Consultation({ consultationLink = "https://www.upwork.co
                         </p>
 
                         <div className="bg-black/50 p-4 sm:p-6 rounded-xl border border-white/10 mt-8 text-left max-w-xl mx-auto">
-                            {submitStatus === 'success' ? (
-                                <div className="text-center p-6 bg-green-500/10 border border-green-500/20 rounded-lg">
-                                    <h3 className="text-xl font-bold text-green-400 mb-2">Message Sent!</h3>
-                                    <p className="text-green-200">Thanks for reaching out. I&apos;ll get back to you shortly to schedule our strategy session.</p>
+                            {submitStatus === "success" ? (
+                                <div className="text-center p-6 bg-green-500/10 border border-green-500/20 rounded-lg space-y-4">
+                                    <h3 className="text-xl font-bold text-green-400">Message Sent!</h3>
+                                    <p className="text-green-200 text-sm">
+                                        Thanks for reaching out. I&apos;ll get back to you shortly to schedule our strategy session.
+                                    </p>
+                                    <button
+                                        type="button"
+                                        onClick={() => setSubmitStatus("idle")}
+                                        className="inline-flex items-center justify-center px-4 py-2 rounded-lg border border-white/20 text-xs font-semibold text-white hover:bg-white/10 transition-colors"
+                                    >
+                                        Send Another Message
+                                    </button>
                                 </div>
                             ) : (
                                 <form onSubmit={handleSubmit} className="space-y-4">
+                                    {/* Anti-spam honeypot */}
+                                    <div className="hidden" aria-hidden="true">
+                                        <label htmlFor="consultation-website">Website</label>
+                                        <input
+                                            id="consultation-website"
+                                            type="text"
+                                            name="website"
+                                            tabIndex={-1}
+                                            autoComplete="off"
+                                        />
+                                    </div>
+
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div className="space-y-1">
-                                            <label htmlFor="consultation-name" className="text-sm font-medium text-gray-300">Name *</label>
-                                            <input id="consultation-name" required type="text" name="name" className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-md text-white focus:outline-none focus:border-blue-500" placeholder="John Doe" />
+                                            <label htmlFor="consultation-name" className="text-sm font-medium text-gray-300">
+                                                Name *
+                                            </label>
+                                            <input
+                                                id="consultation-name"
+                                                required
+                                                type="text"
+                                                name="name"
+                                                className="w-full px-3 py-2 bg-white/5 border border-white/15 rounded-md text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                placeholder="John Doe"
+                                            />
                                         </div>
                                         <div className="space-y-1">
-                                            <label htmlFor="consultation-email" className="text-sm font-medium text-gray-300">Email *</label>
-                                            <input id="consultation-email" required type="email" name="email" className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-md text-white focus:outline-none focus:border-blue-500" placeholder="john@company.com" />
+                                            <label htmlFor="consultation-email" className="text-sm font-medium text-gray-300">
+                                                Email *
+                                            </label>
+                                            <input
+                                                id="consultation-email"
+                                                required
+                                                type="email"
+                                                name="email"
+                                                className="w-full px-3 py-2 bg-white/5 border border-white/15 rounded-md text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                placeholder="john@company.com"
+                                            />
                                         </div>
                                     </div>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div className="space-y-1">
-                                            <label htmlFor="consultation-company" className="text-sm font-medium text-gray-300">Company</label>
-                                            <input id="consultation-company" type="text" name="company" className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-md text-white focus:outline-none focus:border-blue-500" placeholder="Acme Corp" />
+                                            <label htmlFor="consultation-company" className="text-sm font-medium text-gray-300">
+                                                Company
+                                            </label>
+                                            <input
+                                                id="consultation-company"
+                                                type="text"
+                                                name="company"
+                                                className="w-full px-3 py-2 bg-white/5 border border-white/15 rounded-md text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                placeholder="Acme Corp"
+                                            />
                                         </div>
                                         <div className="space-y-1">
-                                            <label htmlFor="consultation-phone" className="text-sm font-medium text-gray-300">Phone</label>
-                                            <input id="consultation-phone" type="tel" name="phone" className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-md text-white focus:outline-none focus:border-blue-500" placeholder="+1 (555) 000-0000" />
+                                            <label htmlFor="consultation-phone" className="text-sm font-medium text-gray-300">
+                                                Phone
+                                            </label>
+                                            <input
+                                                id="consultation-phone"
+                                                type="tel"
+                                                name="phone"
+                                                className="w-full px-3 py-2 bg-white/5 border border-white/15 rounded-md text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                placeholder="+1 (555) 000-0000"
+                                            />
                                         </div>
                                     </div>
                                     <div className="space-y-1">
-                                        <label htmlFor="consultation-message" className="text-sm font-medium text-gray-300">Message</label>
-                                        <textarea id="consultation-message" name="message" rows={3} className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-md text-white focus:outline-none focus:border-blue-500" placeholder="Tell me about your current bottlenecks..."></textarea>
+                                        <label htmlFor="consultation-message" className="text-sm font-medium text-gray-300">
+                                            Message
+                                        </label>
+                                        <textarea
+                                            id="consultation-message"
+                                            name="message"
+                                            rows={3}
+                                            className="w-full px-3 py-2 bg-white/5 border border-white/15 rounded-md text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                            placeholder="Tell me about your current bottlenecks..."
+                                        />
                                     </div>
 
                                     <div className="flex flex-col sm:flex-row items-stretch gap-4 pt-2">
@@ -109,20 +186,22 @@ export default function Consultation({ consultationLink = "https://www.upwork.co
                                             disabled={isSubmitting}
                                             className="w-full min-h-[52px] inline-flex items-center justify-center rounded-lg bg-blue-600 px-6 py-3 font-bold text-white shadow-[0_0_40px_-10px_rgba(59,130,246,0.6)] hover:bg-blue-500 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
                                         >
-                                            {isSubmitting ? 'Sending...' : 'Request Consultation'}
+                                            {isSubmitting ? "Sending..." : "Request Consultation"}
                                         </button>
                                         <a
                                             href={safeConsultationLink}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
+                                            target={isExternalConsult ? "_blank" : undefined}
+                                            rel={isExternalConsult ? "noopener noreferrer" : undefined}
                                             className="w-full min-h-[52px] flex items-center justify-center px-6 py-3 border border-white/15 rounded-lg text-white hover:bg-white/10 font-bold transition-all text-center whitespace-nowrap"
                                         >
                                             Book via Provider
                                             <ArrowRight className="ml-2 h-5 w-5 shrink-0" />
                                         </a>
                                     </div>
-                                    {submitStatus === 'error' && (
-                                        <p className="text-red-400 text-sm mt-2">There was an error sending your message. Please check your details and try again.</p>
+                                    {submitStatus === "error" && (
+                                        <p role="alert" className="text-red-400 text-sm mt-2">
+                                            {errorMessage}
+                                        </p>
                                     )}
                                 </form>
                             )}

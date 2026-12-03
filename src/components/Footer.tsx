@@ -26,10 +26,11 @@ export default async function Footer() {
         rawConsult = settings.consultation_link_upwork;
     }
     const consultationLink = sanitizeHref(rawConsult, "/#consultation");
+    const isExternalConsult = consultationLink.startsWith("http");
 
     return (
-        <footer className="border-t border-black/10 dark:border-white/10 bg-gray-50 dark:bg-black py-12 transition-colors duration-300">
-            <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+        <footer className="border-t border-black/10 dark:border-white/10 bg-gray-50 dark:bg-black pt-12 pb-24 sm:pb-14 transition-colors duration-300">
+            <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-[1400px]">
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
                     <div className="space-y-4">
                         <Link href="/" className="text-xl font-bold tracking-tighter text-black dark:text-white transition-colors duration-300">
@@ -85,15 +86,15 @@ export default async function Footer() {
                         <p className="text-gray-600 dark:text-gray-400 text-sm mb-4 transition-colors duration-300">Ready to automate your calls?</p>
                         <Link
                             href={consultationLink}
-                            target="_blank"
-                            rel="noopener noreferrer"
+                            target={isExternalConsult ? "_blank" : undefined}
+                            rel={isExternalConsult ? "noopener noreferrer" : undefined}
                             className="inline-flex items-center justify-center rounded-md bg-black border border-black dark:bg-white/10 dark:border-white/20 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 dark:hover:bg-white/20 transition-all"
                         >
                             Book a Consultation
                         </Link>
                     </div>
                 </div>
-                <div className="mt-12 border-t border-black/10 dark:border-white/10 pt-8 flex flex-col md:flex-row items-center justify-between transition-colors duration-300 gap-4">
+                <div className="mt-12 border-t border-black/10 dark:border-white/10 pt-8 sm:pr-20 flex flex-col md:flex-row items-center justify-between transition-colors duration-300 gap-4">
                     <p className="text-sm text-gray-500">
                         {footerText}
                     </p>

@@ -3,10 +3,14 @@
 import { useState } from 'react'
 import {
   Building,
+  Check,
   ChevronLeft,
   ChevronRight,
+  Copy,
+  Download,
   Mail,
   Phone,
+  RotateCcw,
   Search,
   Trash2,
   Users,
@@ -39,6 +43,14 @@ function formatLeadDate(raw: string | null | undefined): string {
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString()
 }
 
+function escapeCsvCell(value: string | null | undefined): string {
+  const str = (value ?? '').replace(/\r?\n/g, ' ')
+  if (/[",]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`
+  }
+  return str
+}
+
 export function LeadList({
   initialLeads,
   hasFetchError = false,
@@ -49,6 +61,7 @@ export function LeadList({
   const [leads, setLeads] = useState(initialLeads)
   const [prevInitial, setPrevInitial] = useState(initialLeads)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
+  const [copiedId, setCopiedId] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Lead | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
@@ -77,6 +90,17 @@ export function LeadList({
       toast.error('Failed to update lead status')
     } finally {
       setUpdatingId(null)
+    }
+  }
+
+  const handleCopyEmail = async (leadId: string, email: string) => {
+    try {
+      await navigator.clipboard.writeText(email)
+      setCopiedId(leadId)
+      toast.success(`Copied ${email}`)
+      window.setTimeout(() => setCopiedId((prev) => (prev === leadId ? null : prev)), 1800)
+    } catch {
+      toast.error('Could not copy email to clipboard')
     }
   }
 
@@ -118,6 +142,17 @@ export function LeadList({
     )
   }
 
+  const counts = leads.reduce(
+    (acc, lead) => {
+      const st = (lead.status || 'new').toLowerCase()
+      if (st === 'contacted') acc.contacted += 1
+      else if (st === 'closed') acc.closed += 1
+      else acc.new += 1
+      return acc
+    },
+    { new: 0, contacted: 0, closed: 0 }
+  )
+
   const query = searchQuery.trim().toLowerCase()
   const filteredLeads = leads.filter((lead) => {
     const normalizedStatus = (lead.status || 'new').toLowerCase()
@@ -131,6 +166,30 @@ export function LeadList({
     )
   })
 
+  const handleExportCsv = () => {
+    const header = ['Name', 'Email', 'Phone', 'Company', 'Status', 'Created', 'Message']
+    const rows = filteredLeads.map((lead) => [
+      escapeCsvCell(lead.name),
+      escapeCsvCell(lead.email),
+      escapeCsvCell(lead.phone),
+      escapeCsvCell(lead.company),
+      escapeCsvCell(lead.status || 'new'),
+      escapeCsvCell(lead.created_at),
+      escapeCsvCell(lead.message),
+    ])
+    const csv = `\uFEFF${[header.join(','), ...rows.map((r) => r.join(','))].join('\n')}`
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `leads-${new Date().toISOString().slice(0, 10)}.csv`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+    toast.success(`Exported ${filteredLeads.length} lead${filteredLeads.length === 1 ? '' : 's'} to CSV`)
+  }
+
   const totalPages = Math.max(1, Math.ceil(filteredLeads.length / PAGE_SIZE))
   const currentPage = Math.min(page, totalPages)
   const paginatedLeads = filteredLeads.slice(
@@ -138,41 +197,87 @@ export function LeadList({
     currentPage * PAGE_SIZE
   )
 
+  const filterPills: Array<{ id: 'all' | 'new' | 'contacted' | 'closed'; label: string; count: number }> = [
+    { id: 'all', label: 'All', count: leads.length },
+    { id: 'new', label: 'New', count: counts.new },
+    { id: 'contacted', label: 'Contacted', count: counts.contacted },
+    { id: 'closed', label: 'Closed / Won', count: counts.closed },
+  ]
+
   return (
     <div className="space-y-4">
-      <div className="adm-surface p-3 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-        <div className="relative flex-1 min-w-0">
-          <Search className="w-4 h-4 text-adm-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value)
-              setPage(1)
-            }}
-            placeholder="Search leads by name, email, company, or message..."
-            className="adm-input pl-9"
-          />
+      <div className="adm-surface p-3.5 space-y-3">
+        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 text-adm-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value)
+                setPage(1)
+              }}
+              placeholder="Search leads by name, email, company, or message..."
+              className="adm-input pl-9"
+            />
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleExportCsv}
+            disabled={filteredLeads.length === 0}
+            className="shrink-0"
+          >
+            <Download className="w-4 h-4 mr-1.5" />
+            Export CSV ({filteredLeads.length})
+          </Button>
         </div>
-        <select
-          value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value as 'all' | 'new' | 'contacted' | 'closed')
-            setPage(1)
-          }}
-          aria-label="Filter leads by status"
-          className="adm-input sm:w-48 shrink-0"
-        >
-          <option value="all">All Statuses ({leads.length})</option>
-          <option value="new">New</option>
-          <option value="contacted">Contacted</option>
-          <option value="closed">Closed / Won</option>
-        </select>
+
+        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter leads by status">
+          {filterPills.map((pill) => {
+            const active = statusFilter === pill.id
+            return (
+              <button
+                key={pill.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  setStatusFilter(pill.id)
+                  setPage(1)
+                }}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                  active
+                    ? 'border-adm-accent bg-adm-accent-soft text-adm-accent'
+                    : 'border-adm-border bg-adm-surface-2/60 text-adm-muted hover:text-adm-text'
+                }`}
+              >
+                <span>{pill.label}</span>
+                <span className="text-[11px] opacity-80">({pill.count})</span>
+              </button>
+            )
+          })}
+        </div>
       </div>
 
       {filteredLeads.length === 0 ? (
-        <div className="adm-surface p-8 text-center text-sm text-adm-muted">
-          No leads match your current filter.
+        <div className="adm-surface p-8 text-center space-y-3">
+          <p className="text-sm text-adm-muted">No leads match your current filter.</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setSearchQuery('')
+              setStatusFilter('all')
+              setPage(1)
+            }}
+          >
+            <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
+            Reset filters
+          </Button>
         </div>
       ) : (
         <div className="space-y-4">
@@ -185,8 +290,8 @@ export function LeadList({
               leadStatus === 'new'
                 ? 'bg-adm-accent'
                 : leadStatus === 'contacted'
-                ? 'bg-amber-500'
-                : 'bg-emerald-500'
+                ? 'bg-adm-warn-text'
+                : 'bg-adm-success-text'
 
             return (
               <div key={lead.id} className="adm-surface overflow-hidden">
@@ -212,6 +317,19 @@ export function LeadList({
                               >
                                 {leadEmail}
                               </a>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyEmail(lead.id, leadEmail)}
+                                aria-label={`Copy ${leadEmail}`}
+                                title="Copy email"
+                                className="p-1 rounded text-adm-subtle hover:text-adm-text hover:bg-adm-surface-2 transition-colors"
+                              >
+                                {copiedId === lead.id ? (
+                                  <Check className="w-3.5 h-3.5 text-adm-success-text" />
+                                ) : (
+                                  <Copy className="w-3.5 h-3.5" />
+                                )}
+                              </button>
                             </div>
                           )}
                           {lead.phone && (

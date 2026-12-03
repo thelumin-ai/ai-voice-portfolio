@@ -22,7 +22,12 @@ export function SeedServicesButton() {
         if (result.error) {
           toast.error(result.error)
         } else {
-          toast.success('7 default services loaded')
+          const addedCount = typeof result.added === 'number' ? result.added : 0
+          toast.success(
+            addedCount > 0
+              ? `Added ${addedCount} missing default service${addedCount === 1 ? '' : 's'}`
+              : 'All 7 default services are already present'
+          )
           setConfirmOpen(false)
           router.refresh()
         }
@@ -46,9 +51,9 @@ export function SeedServicesButton() {
 
       <AdminConfirmDialog
         open={confirmOpen}
-        title="Load default homepage services?"
-        description="This will load the 7 core AI voice & automation service cards so you can edit, reorder, or customize them."
-        confirmLabel="Load Services"
+        title="Add missing default services?"
+        description="This safely appends any missing starter AI service cards without modifying or deleting your existing services."
+        confirmLabel="Add Missing Services"
         destructive={false}
         loading={isPending}
         onConfirm={handleConfirm}

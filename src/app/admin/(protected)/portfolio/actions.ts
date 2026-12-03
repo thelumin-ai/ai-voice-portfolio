@@ -28,8 +28,8 @@ export async function getPublicPortfolioProjects() {
 
     return (data || []).map((project) => ({
       ...project,
-      // Never expose secret Retell API keys to browser clients; Retell calls resolve keys server-side
-      api_key: project.voice_platform === 'retell' ? null : project.api_key,
+      // Allowlist api_key strictly for Vapi public keys; never expose Retell or ElevenLabs secret keys to browsers
+      api_key: project.voice_platform === 'vapi' ? project.api_key : null,
     }))
   } catch (error) {
     console.error('Error fetching public portfolio projects:', error)

@@ -16,8 +16,8 @@ import {
   resolvePlaygroundIconName,
 } from '@/lib/playgroundIcons'
 import { PlaygroundIcon } from '@/components/PlaygroundIcon'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { AdminStickyFormBar } from '@/components/admin/AdminStickyFormBar'
 import { useAdminToast } from '@/components/admin/AdminToast'
 import { getErrorMessage } from '@/lib/errors'
 import { createPlaygroundApp, updatePlaygroundApp } from './actions'
@@ -221,8 +221,12 @@ export function PlaygroundForm({ initialData }: PlaygroundFormProps) {
                     key={choice.name}
                     type="button"
                     onClick={() =>
-                      form.setValue('icon_name', choice.name, { shouldValidate: true })
+                      form.setValue('icon_name', choice.name, {
+                        shouldValidate: true,
+                        shouldDirty: true,
+                      })
                     }
+                    aria-pressed={isSelected}
                     className={`flex flex-col items-center justify-center gap-1.5 rounded-xl border p-2.5 text-center transition-all ${
                       isSelected
                         ? 'border-adm-accent bg-adm-accent-soft text-adm-accent shadow-sm'
@@ -286,7 +290,7 @@ export function PlaygroundForm({ initialData }: PlaygroundFormProps) {
               <div
                 className={`rounded-lg border p-3 text-xs flex flex-wrap items-center justify-between gap-2 ${
                   detected.platform !== 'none'
-                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                    ? 'border-adm-success-border bg-adm-success-bg text-adm-success-text'
                     : 'border-adm-danger-border bg-adm-danger-bg text-adm-danger-text'
                 }`}
               >
@@ -298,7 +302,7 @@ export function PlaygroundForm({ initialData }: PlaygroundFormProps) {
                   )}
                   <span className="font-semibold">{detected.label}</span>
                   {detected.agentId && (
-                    <code className="px-1.5 py-0.5 rounded bg-black/10 dark:bg-white/10 truncate max-w-[260px]">
+                    <code className="px-1.5 py-0.5 rounded bg-adm-surface/70 border border-adm-border/60 truncate max-w-[260px]">
                       {detected.agentId}
                     </code>
                   )}
@@ -348,14 +352,12 @@ export function PlaygroundForm({ initialData }: PlaygroundFormProps) {
         </CardContent>
       </Card>
 
-      <div className="flex justify-end gap-3">
-        <Button type="button" variant="outline" onClick={() => router.back()}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? 'Saving...' : initialData?.id ? 'Update App' : 'Create App'}
-        </Button>
-      </div>
+      <AdminStickyFormBar
+        isSubmitting={isSubmitting}
+        isDirty={form.formState.isDirty}
+        submitLabel={initialData?.id ? 'Update App' : 'Create App'}
+        cancelHref="/admin/playground"
+      />
     </form>
   )
 }

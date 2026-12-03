@@ -9,31 +9,22 @@ import { useCaseSchema, UseCaseFormValues } from '@/lib/validations/useCase'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { AdminImageUpload } from '@/components/admin/AdminImageUpload'
+import { AdminIconPicker } from '@/components/admin/AdminIconPicker'
+import { AdminStickyFormBar } from '@/components/admin/AdminStickyFormBar'
 import { useAdminToast } from '@/components/admin/AdminToast'
 import { getErrorMessage } from '@/lib/errors'
 import { createUseCase, updateUseCase } from './actions'
 
-const ICON_OPTIONS = [
-  'Home',
-  'Sun',
-  'Hammer',
-  'Briefcase',
-  'BarChart',
-  'Headphones',
-  'PhoneIncoming',
-  'PhoneOutgoing',
-  'UserCheck',
-  'Building',
-  'Car',
-  'ShoppingCart',
-  'Heart',
-  'GraduationCap',
-  'Utensils',
-  'Plane',
-]
-
 interface UseCaseFormProps {
   initialData?: Partial<UseCaseFormValues> & { id?: string }
+}
+
+function slugifyIndustry(input: string): string {
+  return input
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)+/g, '')
 }
 
 export function UseCaseForm({ initialData }: UseCaseFormProps) {
@@ -41,12 +32,14 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
   const toast = useAdminToast()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [slugManuallyEdited, setSlugManuallyEdited] = useState(Boolean(initialData?.id))
 
   const initialFeatures =
     Array.isArray(initialData?.features) && initialData.features.length > 0
       ? initialData.features
       : ['']
   const [features, setFeatures] = useState<string[]>(initialFeatures)
+  const [featuresDirty, setFeaturesDirty] = useState(false)
 
   const normalizedStatus =
     initialData?.status === 'draft' || initialData?.status === 'archived'
@@ -87,6 +80,19 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
     name: 'results',
   })
 
+  const currentSlug = form.watch('industry_slug') || ''
+
+  const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value
+    form.setValue('name', val, { shouldValidate: true, shouldDirty: true })
+    if (!slugManuallyEdited) {
+      form.setValue('industry_slug', slugifyIndustry(val), {
+        shouldValidate: true,
+        shouldDirty: true,
+      })
+    }
+  }
+
   const onSubmit = async (values: UseCaseFormValues) => {
     setIsSubmitting(true)
     setError(null)
@@ -116,7 +122,7 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
   }
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pb-16">
+    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pb-8">
       {error && (
         <div
           role="alert"
@@ -127,7 +133,7 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
       )}
 
       <Card>
-        <CardContent className="p-6 space-y-5">
+        <CardContent className="pt-6 space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label htmlFor="uc-name" className="adm-label">
@@ -136,6 +142,7 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
               <input
                 id="uc-name"
                 {...form.register('name')}
+                onChange={handleNameChange}
                 className="adm-input"
                 placeholder="e.g. Real Estate"
               />
@@ -149,10 +156,15 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
               </label>
               <input
                 id="uc-slug"
-                {...form.register('industry_slug')}
-                className="adm-input font-mono"
+                {...form.register('industry_slug', {
+                  onChange: () => setSlugManuallyEdited(true),
+                })}
+                className="adm-input font-mono text-xs sm:text-sm"
                 placeholder="e.g. real-estate"
               />
+              <p className="adm-hint font-mono">
+                Live URL: /use-cases/{currentSlug || 'your-industry'}
+              </p>
               {form.formState.errors.industry_slug && (
                 <p className="adm-error">{form.formState.errors.industry_slug.message}</p>
               )}
@@ -163,7 +175,12 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
             <label htmlFor="uc-headline" className="adm-label">
               Headline <span className="text-adm-danger-text">*</span>
             </label>
-            <input id="uc-headline" {...form.register('headline')} className="adm-input" />
+            <input
+              id="uc-headline"
+              {...form.register('headline')}
+              className="adm-input"
+              placeholder="e.g. Convert Property Leads in Under 5 Seconds"
+            />
             {form.formState.errors.headline && (
               <p className="adm-error">{form.formState.errors.headline.message}</p>
             )}
@@ -173,7 +190,12 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
             <label htmlFor="uc-subhead" className="adm-label">
               Subhead <span className="text-adm-danger-text">*</span>
             </label>
-            <input id="uc-subhead" {...form.register('subhead')} className="adm-input" />
+            <input
+              id="uc-subhead"
+              {...form.register('subhead')}
+              className="adm-input"
+              placeholder="Short pitch displayed beneath the page headline..."
+            />
             {form.formState.errors.subhead && (
               <p className="adm-error">{form.formState.errors.subhead.message}</p>
             )}
@@ -188,35 +210,31 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
               {...form.register('problem')}
               rows={3}
               className="adm-input"
+              placeholder="Describe the core bottleneck this industry faces before AI automation..."
             />
             {form.formState.errors.problem && (
               <p className="adm-error">{form.formState.errors.problem.message}</p>
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label htmlFor="uc-icon" className="adm-label">
-                Icon
-              </label>
-              <select id="uc-icon" {...form.register('icon_name')} className="adm-input">
-                {ICON_OPTIONS.map((icon) => (
-                  <option key={icon} value={icon}>
-                    {icon}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="space-y-1.5">
-              <label htmlFor="uc-status" className="adm-label">
-                Status
-              </label>
-              <select id="uc-status" {...form.register('status')} className="adm-input">
-                <option value="published">Published</option>
-                <option value="draft">Draft</option>
-                <option value="archived">Archived</option>
-              </select>
-            </div>
+          <AdminIconPicker
+            label="Industry Icon"
+            value={form.watch('icon_name') || 'Briefcase'}
+            onChange={(name) =>
+              form.setValue('icon_name', name, { shouldValidate: true, shouldDirty: true })
+            }
+          />
+          <input type="hidden" {...form.register('icon_name')} />
+
+          <div className="max-w-xs space-y-1.5">
+            <label htmlFor="uc-status" className="adm-label">
+              Status
+            </label>
+            <select id="uc-status" {...form.register('status')} className="adm-input">
+              <option value="published">Published</option>
+              <option value="draft">Draft</option>
+              <option value="archived">Archived</option>
+            </select>
           </div>
 
           <div className="pt-2 border-t border-adm-border">
@@ -229,7 +247,7 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
               allowManualUrl
               value={form.watch('cover_image_url') || ''}
               onChange={(url) =>
-                form.setValue('cover_image_url', url, { shouldValidate: true })
+                form.setValue('cover_image_url', url, { shouldValidate: true, shouldDirty: true })
               }
               error={form.formState.errors.cover_image_url?.message}
             />
@@ -250,6 +268,7 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
                   const next = [...features]
                   next[index] = e.target.value
                   setFeatures(next)
+                  setFeaturesDirty(true)
                 }}
                 placeholder="e.g. Instant callback in under 5 seconds"
                 className="adm-input flex-1"
@@ -259,7 +278,10 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
                 variant="outline"
                 size="icon"
                 aria-label="Remove feature"
-                onClick={() => setFeatures(features.filter((_, i) => i !== index))}
+                onClick={() => {
+                  setFeatures(features.filter((_, i) => i !== index))
+                  setFeaturesDirty(true)
+                }}
                 className="text-adm-danger-text hover:bg-adm-danger-bg hover:border-adm-danger-border shrink-0"
               >
                 <Trash2 className="w-4 h-4" />
@@ -273,7 +295,10 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => setFeatures([...features, ''])}
+            onClick={() => {
+              setFeatures([...features, ''])
+              setFeaturesDirty(true)
+            }}
           >
             <Plus className="w-4 h-4 mr-1.5" />
             Add Feature
@@ -399,14 +424,12 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
         </CardContent>
       </Card>
 
-      <div className="flex justify-end gap-3">
-        <Button type="button" variant="outline" onClick={() => router.back()}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? 'Saving...' : initialData?.id ? 'Update Use Case' : 'Create Use Case'}
-        </Button>
-      </div>
+      <AdminStickyFormBar
+        isSubmitting={isSubmitting}
+        isDirty={form.formState.isDirty || featuresDirty}
+        submitLabel={initialData?.id ? 'Update Use Case' : 'Create Use Case'}
+        cancelHref="/admin/use-cases"
+      />
     </form>
   )
 }

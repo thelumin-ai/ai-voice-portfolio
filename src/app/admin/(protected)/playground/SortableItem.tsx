@@ -88,7 +88,7 @@ export function SortableItem({
             <button
               type="button"
               disabled={reorderDisabled}
-              className={`p-2 rounded-lg shrink-0 transition-colors ${
+              className={`p-2 rounded-lg shrink-0 transition-colors touch-none ${
                 reorderDisabled
                   ? 'text-adm-subtle opacity-40 cursor-not-allowed'
                   : 'cursor-grab text-adm-muted hover:text-adm-text hover:bg-adm-surface active:cursor-grabbing'
@@ -111,9 +111,12 @@ export function SortableItem({
             </div>
 
             <div className="min-w-0 flex-1">
-              <h3 className="text-sm sm:text-base font-semibold text-adm-text truncate">
+              <Link
+                href={`/admin/playground/${id}`}
+                className="text-sm sm:text-base font-semibold text-adm-text hover:text-adm-accent transition-colors truncate block"
+              >
                 {displayTitle}
-              </h3>
+              </Link>
               <p className="text-xs font-medium text-adm-muted uppercase tracking-wide truncate mt-0.5">
                 {item.category || 'General'}
               </p>

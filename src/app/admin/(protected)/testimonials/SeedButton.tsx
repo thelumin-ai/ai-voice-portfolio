@@ -22,7 +22,12 @@ export function SeedButton() {
         if (result.error) {
           toast.error(result.error)
         } else {
-          toast.success('6 default testimonials loaded')
+          const addedCount = typeof result.added === 'number' ? result.added : 0
+          toast.success(
+            addedCount > 0
+              ? `Added ${addedCount} missing starter testimonial${addedCount === 1 ? '' : 's'}`
+              : 'All 6 starter testimonials are already present'
+          )
           setConfirmOpen(false)
           router.refresh()
         }
@@ -46,9 +51,9 @@ export function SeedButton() {
 
       <AdminConfirmDialog
         open={confirmOpen}
-        title="Replace testimonials with defaults?"
-        description="This will replace all existing testimonials with the 6 starter client reviews."
-        confirmLabel="Load Defaults"
+        title="Add missing starter testimonials?"
+        description="This safely appends any missing starter client reviews while keeping all of your existing testimonials untouched."
+        confirmLabel="Add Missing Reviews"
         destructive={false}
         loading={isPending}
         onConfirm={handleConfirm}

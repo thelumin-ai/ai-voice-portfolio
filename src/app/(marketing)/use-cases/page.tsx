@@ -1,12 +1,10 @@
 import { getPublishedUseCases } from '@/app/admin/(protected)/use-cases/actions'
 import Link from 'next/link'
 import Image from 'next/image'
-import { ArrowRight, type LucideIcon } from 'lucide-react'
-import * as LucideIcons from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
+import { DynamicLucideIcon } from '@/components/DynamicLucideIcon'
 import { mergePublishedUseCases } from '@/lib/useCasesData'
 import { isSafeHttpUrl } from '@/lib/url'
-
-const iconRegistry = LucideIcons as unknown as Record<string, LucideIcon>
 
 export const dynamic = 'force-dynamic'
 
@@ -15,10 +13,6 @@ export const metadata = {
   description:
     'Explore dedicated AI voice agent architectures across Real Estate, Solar, Home Services, Consulting, Finance, Customer Support, Outbound Sales, IVR 2.0, Scheduling, CRM Sync, Multi-Language, and Custom Analytics.',
   alternates: { canonical: '/use-cases' },
-}
-
-const getIcon = (iconName?: string | null): LucideIcon => {
-  return (iconName && iconRegistry[iconName]) || LucideIcons.Briefcase
 }
 
 export default async function UseCasesIndexPage() {
@@ -51,7 +45,6 @@ export default async function UseCasesIndexPage() {
         {/* Use Cases Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
           {useCases.map((useCase) => {
-            const IconComponent = getIcon(useCase.icon_name)
             const coverUrl =
               useCase.cover_image_url &&
               (isSafeHttpUrl(useCase.cover_image_url) ||
@@ -90,7 +83,11 @@ export default async function UseCasesIndexPage() {
 
                   <div className="absolute bottom-4 left-5 flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-white/15 backdrop-blur-md border border-white/20 flex items-center justify-center text-white group-hover:bg-blue-600 group-hover:border-blue-500 transition-colors">
-                      <IconComponent className="h-5 w-5" />
+                      <DynamicLucideIcon
+                        name={useCase.icon_name}
+                        fallback="Briefcase"
+                        className="h-5 w-5"
+                      />
                     </div>
                     <h2 className="text-xl font-bold text-white">{useCase.name}</h2>
                   </div>

@@ -281,39 +281,46 @@ export async function seedDefaultTestimonials() {
     return { error: 'Unauthorized' }
   }
 
-  // Record existing IDs first and insert defaults BEFORE deleting old rows so data is never lost on failure
   const { data: existingRows, error: fetchError } = await auth.supabase
     .from('testimonials')
-    .select('id')
+    .select('id, client_name, display_order')
 
   if (fetchError) {
     console.error('Error reading existing testimonials:', fetchError)
     return { error: fetchError.message }
   }
 
+  const existingNames = new Set(
+    (existingRows || [])
+      .map((r) => (typeof r.client_name === 'string' ? r.client_name.trim().toLowerCase() : ''))
+      .filter(Boolean)
+  )
+  const maxOrder = (existingRows || []).reduce(
+    (max, r) => (typeof r.display_order === 'number' && r.display_order > max ? r.display_order : max),
+    -1
+  )
+
+  const missingDefaults = defaultTestimonials
+    .filter((item) => !existingNames.has(item.client_name.trim().toLowerCase()))
+    .map((item, idx) => ({
+      ...item,
+      display_order: maxOrder + 1 + idx,
+    }))
+
+  if (missingDefaults.length === 0) {
+    return { success: true, added: 0 }
+  }
+
   const { error: insertError } = await auth.supabase
     .from('testimonials')
-    .insert(defaultTestimonials)
+    .insert(missingDefaults)
 
   if (insertError) {
     console.error('Error seeding testimonials:', insertError)
     return { error: insertError.message }
   }
 
-  const oldIds = (existingRows || []).map((r) => r.id).filter(Boolean)
-  if (oldIds.length > 0) {
-    const { error: deleteError } = await auth.supabase
-      .from('testimonials')
-      .delete()
-      .in('id', oldIds)
-
-    if (deleteError) {
-      console.error('Error removing previous testimonials after seed:', deleteError)
-      return { error: deleteError.message }
-    }
-  }
-
   revalidatePath('/admin/testimonials')
   revalidatePath('/')
-  return { success: true }
+  return { success: true, added: missingDefaults.length }
 }

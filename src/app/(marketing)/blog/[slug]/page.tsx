@@ -7,8 +7,22 @@ import { notFound } from "next/navigation"
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { serializeJsonLd } from "@/lib/seo/jsonLd"
+import { isSafeHttpUrl } from "@/lib/url"
 
 export const revalidate = 3600
+
+function formatSafeLongDate(raw?: string | null): string {
+    if (!raw) return '';
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return '';
+    return format(d, 'MMMM d, yyyy');
+}
+
+function isSafeImage(src?: string | null): boolean {
+    if (!src) return false;
+    const trimmed = src.trim();
+    return isSafeHttpUrl(trimmed) || (trimmed.startsWith('/') && !trimmed.startsWith('//'));
+}
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
     const resolvedParams = await params
@@ -16,19 +30,17 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
     if (!post) return { title: 'Post Not Found' }
 
+    const cleanDesc = (post.excerpt || '').replace(/[`*_~#>]+/g, '').trim()
+
     return {
-        title: `${post.title} | AI Voice Agency`,
-        description: post.excerpt,
+        title: `${post.title} | Abimbola.AI`,
+        description: cleanDesc,
         alternates: { canonical: `/blog/${resolvedParams.slug}` },
-        ...(post.cover_image_url
-            ? {
-                  openGraph: {
-                      title: post.title,
-                      description: post.excerpt,
-                      images: [post.cover_image_url],
-                  },
-              }
-            : {}),
+        openGraph: {
+            title: post.title,
+            description: cleanDesc,
+            ...(isSafeImage(post.cover_image_url) ? { images: [post.cover_image_url!] } : {}),
+        },
     }
 }
 
@@ -41,6 +53,8 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
     }
 
     const dateStr = post.published_at || post.created_at;
+    const formattedDate = formatSafeLongDate(dateStr);
+    const hasSafeCover = isSafeImage(post.cover_image_url);
     const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://abimbola-ai-portfolio.vercel.app').replace(/\/+$/, '');
     const postUrl = `${siteUrl}/blog/${resolvedParams.slug}`;
     const blogStructuredData = {
@@ -92,19 +106,19 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                                 <User className="w-4 h-4 mr-2" />
                                 {post.author}
                             </div>
-                            {dateStr && (
+                            {formattedDate && (
                                 <div className="flex items-center">
                                     <Calendar className="w-4 h-4 mr-2" />
-                                    {format(new Date(dateStr), 'MMMM d, yyyy')}
+                                    {formattedDate}
                                 </div>
                             )}
                         </div>
                     </header>
 
-                    {post.cover_image_url && (
+                    {hasSafeCover && (
                         <div className="relative w-full aspect-video rounded-2xl overflow-hidden mb-12 shadow-lg bg-gray-100 dark:bg-zinc-900">
                             <Image
-                                src={post.cover_image_url}
+                                src={post.cover_image_url!.trim()}
                                 alt={post.title}
                                 fill
                                 sizes="(max-width: 768px) 100vw, 768px"

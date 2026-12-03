@@ -16,7 +16,7 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
-import { Edit2, FolderOpen, PlusCircle, Search, X } from 'lucide-react'
+import { Edit2, FolderOpen, PlusCircle, RotateCcw, Search, X } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { Button } from '@/components/ui/button'
@@ -57,7 +57,7 @@ export function SortableList({
   }, [previewItem])
 
   const sensors = useSensors(
-    useSensor(PointerSensor),
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
     })
@@ -179,8 +179,20 @@ export function SortableList({
       </div>
 
       {filteredItems.length === 0 ? (
-        <div className="rounded-xl border border-adm-border bg-adm-surface-2/40 p-8 text-center text-sm text-adm-muted">
-          No portfolio projects match your current filter.
+        <div className="rounded-xl border border-adm-border bg-adm-surface-2/40 p-8 text-center space-y-3">
+          <p className="text-sm text-adm-muted">No portfolio projects match your current filter.</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setSearchQuery('')
+              setStatusFilter('all')
+            }}
+          >
+            <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
+            Reset filters
+          </Button>
         </div>
       ) : (
         <div className={`space-y-3 ${isUpdating ? 'opacity-60 pointer-events-none' : ''}`}>

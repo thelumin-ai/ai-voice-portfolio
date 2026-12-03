@@ -3,7 +3,13 @@
 import { useState, useTransition } from 'react'
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Code2,
+  Copy,
+  Edit2,
   Loader2,
   Play,
   Plus,
@@ -28,6 +34,23 @@ interface WebhookManagerProps {
   initialWebhooks: Webhook[]
 }
 
+const SAMPLE_PAYLOAD_JSON = JSON.stringify(
+  {
+    event: 'lead_created',
+    timestamp: '2026-05-12T14:22:00.000Z',
+    data: {
+      name: 'Jane Smith',
+      email: 'jane@company.com',
+      phone: '+1 555 014 8890',
+      company: 'Apex Clinics',
+      message: 'Looking to automate inbound call booking with Vapi + HubSpot.',
+      source: 'Contact Form',
+    },
+  },
+  null,
+  2
+)
+
 export default function WebhookManager({ initialWebhooks }: WebhookManagerProps) {
   const [webhooks, setWebhooks] = useState<Webhook[]>(initialWebhooks)
   const [prevInitial, setPrevInitial] = useState<Webhook[]>(initialWebhooks)
@@ -36,9 +59,12 @@ export default function WebhookManager({ initialWebhooks }: WebhookManagerProps)
   const toast = useAdminToast()
 
   const [isAdding, setIsAdding] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [url, setUrl] = useState('')
   const [event, setEvent] = useState<'all' | 'lead_created' | 'estimate_requested'>('all')
+  const [showSample, setShowSample] = useState(false)
+  const [copiedPayload, setCopiedPayload] = useState(false)
 
   const [testingId, setTestingId] = useState<string | null>(null)
   const [testResult, setTestResult] = useState<{
@@ -50,21 +76,46 @@ export default function WebhookManager({ initialWebhooks }: WebhookManagerProps)
     setWebhooks(initialWebhooks)
   }
 
-  const handleAddWebhook = async (e: React.FormEvent) => {
+  const resetForm = () => {
+    setName('')
+    setUrl('')
+    setEvent('all')
+    setIsAdding(false)
+    setEditingId(null)
+  }
+
+  const startEdit = (wh: Webhook) => {
+    setIsAdding(false)
+    setEditingId(wh.id)
+    setName(wh.name)
+    setUrl(wh.url)
+    setEvent(wh.event)
+  }
+
+  const handleSaveForm = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!name.trim() || !url.trim()) return
 
     const previousWebhooks = webhooks
-    const newWebhook: Webhook = {
-      id: crypto.randomUUID(),
-      name: name.trim(),
-      url: url.trim(),
-      event,
-      is_active: true,
-      created_at: new Date().toISOString(),
-    }
+    const isEditing = Boolean(editingId)
+    const updatedWebhooks = isEditing
+      ? webhooks.map((w) =>
+          w.id === editingId
+            ? { ...w, name: name.trim(), url: url.trim(), event }
+            : w
+        )
+      : [
+          ...webhooks,
+          {
+            id: crypto.randomUUID(),
+            name: name.trim(),
+            url: url.trim(),
+            event,
+            is_active: true,
+            created_at: new Date().toISOString(),
+          },
+        ]
 
-    const updatedWebhooks = [...webhooks, newWebhook]
     setWebhooks(updatedWebhooks)
 
     startTransition(async () => {
@@ -73,11 +124,8 @@ export default function WebhookManager({ initialWebhooks }: WebhookManagerProps)
         setWebhooks(previousWebhooks)
         toast.error(res.error)
       } else {
-        setName('')
-        setUrl('')
-        setEvent('all')
-        setIsAdding(false)
-        toast.success('Webhook added')
+        resetForm()
+        toast.success(isEditing ? 'Webhook updated' : 'Webhook added')
       }
     })
   }
@@ -90,6 +138,7 @@ export default function WebhookManager({ initialWebhooks }: WebhookManagerProps)
     const updatedWebhooks = webhooks.filter((w) => w.id !== targetId)
     setWebhooks(updatedWebhooks)
     setDeleteTarget(null)
+    if (editingId === targetId) resetForm()
 
     startTransition(async () => {
       const res = await saveWebhooks(updatedWebhooks)
@@ -151,6 +200,17 @@ export default function WebhookManager({ initialWebhooks }: WebhookManagerProps)
     }
   }
 
+  const handleCopySample = async () => {
+    try {
+      await navigator.clipboard.writeText(SAMPLE_PAYLOAD_JSON)
+      setCopiedPayload(true)
+      toast.success('Copied example JSON payload')
+      window.setTimeout(() => setCopiedPayload(false), 1800)
+    } catch {
+      toast.error('Failed to copy payload')
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="grid gap-4 md:grid-cols-3">
@@ -158,13 +218,35 @@ export default function WebhookManager({ initialWebhooks }: WebhookManagerProps)
           <CardHeader className="pb-2">
             <CardTitle>Outbound Event Webhooks</CardTitle>
             <CardDescription>
-              Deliver real-time JSON payloads when a visitor submits a contact inquiry or cost estimate request.
+              Deliver real-time JSON payloads to n8n, Make, Zapier, or your CRM whenever a visitor submits a contact inquiry or cost estimate.
             </CardDescription>
           </CardHeader>
+          <CardContent className="pt-2 flex flex-wrap items-center gap-2">
+            {!isAdding && !editingId && (
+              <Button type="button" size="sm" onClick={() => setIsAdding(true)}>
+                <Plus className="h-4 w-4 mr-1.5" />
+                Add Webhook
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowSample((prev) => !prev)}
+            >
+              <Code2 className="h-4 w-4 mr-1.5" />
+              Example JSON Payload
+              {showSample ? (
+                <ChevronUp className="h-3.5 w-3.5 ml-1.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5 ml-1.5" />
+              )}
+            </Button>
+          </CardContent>
         </Card>
 
         <Card>
-          <CardContent className="p-6 flex flex-col justify-between h-full">
+          <CardContent className="pt-6 flex flex-col justify-between h-full">
             <span className="text-xs font-semibold text-adm-muted uppercase tracking-wider">
               Active Triggers
             </span>
@@ -178,14 +260,45 @@ export default function WebhookManager({ initialWebhooks }: WebhookManagerProps)
         </Card>
       </div>
 
-      {isAdding ? (
+      {showSample && (
+        <Card>
+          <CardHeader className="pb-2 flex flex-row items-center justify-between gap-2">
+            <div>
+              <CardTitle className="text-sm">Sample POST Payload</CardTitle>
+              <CardDescription className="text-xs">
+                Sent as <code className="font-mono">application/json</code> on each triggered event.
+              </CardDescription>
+            </div>
+            <Button type="button" variant="outline" size="sm" onClick={handleCopySample}>
+              {copiedPayload ? (
+                <>
+                  <Check className="h-3.5 w-3.5 mr-1.5 text-adm-success-text" />
+                  Copied
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5 mr-1.5" />
+                  Copy JSON
+                </>
+              )}
+            </Button>
+          </CardHeader>
+          <CardContent>
+            <pre className="rounded-lg border border-adm-border bg-adm-surface-2 p-3.5 text-xs font-mono text-adm-text overflow-x-auto">
+              {SAMPLE_PAYLOAD_JSON}
+            </pre>
+          </CardContent>
+        </Card>
+      )}
+
+      {(isAdding || editingId) && (
         <Card>
           <CardHeader>
-            <CardTitle>New Outbound Webhook</CardTitle>
+            <CardTitle>{editingId ? 'Edit Outbound Webhook' : 'New Outbound Webhook'}</CardTitle>
             <CardDescription>Configure the endpoint URL and event filter.</CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleAddWebhook} className="space-y-4">
+            <form onSubmit={handleSaveForm} className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <label htmlFor="webhook-name" className="adm-label">
@@ -229,28 +342,25 @@ export default function WebhookManager({ initialWebhooks }: WebhookManagerProps)
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
                   placeholder="https://hooks.zapier.com/hooks/catch/..."
-                  className="adm-input"
+                  className="adm-input font-mono text-xs sm:text-sm"
                 />
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
-                <Button type="button" variant="outline" onClick={() => setIsAdding(false)}>
+                <Button type="button" variant="outline" onClick={resetForm}>
                   Cancel
                 </Button>
                 <Button type="submit" disabled={isPending}>
-                  {isPending ? 'Saving...' : 'Create Webhook'}
+                  {isPending
+                    ? 'Saving...'
+                    : editingId
+                    ? 'Save Changes'
+                    : 'Create Webhook'}
                 </Button>
               </div>
             </form>
           </CardContent>
         </Card>
-      ) : (
-        <div className="flex justify-end">
-          <Button type="button" onClick={() => setIsAdding(true)}>
-            <Plus className="h-4 w-4 mr-2" />
-            Add Webhook
-          </Button>
-        </div>
       )}
 
       <div className="space-y-4">
@@ -274,7 +384,7 @@ export default function WebhookManager({ initialWebhooks }: WebhookManagerProps)
               key={webhook.id}
               className={`transition-all ${!webhook.is_active ? 'opacity-65' : ''}`}
             >
-              <CardContent className="p-5">
+              <CardContent className="pt-5">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2.5">
@@ -299,7 +409,7 @@ export default function WebhookManager({ initialWebhooks }: WebhookManagerProps)
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={() => handleToggleWebhook(webhook.id)}
@@ -332,6 +442,17 @@ export default function WebhookManager({ initialWebhooks }: WebhookManagerProps)
                           Test
                         </>
                       )}
+                    </Button>
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={() => startEdit(webhook)}
+                      aria-label={`Edit ${webhook.name}`}
+                      title="Edit webhook"
+                    >
+                      <Edit2 className="h-4 w-4" />
                     </Button>
 
                     <Button

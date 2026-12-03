@@ -8,6 +8,7 @@ import {
   Edit,
   ExternalLink,
   PenSquare,
+  RotateCcw,
   Search,
   Trash2,
 } from 'lucide-react'
@@ -90,7 +91,7 @@ export function BlogList({
         <AdminEmptyState
           icon={Edit}
           title="No blog posts yet"
-          description="Create your first article or generate one with the built-in AI Writer."
+          description="Create your first article or generate one with the built-in AI News Writer."
           action={
             <Button asChild size="sm">
               <Link href="/admin/blog/new">
@@ -155,89 +156,172 @@ export function BlogList({
       </div>
 
       {filteredPosts.length === 0 ? (
-        <div className="adm-surface p-8 text-center text-sm text-adm-muted">
-          No blog posts match your current filter.
+        <div className="adm-surface p-8 text-center space-y-3">
+          <p className="text-sm text-adm-muted">No blog posts match your current filter.</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setSearchQuery('')
+              setStatusFilter('all')
+              setPage(1)
+            }}
+          >
+            <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
+            Reset filters
+          </Button>
         </div>
       ) : (
-        <div className="adm-surface overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[540px]">
-              <thead>
-                <tr className="border-b border-adm-border bg-adm-surface-2/60">
-                  <th className="py-3.5 px-5 text-xs font-semibold text-adm-muted uppercase tracking-wider">
-                    Title
-                  </th>
-                  <th className="py-3.5 px-5 text-xs font-semibold text-adm-muted uppercase tracking-wider hidden sm:table-cell">
-                    Created
-                  </th>
-                  <th className="py-3.5 px-5 text-xs font-semibold text-adm-muted uppercase tracking-wider">
-                    Status
-                  </th>
-                  <th className="py-3.5 px-5 text-xs font-semibold text-adm-muted uppercase tracking-wider text-right">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-adm-border">
-                {paginatedPosts.map((post) => {
-                  const titleLabel = post.title || 'Untitled Post'
-                  const slugLabel = post.slug || ''
-                  return (
-                    <tr key={post.id} className="hover:bg-adm-surface-2/40 transition-colors">
-                      <td className="py-3.5 px-5">
-                        <span className="font-semibold text-adm-text block truncate max-w-md">
-                          {titleLabel}
+        <>
+          {/* Mobile Stacked Cards (< md) */}
+          <div className="space-y-3 md:hidden">
+            {paginatedPosts.map((post) => {
+              const titleLabel = post.title || 'Untitled Post'
+              const slugLabel = post.slug || ''
+              return (
+                <div
+                  key={post.id}
+                  className="adm-surface p-4 space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <Link
+                        href={`/admin/blog/${post.id}`}
+                        className="font-semibold text-sm text-adm-text hover:text-adm-accent transition-colors line-clamp-2"
+                      >
+                        {titleLabel}
+                      </Link>
+                      {slugLabel && (
+                        <span className="text-xs text-adm-subtle font-mono mt-0.5 block truncate">
+                          /blog/{slugLabel}
                         </span>
-                        {slugLabel && (
-                          <span className="text-xs text-adm-subtle font-mono mt-0.5 block truncate max-w-md">
-                            /blog/{slugLabel}
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-5 text-sm text-adm-muted hidden sm:table-cell whitespace-nowrap">
-                        {formatDate(post.created_at)}
-                      </td>
-                      <td className="py-3.5 px-5">
-                        <AdminStatusBadge status={post.status} />
-                      </td>
-                      <td className="py-3.5 px-5 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          {post.status === 'published' && slugLabel && (
-                            <Button variant="outline" size="icon" asChild>
-                              <a
-                                href={`/blog/${slugLabel}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                aria-label={`View ${titleLabel}`}
-                              >
-                                <ExternalLink className="h-4 w-4" />
-                              </a>
-                            </Button>
-                          )}
-                          <Button variant="outline" size="icon" asChild>
-                            <Link href={`/admin/blog/${post.id}`} aria-label={`Edit ${titleLabel}`}>
-                              <Edit className="h-4 w-4" />
-                            </Link>
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="icon"
-                            aria-label={`Delete ${titleLabel}`}
-                            onClick={() => setDeleteTarget(post)}
-                            className="text-adm-danger-text hover:bg-adm-danger-bg hover:border-adm-danger-border"
+                      )}
+                    </div>
+                    <AdminStatusBadge status={post.status} />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-adm-border">
+                    <span className="text-xs text-adm-muted">{formatDate(post.created_at)}</span>
+                    <div className="flex items-center gap-1.5">
+                      {post.status === 'published' && slugLabel && (
+                        <Button variant="outline" size="icon" asChild>
+                          <a
+                            href={`/blog/${slugLabel}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`View ${titleLabel}`}
                           >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+                            <ExternalLink className="h-4 w-4" />
+                          </a>
+                        </Button>
+                      )}
+                      <Button variant="outline" size="icon" asChild>
+                        <Link href={`/admin/blog/${post.id}`} aria-label={`Edit ${titleLabel}`}>
+                          <Edit className="h-4 w-4" />
+                        </Link>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        aria-label={`Delete ${titleLabel}`}
+                        onClick={() => setDeleteTarget(post)}
+                        className="text-adm-danger-text hover:bg-adm-danger-bg hover:border-adm-danger-border"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
           </div>
-        </div>
+
+          {/* Desktop Table (>= md) */}
+          <div className="hidden md:block adm-surface overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-adm-border bg-adm-surface-2/60">
+                    <th className="py-3.5 px-5 text-xs font-semibold text-adm-muted uppercase tracking-wider">
+                      Title
+                    </th>
+                    <th className="py-3.5 px-5 text-xs font-semibold text-adm-muted uppercase tracking-wider">
+                      Created
+                    </th>
+                    <th className="py-3.5 px-5 text-xs font-semibold text-adm-muted uppercase tracking-wider">
+                      Status
+                    </th>
+                    <th className="py-3.5 px-5 text-xs font-semibold text-adm-muted uppercase tracking-wider text-right">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-adm-border">
+                  {paginatedPosts.map((post) => {
+                    const titleLabel = post.title || 'Untitled Post'
+                    const slugLabel = post.slug || ''
+                    return (
+                      <tr key={post.id} className="hover:bg-adm-surface-2/40 transition-colors">
+                        <td className="py-3.5 px-5">
+                          <Link
+                            href={`/admin/blog/${post.id}`}
+                            className="font-semibold text-adm-text hover:text-adm-accent transition-colors block truncate max-w-md"
+                          >
+                            {titleLabel}
+                          </Link>
+                          {slugLabel && (
+                            <span className="text-xs text-adm-subtle font-mono mt-0.5 block truncate max-w-md">
+                              /blog/{slugLabel}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-5 text-sm text-adm-muted whitespace-nowrap">
+                          {formatDate(post.created_at)}
+                        </td>
+                        <td className="py-3.5 px-5">
+                          <AdminStatusBadge status={post.status} />
+                        </td>
+                        <td className="py-3.5 px-5 text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            {post.status === 'published' && slugLabel && (
+                              <Button variant="outline" size="icon" asChild>
+                                <a
+                                  href={`/blog/${slugLabel}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  aria-label={`View ${titleLabel}`}
+                                >
+                                  <ExternalLink className="h-4 w-4" />
+                                </a>
+                              </Button>
+                            )}
+                            <Button variant="outline" size="icon" asChild>
+                              <Link href={`/admin/blog/${post.id}`} aria-label={`Edit ${titleLabel}`}>
+                                <Edit className="h-4 w-4" />
+                              </Link>
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              aria-label={`Delete ${titleLabel}`}
+                              onClick={() => setDeleteTarget(post)}
+                              className="text-adm-danger-text hover:bg-adm-danger-bg hover:border-adm-danger-border"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
       )}
 
       {totalPages > 1 && (

@@ -28,9 +28,9 @@ const features = [
 ];
 
 const timelines = [
-    { id: "rush", label: "ASAP (1–2 weeks)", multiplier: 1.4, icon: Zap, color: "text-orange-400 border-orange-400/30 bg-orange-400/10" },
-    { id: "normal", label: "Standard (3–4 weeks)", multiplier: 1.0, icon: Clock, color: "text-blue-400 border-blue-400/30 bg-blue-400/10" },
-    { id: "flexible", label: "Flexible (5–8 weeks)", multiplier: 0.85, icon: DollarSign, color: "text-green-400 border-green-400/30 bg-green-400/10" },
+    { id: "rush", label: "ASAP (1–2 weeks)", multiplier: 1.4, icon: Zap, color: "text-orange-600 dark:text-orange-400 border-orange-500/30 bg-orange-500/10" },
+    { id: "normal", label: "Standard (3–4 weeks)", multiplier: 1.0, icon: Clock, color: "text-blue-600 dark:text-blue-400 border-blue-500/30 bg-blue-500/10" },
+    { id: "flexible", label: "Flexible (5–8 weeks)", multiplier: 0.85, icon: DollarSign, color: "text-green-600 dark:text-green-400 border-green-500/30 bg-green-500/10" },
 ];
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -106,6 +106,16 @@ export default function Estimator() {
         if (step === 3) return !!selectedTimeline;
         if (step === 4) return formData.name.trim().length > 0 && EMAIL_REGEX.test(formData.email.trim());
         return false;
+    };
+
+    const resetEstimator = () => {
+        setStep(1);
+        setSelectedUseCase(null);
+        setSelectedFeatures([]);
+        setSelectedTimeline(null);
+        setFormData({ name: "", email: "", business: "", website: "" });
+        setSubmitted(false);
+        setSubmitError(null);
     };
 
     return (
@@ -286,11 +296,18 @@ export default function Estimator() {
                                     </div>
 
                                     {/* Contact Form */}
-                                    <div>
+                                    <form
+                                        id="estimator-quote-form"
+                                        onSubmit={(e) => {
+                                            e.preventDefault();
+                                            if (!submitting) void handleSubmit();
+                                        }}
+                                        noValidate
+                                    >
                                         <h3 className="text-xl font-bold text-black dark:text-white mb-2">Get your detailed quote</h3>
                                         <p className="text-gray-500 dark:text-gray-400 text-sm mb-6">I&apos;ll review your requirements and send a detailed proposal within 24 hours.</p>
                                         {submitError && (
-                                            <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-sm">
+                                            <div role="alert" className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-sm">
                                                 {submitError}
                                             </div>
                                         )}
@@ -300,8 +317,12 @@ export default function Estimator() {
                                                 <input
                                                     id="estimator-name"
                                                     type="text"
+                                                    required
                                                     value={formData.name}
-                                                    onChange={e => setFormData(p => ({ ...p, name: e.target.value }))}
+                                                    onChange={e => {
+                                                        setFormData(p => ({ ...p, name: e.target.value }));
+                                                        if (submitError) setSubmitError(null);
+                                                    }}
                                                     placeholder="John Smith"
                                                     className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                                                 />
@@ -311,11 +332,20 @@ export default function Estimator() {
                                                 <input
                                                     id="estimator-email"
                                                     type="email"
+                                                    required
                                                     value={formData.email}
-                                                    onChange={e => setFormData(p => ({ ...p, email: e.target.value }))}
+                                                    onChange={e => {
+                                                        setFormData(p => ({ ...p, email: e.target.value }));
+                                                        if (submitError) setSubmitError(null);
+                                                    }}
                                                     placeholder="john@company.com"
                                                     className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                                                 />
+                                                {formData.email.trim().length > 0 && !EMAIL_REGEX.test(formData.email.trim()) && (
+                                                    <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
+                                                        Please enter a valid email address (e.g. name@company.com).
+                                                    </p>
+                                                )}
                                             </div>
                                             <div>
                                                 <label htmlFor="estimator-business" className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1 block">Business / Company</label>
@@ -339,7 +369,7 @@ export default function Estimator() {
                                                 className="hidden"
                                             />
                                         </div>
-                                    </div>
+                                    </form>
                                 </div>
                             </motion.div>
                         )}
@@ -353,10 +383,17 @@ export default function Estimator() {
                                 <h3 className="text-3xl font-bold text-black dark:text-white mb-3">You&apos;re all set!</h3>
                                 <p className="text-gray-500 dark:text-gray-400 mb-2">Your estimate has been received.</p>
                                 <p className="text-gray-500 dark:text-gray-400 mb-8">I&apos;ll review your requirements and send a detailed proposal to <span className="text-blue-600 dark:text-blue-400 font-semibold">{formData.email}</span> within 24 hours.</p>
-                                <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-2xl p-6 max-w-sm mx-auto">
+                                <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-2xl p-6 max-w-sm mx-auto mb-6">
                                     <div className="text-3xl font-black text-blue-600 dark:text-blue-400 mb-1">${totalEstimate.toLocaleString()}</div>
                                     <div className="text-sm text-gray-500 dark:text-gray-400">Estimated project investment</div>
                                 </div>
+                                <button
+                                    type="button"
+                                    onClick={resetEstimator}
+                                    className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors"
+                                >
+                                    Start New Estimate
+                                </button>
                             </motion.div>
                         )}
                     </AnimatePresence>
@@ -386,9 +423,10 @@ export default function Estimator() {
                                 </button>
                             ) : (
                                 <button
-                                    type="button"
-                                    onClick={handleSubmit}
+                                    type="submit"
+                                    form="estimator-quote-form"
                                     disabled={!canProceed() || submitting}
+                                    title={!canProceed() ? 'Enter your name and a valid email address to continue' : undefined}
                                     className="px-6 sm:px-8 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-xl disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center gap-2"
                                 >
                                     {submitting ? <><Loader2 className="w-4 h-4 animate-spin" /> Sending...</> : 'Get My Proposal →'}

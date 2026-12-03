@@ -38,6 +38,7 @@ export function AdminImageUpload({
   placeholderUrl = 'https://...',
 }: AdminImageUploadProps) {
   const [isUploading, setIsUploading] = useState(false)
+  const [isDragging, setIsDragging] = useState(false)
   const [uploadError, setUploadError] = useState<string | null>(null)
   const supabase = createClient()
 
@@ -47,14 +48,10 @@ export function AdminImageUpload({
     (isSafeHttpUrl(trimmedValue) ||
       (trimmedValue.startsWith('/') && !trimmedValue.startsWith('//')))
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-
+  const uploadFile = async (file: File) => {
     const validationError = validateImageFile(file)
     if (validationError) {
       setUploadError(validationError)
-      e.target.value = ''
       return
     }
 
@@ -80,7 +77,33 @@ export function AdminImageUpload({
       setUploadError(getErrorMessage(err, 'Failed to upload image'))
     } finally {
       setIsUploading(false)
-      e.target.value = ''
+    }
+  }
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    await uploadFile(file)
+    e.target.value = ''
+  }
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault()
+    if (!isUploading) setIsDragging(true)
+  }
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault()
+    setIsDragging(false)
+  }
+
+  const handleDrop = async (e: React.DragEvent) => {
+    e.preventDefault()
+    setIsDragging(false)
+    if (isUploading) return
+    const file = e.dataTransfer.files?.[0]
+    if (file) {
+      await uploadFile(file)
     }
   }
 
@@ -139,7 +162,16 @@ export function AdminImageUpload({
       )}
 
       {isRenderable ? (
-        <div className="rounded-xl border border-adm-border bg-adm-surface-2/60 p-4 space-y-3">
+        <div
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+          className={`rounded-xl border p-4 space-y-3 transition-colors ${
+            isDragging
+              ? 'border-adm-accent bg-adm-accent-soft/40'
+              : 'border-adm-border bg-adm-surface-2/60'
+          }`}
+        >
           {aspect === 'avatar' ? (
             <div className="flex items-center gap-4">
               <Image
@@ -217,12 +249,25 @@ export function AdminImageUpload({
         </div>
       ) : (
         !allowManualUrl && (
-          <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-adm-border bg-adm-surface-2/40 px-6 py-8 text-center transition-colors hover:border-adm-accent/60 hover:bg-adm-surface-2">
+          <label
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors ${
+              isDragging
+                ? 'border-adm-accent bg-adm-accent-soft/50'
+                : 'border-adm-border bg-adm-surface-2/40 hover:border-adm-accent/60 hover:bg-adm-surface-2'
+            }`}
+          >
             <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full border border-adm-border bg-adm-accent-soft text-adm-accent">
               <UploadCloud className="h-5 w-5" />
             </div>
             <span className="text-sm font-medium text-adm-text">
-              {isUploading ? 'Uploading image...' : 'Select an image file to upload'}
+              {isUploading
+                ? 'Uploading image...'
+                : isDragging
+                ? 'Drop image here to upload'
+                : 'Drag & drop an image here, or click to browse'}
             </span>
             <span className="adm-hint mt-1">{hint}</span>
             <input

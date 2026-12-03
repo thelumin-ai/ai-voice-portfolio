@@ -3,19 +3,17 @@ import { getSiteSettings } from '@/app/admin/(protected)/settings/actions'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
-import * as LucideIcons from 'lucide-react'
 import {
   ArrowRight,
   CheckCircle2,
   ChevronRight,
-  Cpu,
   MessageSquareQuote,
   PhoneCall,
   Sparkles,
   Workflow,
   Zap,
-  type LucideIcon,
 } from 'lucide-react'
+import { DynamicLucideIcon } from '@/components/DynamicLucideIcon'
 import WebRTCVoiceDemo from '@/components/WebRTCVoiceDemo'
 import { sanitizeHref, isSafeHttpUrl } from '@/lib/url'
 import { serializeJsonLd } from '@/lib/seo/jsonLd'
@@ -24,8 +22,6 @@ import {
   resolveRichUseCase,
   type UseCaseAccent,
 } from '@/lib/useCasesData'
-
-const iconRegistry = LucideIcons as unknown as Record<string, LucideIcon>
 
 const ACCENT_STYLES: Record<
   UseCaseAccent,
@@ -168,7 +164,6 @@ export default async function IndustryPage({
   }
 
   const palette = ACCENT_STYLES[data.accent] || ACCENT_STYLES.blue
-  const HeroIcon = (data.icon_name && iconRegistry[data.icon_name]) || Cpu
 
   const { data: settings } = await getSiteSettings()
   let rawConsult =
@@ -184,6 +179,8 @@ export default async function IndustryPage({
     rawConsult = settings.consultation_link_upwork
   }
   const consultationLink = sanitizeHref(rawConsult, '/#consultation')
+  const isExternalConsult = consultationLink.startsWith('http')
+  const vapiPublicKey = settings?.vapi_public_key || undefined
 
   const siteUrl = (
     process.env.NEXT_PUBLIC_SITE_URL || 'https://abimbola-ai-portfolio.vercel.app'
@@ -273,7 +270,7 @@ export default async function IndustryPage({
               <span
                 className={`inline-flex h-6 w-6 items-center justify-center rounded-full shadow-sm ${palette.iconBox}`}
               >
-                <HeroIcon className="h-3.5 w-3.5" />
+                <DynamicLucideIcon name={data.icon_name} fallback="Cpu" className="h-3.5 w-3.5" />
               </span>
               <span className="text-gray-800 dark:text-zinc-200">{data.categoryTag}</span>
             </div>
@@ -290,8 +287,8 @@ export default async function IndustryPage({
             <div className="flex flex-wrap items-center gap-4 pt-2">
               <Link
                 href={consultationLink}
-                target="_blank"
-                rel="noopener noreferrer"
+                target={isExternalConsult ? '_blank' : undefined}
+                rel={isExternalConsult ? 'noopener noreferrer' : undefined}
                 className={`inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-bold shadow-lg transition-all ${palette.ctaBtn}`}
               >
                 <PhoneCall className="h-4 w-4" />
@@ -523,6 +520,7 @@ export default async function IndustryPage({
                 </p>
                 <WebRTCVoiceDemo
                   agentRole={data.name}
+                  apiKey={vapiPublicKey}
                   vapiAgentId={(() => {
                     const urlOrId = data.vapiAgentId
                     if (urlOrId.includes('vapi.ai')) {
@@ -618,9 +616,7 @@ export default async function IndustryPage({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {relatedUseCases.map((item) => {
-                const RelIcon = (item.icon_name && iconRegistry[item.icon_name]) || Cpu
-                return (
+              {relatedUseCases.map((item) => (
                   <Link
                     key={item.industry_slug}
                     href={`/use-cases/${item.industry_slug}`}
@@ -629,7 +625,7 @@ export default async function IndustryPage({
                     <div>
                       <div className="flex items-center justify-between gap-2 mb-4">
                         <span className="h-10 w-10 rounded-xl bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-                          <RelIcon className="h-5 w-5" />
+                          <DynamicLucideIcon name={item.icon_name} fallback="Cpu" className="h-5 w-5" />
                         </span>
                         <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-zinc-400">
                           {item.categoryTag}
@@ -647,8 +643,7 @@ export default async function IndustryPage({
                       <ArrowRight className="ml-1.5 h-3.5 w-3.5 group-hover:translate-x-1 transition-transform" />
                     </div>
                   </Link>
-                )
-              })}
+              ))}
             </div>
           </section>
         )}
@@ -669,8 +664,8 @@ export default async function IndustryPage({
             <div className="pt-2">
               <Link
                 href={consultationLink}
-                target="_blank"
-                rel="noopener noreferrer"
+                target={isExternalConsult ? '_blank' : undefined}
+                rel={isExternalConsult ? 'noopener noreferrer' : undefined}
                 className="inline-flex items-center justify-center rounded-xl bg-white px-8 py-4 text-sm font-bold text-black shadow-lg hover:bg-zinc-200 transition-all"
               >
                 Book Your {data.name} Strategy Session

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useEditor, EditorContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Link from '@tiptap/extension-link'
@@ -42,11 +42,25 @@ export function TipTapEditor({ content, onChange }: TipTapEditorProps) {
     },
     editorProps: {
       attributes: {
-        class:
-          'prose prose-sm sm:prose-base max-w-none focus:outline-none min-h-[200px] p-4 text-adm-text',
+        class: `prose prose-sm sm:prose-base max-w-none focus:outline-none min-h-[200px] p-4 text-adm-text ${
+          preferences.mode === 'dark' ? 'prose-invert' : ''
+        }`,
       },
     },
   })
+
+  useEffect(() => {
+    if (!editor) return
+    editor.setOptions({
+      editorProps: {
+        attributes: {
+          class: `prose prose-sm sm:prose-base max-w-none focus:outline-none min-h-[200px] p-4 text-adm-text ${
+            preferences.mode === 'dark' ? 'prose-invert' : ''
+          }`,
+        },
+      },
+    })
+  }, [editor, preferences.mode])
 
   if (!editor) {
     return (
@@ -202,7 +216,7 @@ export function TipTapEditor({ content, onChange }: TipTapEditorProps) {
         </div>
       )}
 
-      <div className={preferences.mode === 'dark' ? 'prose-invert' : ''}>
+      <div>
         <EditorContent editor={editor} />
       </div>
     </div>
