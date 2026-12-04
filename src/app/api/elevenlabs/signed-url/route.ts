@@ -48,12 +48,12 @@ export async function POST(req: Request) {
 
     const data = await response.json().catch(() => ({}))
     if (!response.ok) {
+      console.warn('ElevenLabs signed-url fallback:', response.status, data?.detail?.message || data?.message || 'unknown')
       // Allow public agents to fall back gracefully even if a stale key failed
       return NextResponse.json(
         {
           signedUrl: null,
           publicMode: true,
-          warning: data?.detail?.message || data?.message || 'Failed to mint signed URL',
         },
         { status: 200 }
       )
@@ -63,8 +63,9 @@ export async function POST(req: Request) {
       signedUrl: typeof data?.signed_url === 'string' ? data.signed_url : null,
     })
   } catch (error) {
+    console.error('ElevenLabs signed-url error:', error)
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal Server Error' },
+      { error: 'Failed to initialize voice session' },
       { status: 500 }
     )
   }

@@ -2,6 +2,7 @@
 
 import { createPublicClient } from '@/lib/supabase/public'
 import { serviceSchema, ServiceFormValues } from '@/lib/validations/service'
+import { reorderItemsSchema } from '@/lib/validations/reorder'
 import { requireAdmin } from '@/lib/auth/admin'
 import { revalidatePath } from 'next/cache'
 
@@ -179,13 +180,23 @@ export async function updateServiceOrder(items: { id: string; display_order: num
     return { error: 'Unauthorized' }
   }
 
-  for (const item of items) {
-    const { error } = await auth.supabase
-      .from('services')
-      .update({ display_order: item.display_order })
-      .eq('id', item.id)
+  const parsed = reorderItemsSchema.safeParse(items)
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message || 'Invalid reorder payload' }
+  }
 
-    if (error) return { error: error.message || 'Failed to update order' }
+  const results = await Promise.all(
+    parsed.data.map((item) =>
+      auth.supabase!
+        .from('services')
+        .update({ display_order: item.display_order })
+        .eq('id', item.id)
+    )
+  )
+
+  const failed = results.find((r) => r.error)
+  if (failed?.error) {
+    return { error: failed.error.message || 'Failed to update order' }
   }
 
   revalidatePath('/admin/services')

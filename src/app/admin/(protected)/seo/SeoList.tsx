@@ -95,6 +95,7 @@ export function SeoList({
         <Search className="w-4 h-4 text-adm-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input
           type="search"
+          aria-label="Search SEO routes"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search SEO routes by path, title, or description..."

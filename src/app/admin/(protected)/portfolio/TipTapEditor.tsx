@@ -34,6 +34,11 @@ export function TipTapEditor({ content, onChange }: TipTapEditorProps) {
       StarterKit,
       Link.configure({
         openOnClick: false,
+        protocols: ['http', 'https'],
+        HTMLAttributes: {
+          rel: 'noopener noreferrer nofollow',
+          target: '_blank',
+        },
       }),
     ],
     content,

@@ -31,6 +31,9 @@ export function AdminStickyFormBar({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+        if (document.querySelector('[role="dialog"], [role="alertdialog"]')) {
+          return
+        }
         e.preventDefault()
         if (isSubmitting) return
         if (onSaveShortcut) {

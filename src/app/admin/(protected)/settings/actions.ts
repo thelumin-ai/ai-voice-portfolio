@@ -22,8 +22,7 @@ const PUBLIC_SETTING_KEYS = [
   'vapi_public_key',
 ] as const
 
-const ALL_SETTING_KEYS = [
-  ...PUBLIC_SETTING_KEYS,
+const SECRET_SETTING_KEYS = [
   'openai_api_key',
   'anthropic_api_key',
   'gemini_api_key',
@@ -31,6 +30,35 @@ const ALL_SETTING_KEYS = [
   'retell_api_key',
   'elevenlabs_api_key',
 ] as const
+
+export type SecretSettingKey = (typeof SECRET_SETTING_KEYS)[number]
+export type ConfiguredSecretsMap = Record<SecretSettingKey, boolean>
+
+const ALL_SETTING_KEYS = [
+  ...PUBLIC_SETTING_KEYS,
+  ...SECRET_SETTING_KEYS,
+] as const
+
+function buildConfiguredSecretsMap(
+  rows: Array<{ setting_key: string; setting_value: unknown }> | null
+): ConfiguredSecretsMap {
+  const map: ConfiguredSecretsMap = {
+    openai_api_key: false,
+    anthropic_api_key: false,
+    gemini_api_key: false,
+    openrouter_api_key: false,
+    retell_api_key: false,
+    elevenlabs_api_key: false,
+  }
+  rows?.forEach((row) => {
+    const val = typeof row.setting_value === 'string' ? row.setting_value.trim() : String(row.setting_value || '').trim()
+    if (!val) return
+    if (row.setting_key in map) {
+      map[row.setting_key as SecretSettingKey] = true
+    }
+  })
+  return map
+}
 
 function buildSettingsObject(
   rows: Array<{ setting_key: string; setting_value: unknown }> | null,
@@ -113,9 +141,14 @@ export const getSiteSettings = cache(async (): Promise<{ data?: SettingsFormValu
 })
 
 /**
- * Admin-only settings loader including private AI provider keys.
+ * Admin-only settings loader. Secret API keys are NEVER hydrated back to the client
+ * in plaintext; only boolean configured flags are returned so keys remain write-only.
  */
-export async function getAdminSiteSettings(): Promise<{ data?: SettingsFormValues; error?: string }> {
+export async function getAdminSiteSettings(): Promise<{
+  data?: SettingsFormValues
+  configuredSecrets?: ConfiguredSecretsMap
+  error?: string
+}> {
   const auth = await requireAdmin()
   if (auth.error || !auth.supabase) {
     return { error: 'Unauthorized' }
@@ -131,10 +164,16 @@ export async function getAdminSiteSettings(): Promise<{ data?: SettingsFormValue
     return { error: error.message || 'Failed to fetch site settings' }
   }
 
-  return { data: buildSettingsObject(data, true) }
+  return {
+    data: buildSettingsObject(data, false),
+    configuredSecrets: buildConfiguredSecretsMap(data),
+  }
 }
 
-export async function updateSiteSettings(data: SettingsFormValues) {
+export async function updateSiteSettings(
+  data: SettingsFormValues,
+  clearSecrets?: Partial<Record<SecretSettingKey, boolean>>
+) {
   const auth = await requireAdmin()
   if (auth.error || !auth.supabase) {
     return { error: 'Unauthorized' }
@@ -159,43 +198,39 @@ export async function updateSiteSettings(data: SettingsFormValues) {
     }
   })
 
-  const updates = [
-    { setting_key: 'contact_email', setting_value: validatedData.contact_email || '' },
-    { setting_key: 'footer_text', setting_value: validatedData.footer_text || '' },
-    { setting_key: 'admin_brand_name', setting_value: validatedData.admin_brand_name || '' },
-    { setting_key: 'admin_brand_subtitle', setting_value: validatedData.admin_brand_subtitle || '' },
-    { setting_key: 'admin_logo_url', setting_value: validatedData.admin_logo_url || '' },
-    { setting_key: 'social_links', setting_value: validatedData.social_links },
-    { setting_key: 'profile_image_url', setting_value: validatedData.profile_image_url || '' },
-    { setting_key: 'consultation_provider', setting_value: validatedData.consultation_provider || 'upwork' },
-    { setting_key: 'consultation_link_upwork', setting_value: validatedData.consultation_link_upwork || '' },
-    { setting_key: 'consultation_link_fiverr', setting_value: validatedData.consultation_link_fiverr || '' },
-    { setting_key: 'consultation_link_calendly', setting_value: validatedData.consultation_link_calendly || '' },
-    { setting_key: 'openai_api_key', setting_value: validatedData.openai_api_key || '' },
-    { setting_key: 'anthropic_api_key', setting_value: validatedData.anthropic_api_key || '' },
-    { setting_key: 'gemini_api_key', setting_value: validatedData.gemini_api_key || '' },
-    { setting_key: 'openrouter_api_key', setting_value: validatedData.openrouter_api_key || '' },
-    { setting_key: 'vapi_public_key', setting_value: validatedData.vapi_public_key || '' },
-    { setting_key: 'retell_api_key', setting_value: validatedData.retell_api_key || '' },
-    { setting_key: 'elevenlabs_api_key', setting_value: validatedData.elevenlabs_api_key || '' },
+  const nowIso = new Date().toISOString()
+  const updates: Array<{ setting_key: string; setting_value: unknown; updated_at: string }> = [
+    { setting_key: 'contact_email', setting_value: validatedData.contact_email || '', updated_at: nowIso },
+    { setting_key: 'footer_text', setting_value: validatedData.footer_text || '', updated_at: nowIso },
+    { setting_key: 'admin_brand_name', setting_value: validatedData.admin_brand_name || '', updated_at: nowIso },
+    { setting_key: 'admin_brand_subtitle', setting_value: validatedData.admin_brand_subtitle || '', updated_at: nowIso },
+    { setting_key: 'admin_logo_url', setting_value: validatedData.admin_logo_url || '', updated_at: nowIso },
+    { setting_key: 'social_links', setting_value: validatedData.social_links, updated_at: nowIso },
+    { setting_key: 'profile_image_url', setting_value: validatedData.profile_image_url || '', updated_at: nowIso },
+    { setting_key: 'consultation_provider', setting_value: validatedData.consultation_provider || 'upwork', updated_at: nowIso },
+    { setting_key: 'consultation_link_upwork', setting_value: validatedData.consultation_link_upwork || '', updated_at: nowIso },
+    { setting_key: 'consultation_link_fiverr', setting_value: validatedData.consultation_link_fiverr || '', updated_at: nowIso },
+    { setting_key: 'consultation_link_calendly', setting_value: validatedData.consultation_link_calendly || '', updated_at: nowIso },
+    { setting_key: 'vapi_public_key', setting_value: validatedData.vapi_public_key || '', updated_at: nowIso },
   ]
 
-  for (const update of updates) {
-    const { error } = await auth.supabase
-      .from('site_settings')
-      .upsert(
-        {
-          setting_key: update.setting_key,
-          setting_value: update.setting_value,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'setting_key' }
-      )
-
-    if (error) {
-      console.error(`Error updating setting ${update.setting_key}:`, error)
-      return { error: `Failed to update ${update.setting_key}: ${error.message}` }
+  // Write-only secret keys: update only when a new value is provided or explicitly cleared
+  for (const key of SECRET_SETTING_KEYS) {
+    const nextVal = (validatedData[key] || '').trim()
+    if (nextVal) {
+      updates.push({ setting_key: key, setting_value: nextVal, updated_at: nowIso })
+    } else if (clearSecrets?.[key]) {
+      updates.push({ setting_key: key, setting_value: '', updated_at: nowIso })
     }
+  }
+
+  const { error } = await auth.supabase
+    .from('site_settings')
+    .upsert(updates, { onConflict: 'setting_key' })
+
+  if (error) {
+    console.error('Error updating site settings:', error)
+    return { error: `Failed to save settings: ${error.message}` }
   }
 
   const previousProfileUrl = previousImages.get('profile_image_url') || ''

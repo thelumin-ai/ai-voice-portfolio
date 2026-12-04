@@ -4,13 +4,15 @@ import * as React from "react";
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 
-export function ThemeToggle() {
-    const [mounted, setMounted] = React.useState(false);
-    const { resolvedTheme, setTheme } = useTheme();
+const emptySubscribe = () => () => {};
 
-    React.useEffect(() => {
-        setMounted(true);
-    }, []);
+export function ThemeToggle() {
+    const mounted = React.useSyncExternalStore(
+        emptySubscribe,
+        () => true,
+        () => false
+    );
+    const { resolvedTheme, setTheme } = useTheme();
 
     if (!mounted) {
         return (

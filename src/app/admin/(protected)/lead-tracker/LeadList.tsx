@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import {
   Building,
   Check,
@@ -22,6 +23,7 @@ import {
   AdminStatusBadge,
 } from '@/components/admin/AdminStates'
 import { useAdminToast } from '@/components/admin/AdminToast'
+import { escapeCsvCell } from '@/lib/csv'
 import { deleteLead, updateLeadStatus } from './actions'
 
 interface Lead {
@@ -43,14 +45,6 @@ function formatLeadDate(raw: string | null | undefined): string {
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString()
 }
 
-function escapeCsvCell(value: string | null | undefined): string {
-  const str = (value ?? '').replace(/\r?\n/g, ' ')
-  if (/[",]/.test(str)) {
-    return `"${str.replace(/"/g, '""')}"`
-  }
-  return str
-}
-
 export function LeadList({
   initialLeads,
   hasFetchError = false,
@@ -58,6 +52,7 @@ export function LeadList({
   initialLeads: Lead[]
   hasFetchError?: boolean
 }) {
+  const router = useRouter()
   const [leads, setLeads] = useState(initialLeads)
   const [prevInitial, setPrevInitial] = useState(initialLeads)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
@@ -83,6 +78,7 @@ export function LeadList({
           prev.map((lead) => (lead.id === id ? { ...lead, status: newStatus } : lead))
         )
         toast.success(`Lead status marked "${newStatus}"`)
+        router.refresh()
       } else {
         toast.error(result.error || 'Failed to update lead status')
       }
@@ -113,6 +109,7 @@ export function LeadList({
         setLeads((prev) => prev.filter((lead) => lead.id !== deleteTarget.id))
         toast.success(`Deleted lead "${deleteTarget.name || deleteTarget.email || ''}"`)
         setDeleteTarget(null)
+        router.refresh()
       } else {
         toast.error(result.error || 'Failed to delete lead')
       }
@@ -212,6 +209,7 @@ export function LeadList({
             <Search className="w-4 h-4 text-adm-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
+              aria-label="Search leads"
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value)

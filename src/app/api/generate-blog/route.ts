@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server'
 import { requireAdmin } from '@/lib/auth/admin'
+import { verifySameOriginRequest } from '@/lib/server/csrf'
+import { checkRateLimitAsync } from '@/lib/server/rateLimit'
 import { getServerApiKeys } from '@/lib/server/secrets'
 import { getDefaultModelForProvider, type AiProviderId } from '@/lib/ai/models'
+
+const MODEL_ID_REGEX = /^[a-zA-Z0-9._:/-]{1,120}$/
 
 interface SelectedNewsPayload {
   title: string
@@ -223,10 +227,13 @@ async function callGemini(params: {
     return fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
         model
-      )}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      )}:generateContent`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
         body: JSON.stringify(payload),
         signal: AbortSignal.timeout(55_000),
       }
@@ -285,9 +292,22 @@ async function callOpenRouter(params: {
 
 export async function POST(req: Request) {
   try {
+    const originCheck = verifySameOriginRequest(req)
+    if (!originCheck.ok) {
+      return NextResponse.json({ error: originCheck.error }, { status: 403 })
+    }
+
     const auth = await requireAdmin()
-    if (auth.error) {
+    if (auth.error || !auth.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const rl = await checkRateLimitAsync(`admin-generate-blog:${auth.user.id}`, 20, 15 * 60_000)
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Too many generation requests. Please wait a few minutes.' },
+        { status: 429 }
+      )
     }
 
     const body = await req.json().catch(() => null)
@@ -304,8 +324,24 @@ export async function POST(req: Request) {
     const prompt = typeof body?.prompt === 'string' ? body.prompt.trim() : ''
     const selectedNews = sanitizeNewsList(body?.selectedNews)
     const useWebSearch = Boolean(body?.useWebSearch)
-    const brief: EditorialBriefPayload =
-      body?.brief && typeof body.brief === 'object' ? (body.brief as EditorialBriefPayload) : {}
+    const rawBrief =
+      body?.brief && typeof body.brief === 'object' ? (body.brief as Record<string, unknown>) : {}
+    const brief: EditorialBriefPayload = {
+      contentType:
+        typeof rawBrief.contentType === 'string' ? rawBrief.contentType.trim().slice(0, 120) : undefined,
+      audience:
+        typeof rawBrief.audience === 'string' ? rawBrief.audience.trim().slice(0, 160) : undefined,
+      tone: typeof rawBrief.tone === 'string' ? rawBrief.tone.trim().slice(0, 120) : undefined,
+      wordCount:
+        typeof rawBrief.wordCount === 'string' ? rawBrief.wordCount.trim().slice(0, 80) : undefined,
+      seoKeyword:
+        typeof rawBrief.seoKeyword === 'string' ? rawBrief.seoKeyword.trim().slice(0, 120) : undefined,
+      outline:
+        typeof rawBrief.outline === 'string' ? rawBrief.outline.trim().slice(0, 2000) : undefined,
+      ctaTarget:
+        typeof rawBrief.ctaTarget === 'string' ? rawBrief.ctaTarget.trim().slice(0, 40) : undefined,
+      citeSources: typeof rawBrief.citeSources === 'boolean' ? rawBrief.citeSources : undefined,
+    }
 
     if (!provider) {
       return NextResponse.json({ error: 'A valid AI provider is required' }, { status: 400 })
@@ -333,6 +369,9 @@ export async function POST(req: Request) {
     }
 
     const requestedModel = typeof body?.model === 'string' ? body.model.trim() : ''
+    if (requestedModel && !MODEL_ID_REGEX.test(requestedModel)) {
+      return NextResponse.json({ error: 'Invalid AI model identifier' }, { status: 400 })
+    }
     const model = requestedModel || getDefaultModelForProvider(provider)
     const keys = await getServerApiKeys()
     const todayIso = new Date().toISOString().slice(0, 10)
@@ -490,7 +529,7 @@ export async function POST(req: Request) {
   } catch (error) {
     console.error('AI Generation Error:', error)
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal Server Error' },
+      { error: 'AI generation failed. Check your provider key and model selection, then try again.' },
       { status: 500 }
     )
   }

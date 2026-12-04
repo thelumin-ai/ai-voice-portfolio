@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { NextResponse } from 'next/server'
+import { after, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { fireWebhooks } from '@/lib/server/webhooks'
 import { checkRateLimitAsync, getClientIp } from '@/lib/server/rateLimit'
@@ -74,21 +74,23 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Failed to save estimate' }, { status: 500 })
     }
 
-    try {
-      await fireWebhooks('estimate_requested', {
-        name,
-        email,
-        company: business,
-        use_case: useCase,
-        selected_features: features,
-        timeline,
-        estimated_cost: totalEstimate,
-        message: detailedMessage,
-        source: 'ROI / Project Estimator',
-      })
-    } catch (webhookErr) {
-      console.error('Error firing webhooks:', webhookErr)
-    }
+    after(async () => {
+      try {
+        await fireWebhooks('estimate_requested', {
+          name,
+          email,
+          company: business,
+          use_case: useCase,
+          selected_features: features,
+          timeline,
+          estimated_cost: totalEstimate,
+          message: detailedMessage,
+          source: 'ROI / Project Estimator',
+        })
+      } catch (webhookErr) {
+        console.error('Error firing webhooks:', webhookErr)
+      }
+    })
 
     return NextResponse.json({ success: true, message: 'Estimate request submitted successfully' })
   } catch (error) {

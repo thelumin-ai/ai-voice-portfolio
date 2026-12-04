@@ -24,6 +24,16 @@ export function LogoutButton({ collapsed = false, onHoverTooltip }: LogoutButton
           onHoverTooltip(null)
         }
       }}
+      onFocus={(e) => {
+        if (collapsed && onHoverTooltip) {
+          onHoverTooltip('Sign out', e.currentTarget.getBoundingClientRect())
+        }
+      }}
+      onBlur={() => {
+        if (collapsed && onHoverTooltip) {
+          onHoverTooltip(null)
+        }
+      }}
       className={`flex items-center transition-colors ${
         collapsed
           ? 'h-9 w-9 mx-auto justify-center rounded-xl text-adm-muted hover:text-adm-danger-text hover:bg-adm-danger-bg'

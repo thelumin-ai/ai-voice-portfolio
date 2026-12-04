@@ -1,14 +1,45 @@
 import { getPublishedPlaygroundApps } from '@/app/admin/(protected)/playground/actions'
 import { getSiteSettings } from '@/app/admin/(protected)/settings/actions'
+import { getSeoSettings } from '@/app/admin/(protected)/seo/actions'
 import { DEFAULT_VAPI_AGENT_ID, VAPI_DEMO_AGENTS } from '@/lib/vapiConfig'
 import {
   inferPlatformHintFromText,
   sanitizeClientVoiceAgentConfig,
 } from '@/lib/voiceAgentUrl'
-import { sanitizeHref } from '@/lib/url'
+import { buildPageMetadata } from '@/lib/seo/metadata'
+import { getSiteUrl, resolveConsultationLink } from '@/lib/seo/site'
+import { serializeJsonLd } from '@/lib/seo/jsonLd'
 import { PlaygroundClient, type PlaygroundAgentClientItem } from './PlaygroundClient'
 
-export const dynamic = 'force-dynamic'
+export const revalidate = 300
+
+export async function generateMetadata() {
+  try {
+    const { data: settings } = await getSeoSettings()
+    const seo = settings?.find((s: { page_path?: string }) => s.page_path === '/playground')
+
+    if (seo) {
+      return buildPageMetadata({
+        title: seo.title || 'AI Voice Playground | Abimbola Akinsanmi',
+        description:
+          seo.description ||
+          'Experience ultra-low latency AI voice agents live in your browser across Real Estate, Solar, Support, and Outbound Sales.',
+        canonicalPath: '/playground',
+        keywords: seo.keywords,
+        ogImageUrl: seo.og_image_url,
+      })
+    }
+  } catch (error) {
+    console.error('Error generating metadata for playground page:', error)
+  }
+
+  return buildPageMetadata({
+    title: 'AI Voice Playground | Abimbola Akinsanmi',
+    description:
+      'Experience ultra-low latency AI voice agents live in your browser across Real Estate, Solar, Support, and Outbound Sales.',
+    canonicalPath: '/playground',
+  })
+}
 
 const DEFAULT_AGENT_CONFIGS: PlaygroundAgentClientItem[] = [
   {
@@ -51,20 +82,7 @@ export default async function PlaygroundPage() {
     getSiteSettings(),
   ])
 
-  let rawConsult =
-    'https://www.upwork.com/services/product/development-it-abimbola-1889268991195383021'
-  if (settings?.consultation_provider === 'fiverr' && settings?.consultation_link_fiverr) {
-    rawConsult = settings.consultation_link_fiverr
-  } else if (
-    settings?.consultation_provider === 'calendly' &&
-    settings?.consultation_link_calendly
-  ) {
-    rawConsult = settings.consultation_link_calendly
-  } else if (settings?.consultation_link_upwork) {
-    rawConsult = settings.consultation_link_upwork
-  }
-
-  const consultationLink = sanitizeHref(rawConsult, '/#consultation')
+  const consultationLink = resolveConsultationLink(settings)
   const vapiPublicKey = settings?.vapi_public_key || ''
 
   const initialAgents: PlaygroundAgentClientItem[] =
@@ -95,11 +113,40 @@ export default async function PlaygroundPage() {
         )
       : DEFAULT_AGENT_CONFIGS
 
+  const siteUrl = getSiteUrl()
+  const playgroundJsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebApplication',
+        name: 'AI Voice Playground — Abimbola.AI',
+        description:
+          'Interactive browser sandbox to speak directly with low-latency AI voice agents powered by Vapi, Retell AI, and ElevenLabs.',
+        url: `${siteUrl}/playground`,
+        applicationCategory: 'BusinessApplication',
+        operatingSystem: 'Web Browser',
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: siteUrl },
+          { '@type': 'ListItem', position: 2, name: 'Playground', item: `${siteUrl}/playground` },
+        ],
+      },
+    ],
+  }
+
   return (
-    <PlaygroundClient
-      initialAgents={initialAgents}
-      vapiPublicKey={vapiPublicKey}
-      consultationLink={consultationLink}
-    />
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(playgroundJsonLd) }}
+      />
+      <PlaygroundClient
+        initialAgents={initialAgents}
+        vapiPublicKey={vapiPublicKey}
+        consultationLink={consultationLink}
+      />
+    </>
   )
 }

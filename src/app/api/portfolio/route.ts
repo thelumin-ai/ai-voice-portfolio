@@ -1,14 +1,27 @@
 import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { requireAdmin, isSafeHttpUrl, validateImageFile } from '@/lib/auth/admin'
+import { verifySameOriginRequest } from '@/lib/server/csrf'
+import { checkRateLimitAsync } from '@/lib/server/rateLimit'
 import { createPublicClient } from '@/lib/supabase/public'
 import { parseVoiceAgentInput, type VoicePlatformHint } from '@/lib/voiceAgentUrl'
+import { sanitizeRichHtml } from '@/lib/sanitizeHtml'
 
 export async function POST(request: Request) {
   try {
+    const originCheck = verifySameOriginRequest(request)
+    if (!originCheck.ok) {
+      return NextResponse.json({ error: originCheck.error }, { status: 403 })
+    }
+
     const auth = await requireAdmin()
-    if (auth.error || !auth.supabase) {
+    if (auth.error || !auth.supabase || !auth.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const rl = await checkRateLimitAsync(`admin-portfolio-post:${auth.user.id}`, 30, 15 * 60_000)
+    if (!rl.allowed) {
+      return NextResponse.json({ error: 'Rate limit exceeded. Try again shortly.' }, { status: 429 })
     }
 
     const formData = await request.formData()
@@ -16,12 +29,13 @@ export async function POST(request: Request) {
     const shortDescription = String(
       formData.get('short_description') || formData.get('description') || ''
     ).trim()
-    const industryTag = String(formData.get('industry_tag') || 'AI Automation').trim()
+    const industryTag = String(formData.get('industry_tag') || 'AI Automation').trim().slice(0, 100)
     const projectType = String(formData.get('project_type') || formData.get('type') || 'video').trim()
     const mediaUrlInput = String(formData.get('media_url') || formData.get('mediaUrl') || '').trim()
     const metricsStr = String(formData.get('metrics') || '').trim()
     const status = String(formData.get('status') || 'published').trim()
-    const file = formData.get('file') as File | null
+    const rawFile = formData.get('file')
+    const file = rawFile instanceof File ? rawFile : null
     let coverImageUrl = String(formData.get('cover_image_url') || '').trim()
 
     if (!title || !shortDescription) {
@@ -39,6 +53,10 @@ export async function POST(request: Request) {
       )
     }
 
+    if (mediaUrlInput && /^\s*(javascript|data|vbscript|file):/i.test(mediaUrlInput)) {
+      return NextResponse.json({ error: 'Invalid media_url protocol' }, { status: 400 })
+    }
+
     let metrics: Array<{ label: string; value: string }> = []
     if (metricsStr) {
       try {
@@ -47,6 +65,19 @@ export async function POST(request: Request) {
           return NextResponse.json({ error: 'Metrics must be a JSON array' }, { status: 400 })
         }
         metrics = parsed
+          .slice(0, 10)
+          .filter(
+            (m): m is { label: string; value: string } =>
+              Boolean(m) &&
+              typeof m === 'object' &&
+              typeof (m as { label?: unknown }).label === 'string' &&
+              typeof (m as { value?: unknown }).value === 'string'
+          )
+          .map((m) => ({
+            label: m.label.trim().slice(0, 100),
+            value: m.value.trim().slice(0, 60),
+          }))
+          .filter((m) => m.label && m.value)
       } catch {
         return NextResponse.json({ error: 'Invalid JSON format for metrics' }, { status: 400 })
       }
@@ -98,7 +129,7 @@ export async function POST(request: Request) {
           short_description: shortDescription,
           metrics,
           project_type: safeProjectType,
-          media_url: mediaUrlInput || null,
+          media_url: mediaUrlInput.slice(0, 2048) || null,
           cover_image_url: coverImageUrl,
           status: safeStatus,
         },
@@ -139,6 +170,11 @@ export async function GET() {
     }
 
     const sanitized = (data || []).map((project) => {
+      const cleanBody =
+        typeof project.case_study_body === 'string'
+          ? sanitizeRichHtml(project.case_study_body)
+          : project.case_study_body
+
       if ((project.project_type === 'webrtc' || project.project_type === 'iframe') && project.media_url) {
         const hint: VoicePlatformHint =
           project.voice_platform === 'elevenlabs' ||
@@ -153,13 +189,25 @@ export async function GET() {
             (parsed.platform === 'retell' && !parsed.isShareUrl)) &&
           parsed.agentId
         ) {
-          return { ...project, media_url: parsed.agentId, voice_platform: parsed.platform }
+          return {
+            ...project,
+            case_study_body: cleanBody,
+            media_url: parsed.agentId,
+            voice_platform: parsed.platform,
+          }
         }
       }
-      return project
+      return { ...project, case_study_body: cleanBody }
     })
 
-    return NextResponse.json({ data: sanitized })
+    return NextResponse.json(
+      { data: sanitized },
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+        },
+      }
+    )
   } catch {
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }

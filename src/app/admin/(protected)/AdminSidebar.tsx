@@ -236,9 +236,12 @@ export function AdminSidebar({
       >
         <Link
           href="/admin/dashboard"
+          aria-label={collapsed ? branding.brandName : undefined}
           onClick={onNavigate}
           onMouseEnter={(e) => handleRailTooltip(branding.brandName, e.currentTarget.getBoundingClientRect())}
           onMouseLeave={() => handleRailTooltip(null)}
+          onFocus={(e) => handleRailTooltip(branding.brandName, e.currentTarget.getBoundingClientRect())}
+          onBlur={() => handleRailTooltip(null)}
           className="flex items-center gap-2.5 min-w-0"
         >
           {hasValidLogo ? (
@@ -285,6 +288,8 @@ export function AdminSidebar({
             aria-label="Quick search & actions"
             onMouseEnter={(e) => handleRailTooltip('Quick search (⌘K)', e.currentTarget.getBoundingClientRect())}
             onMouseLeave={() => handleRailTooltip(null)}
+            onFocus={(e) => handleRailTooltip('Quick search (⌘K)', e.currentTarget.getBoundingClientRect())}
+            onBlur={() => handleRailTooltip(null)}
             className="h-9 w-9 rounded-full border border-adm-border bg-adm-surface-2/50 flex items-center justify-center text-adm-muted hover:text-adm-text hover:bg-adm-surface-2 transition-colors"
           >
             <Search className="h-4 w-4" />
@@ -329,6 +334,7 @@ export function AdminSidebar({
 
       {/* Scrollable Navigation Items */}
       <nav
+        aria-label="Admin navigation"
         onScroll={() => setRailTooltip(null)}
         className={`flex-1 overflow-y-auto custom-scrollbar ${
           collapsed ? 'py-2 px-2 space-y-2' : 'py-2 px-3 space-y-4'
@@ -355,6 +361,14 @@ export function AdminSidebar({
                   <li key={item.href}>
                     <Link
                       href={item.href}
+                      aria-current={isActive ? 'page' : undefined}
+                      aria-label={
+                        collapsed
+                          ? badgeCount > 0
+                            ? `${item.name} (${badgeCount} new)`
+                            : item.name
+                          : undefined
+                      }
                       onClick={() => {
                         setRailTooltip(null)
                         setQuery('')
@@ -367,6 +381,13 @@ export function AdminSidebar({
                         )
                       }
                       onMouseLeave={() => handleRailTooltip(null)}
+                      onFocus={(e) =>
+                        handleRailTooltip(
+                          badgeCount > 0 ? `${item.name} (${badgeCount} new)` : item.name,
+                          e.currentTarget.getBoundingClientRect()
+                        )
+                      }
+                      onBlur={() => handleRailTooltip(null)}
                       className={`relative flex items-center transition-colors ${
                         collapsed
                           ? 'h-9 w-9 mx-auto justify-center rounded-xl'
@@ -435,6 +456,8 @@ export function AdminSidebar({
             <Link
               key={item.href}
               href={item.href}
+              aria-current={isActive ? 'page' : undefined}
+              aria-label={collapsed ? item.name : undefined}
               onClick={() => {
                 setRailTooltip(null)
                 onNavigate?.()
@@ -443,6 +466,10 @@ export function AdminSidebar({
                 handleRailTooltip(item.name, e.currentTarget.getBoundingClientRect())
               }
               onMouseLeave={() => handleRailTooltip(null)}
+              onFocus={(e) =>
+                handleRailTooltip(item.name, e.currentTarget.getBoundingClientRect())
+              }
+              onBlur={() => handleRailTooltip(null)}
               className={`flex items-center transition-colors ${
                 collapsed
                   ? 'h-9 w-9 mx-auto justify-center rounded-xl'

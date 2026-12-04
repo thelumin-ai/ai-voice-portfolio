@@ -5,14 +5,24 @@ import { getSiteSettings } from "@/app/admin/(protected)/settings/actions";
 import { getContentSettings } from "@/app/admin/(protected)/content/actions";
 import { getTestimonials } from "@/app/admin/(protected)/testimonials/actions";
 import { getPublishedServices } from "@/app/admin/(protected)/services/actions";
-import { getPublishedUseCases } from "@/app/admin/(protected)/use-cases/actions";
+import {
+  getHiddenUseCaseSlugs,
+  getPublishedUseCases,
+} from "@/app/admin/(protected)/use-cases/actions";
 import { getPublicPortfolioProjects } from "@/app/admin/(protected)/portfolio/actions";
 import { getPublishedProcessSteps } from "@/app/admin/(protected)/process-steps/actions";
 import { getPublishedTechStack } from "@/app/admin/(protected)/tech-stack/actions";
 import type { PortfolioProject } from "@/lib/types";
-import { defaultHeroContent, defaultAboutContent, defaultProblemContent } from "@/app/admin/(protected)/content/defaults";
-import { sanitizeHref } from "@/lib/url";
+import {
+  defaultHeroContent,
+  defaultAboutContent,
+  defaultProblemContent,
+} from "@/app/admin/(protected)/content/defaults";
+import { mergePublishedUseCases } from "@/lib/useCasesData";
 import { serializeJsonLd } from "@/lib/seo/jsonLd";
+import { buildPageMetadata } from "@/lib/seo/metadata";
+import { getSiteUrl, resolveConsultationLink } from "@/lib/seo/site";
+import type { UseCaseCardDto } from "@/components/home/UseCases";
 
 export const revalidate = 60;
 
@@ -22,31 +32,26 @@ export async function generateMetadata() {
     const homeSeo = settings?.find((s: { page_path?: string }) => s.page_path === '/');
 
     if (homeSeo) {
-      return {
-        title: homeSeo.title,
-        description: homeSeo.description,
+      return buildPageMetadata({
+        title: homeSeo.title || "AI Voice Automation Engineer | Abimbola Akinsanmi",
+        description:
+          homeSeo.description ||
+          "High-converting AI voice agents that automatically call leads, qualify prospects, and schedule appointments.",
+        canonicalPath: '/',
         keywords: homeSeo.keywords,
-        alternates: { canonical: '/' },
-        ...(homeSeo.og_image_url
-          ? {
-              openGraph: {
-                title: homeSeo.title,
-                description: homeSeo.description,
-                images: [homeSeo.og_image_url],
-              },
-            }
-          : {}),
-      };
+        ogImageUrl: homeSeo.og_image_url,
+      });
     }
   } catch (error) {
     console.error("Error generating metadata for home page:", error);
   }
 
-  return {
+  return buildPageMetadata({
     title: "AI Voice Automation Engineer | Abimbola Akinsanmi",
-    description: "High-converting AI voice agents that automatically call leads, qualify prospects, and schedule appointments.",
-    alternates: { canonical: '/' },
-  };
+    description:
+      "High-converting AI voice agents that automatically call leads, qualify prospects, and schedule appointments.",
+    canonicalPath: '/',
+  });
 }
 
 const Problem = nextDynamic(() => import("@/components/home/Problem"));
@@ -68,6 +73,7 @@ export default async function Home() {
     testimonialsRes,
     servicesRes,
     useCasesRes,
+    hiddenUseCaseSlugsRes,
     portfolioRes,
     processStepsRes,
     techStackRes,
@@ -77,34 +83,44 @@ export default async function Home() {
     getTestimonials(),
     getPublishedServices(),
     getPublishedUseCases(),
-    getPublicPortfolioProjects(),
+    getHiddenUseCaseSlugs(),
+    getPublicPortfolioProjects({ limit: 6 }),
     getPublishedProcessSteps(),
     getPublishedTechStack(),
   ]);
 
   const settings = settingsRes.status === 'fulfilled' ? settingsRes.value?.data : undefined;
-  const contentSettings = contentRes.status === 'fulfilled'
-    ? contentRes.value
-    : { hero: defaultHeroContent, about: defaultAboutContent, problem: defaultProblemContent };
-  const testimonials = testimonialsRes.status === 'fulfilled' ? testimonialsRes.value?.data || [] : [];
+  const contentSettings =
+    contentRes.status === 'fulfilled'
+      ? contentRes.value
+      : { hero: defaultHeroContent, about: defaultAboutContent, problem: defaultProblemContent };
+  const testimonials =
+    testimonialsRes.status === 'fulfilled' ? testimonialsRes.value?.data || [] : [];
   const services = servicesRes.status === 'fulfilled' ? servicesRes.value?.data || [] : [];
-  const useCases = useCasesRes.status === 'fulfilled' ? useCasesRes.value?.data || [] : [];
+  const dbUseCases = useCasesRes.status === 'fulfilled' ? useCasesRes.value?.data || [] : [];
+  const hiddenUseCaseSlugs =
+    hiddenUseCaseSlugsRes.status === 'fulfilled' ? hiddenUseCaseSlugsRes.value : new Set<string>();
+
+  // Resolve and slim use cases on the server so 74 KB of use-case transcripts stay out of the client bundle
+  const useCaseCards: UseCaseCardDto[] = mergePublishedUseCases(
+    dbUseCases,
+    hiddenUseCaseSlugs
+  ).map((uc) => ({
+    industry_slug: uc.industry_slug,
+    name: uc.name,
+    headline: uc.headline,
+    cover_image_url: uc.cover_image_url,
+    icon_name: uc.icon_name,
+  }));
+
   const portfolioProjects =
     portfolioRes.status === 'fulfilled' ? ((portfolioRes.value || []) as PortfolioProject[]) : [];
-  const processSteps = processStepsRes.status === 'fulfilled' ? processStepsRes.value?.data || [] : [];
+  const processSteps =
+    processStepsRes.status === 'fulfilled' ? processStepsRes.value?.data || [] : [];
   const techStack = techStackRes.status === 'fulfilled' ? techStackRes.value?.data || [] : [];
 
-  let rawConsult = "https://www.upwork.com/services/product/development-it-abimbola-1889268991195383021";
-  if (settings?.consultation_provider === 'fiverr' && settings?.consultation_link_fiverr) {
-    rawConsult = settings.consultation_link_fiverr;
-  } else if (settings?.consultation_provider === 'calendly' && settings?.consultation_link_calendly) {
-    rawConsult = settings.consultation_link_calendly;
-  } else if (settings?.consultation_link_upwork) {
-    rawConsult = settings.consultation_link_upwork;
-  }
-  const consultationLink = sanitizeHref(rawConsult, "/#consultation");
-
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://abimbola-ai-portfolio.vercel.app').replace(/\/+$/, '');
+  const consultationLink = resolveConsultationLink(settings);
+  const siteUrl = getSiteUrl();
   const personName = contentSettings.about?.name || 'Abimbola Akinsanmi';
   const sameAsLinks = [
     settings?.social_links?.linkedin,
@@ -146,7 +162,7 @@ export default async function Home() {
       <Hero consultationLink={consultationLink} content={contentSettings.hero} />
       <Problem content={contentSettings.problem} />
       <Solutions initialServices={services} />
-      <UseCases initialUseCases={useCases} />
+      <UseCases initialUseCases={useCaseCards} />
       <Portfolio
         initialProjects={portfolioProjects}
         initialVapiPublicKey={settings?.vapi_public_key || ''}

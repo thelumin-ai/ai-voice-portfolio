@@ -1,8 +1,10 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import dynamic from 'next/dynamic'
 import { usePathname } from 'next/navigation'
 import Link from 'next/link'
+import * as DialogPrimitive from '@radix-ui/react-dialog'
 import {
   ChevronRight,
   ExternalLink,
@@ -15,9 +17,19 @@ import {
 import type { AdminBranding } from '@/lib/types'
 import { AdminPreferencesProvider, useAdminPreferences } from '@/components/admin/AdminPreferencesContext'
 import { AdminToastProvider } from '@/components/admin/AdminToast'
-import { AdminAppearanceDrawer } from '@/components/admin/AdminAppearanceDrawer'
-import { AdminCommandPalette } from '@/components/admin/AdminCommandPalette'
+import { Dialog, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from '@/components/ui/dialog'
 import { AdminSidebar } from './AdminSidebar'
+
+const AdminAppearanceDrawer = dynamic(
+  () =>
+    import('@/components/admin/AdminAppearanceDrawer').then((m) => m.AdminAppearanceDrawer),
+  { ssr: false }
+)
+
+const AdminCommandPalette = dynamic(
+  () => import('@/components/admin/AdminCommandPalette').then((m) => m.AdminCommandPalette),
+  { ssr: false }
+)
 
 interface AdminShellProps {
   userEmail: string
@@ -153,12 +165,9 @@ function AdminShellInner({ userEmail, branding, newLeadsCount = 0, children }: A
     setMobileMenuOpen(false)
   }
 
-  // Global keyboard shortcuts: Esc closes overlays, Cmd/Ctrl+K opens Command Palette, Cmd/Ctrl+B toggles sidebar
+  // Global keyboard shortcuts: Cmd/Ctrl+K opens Command Palette, Cmd/Ctrl+B toggles sidebar
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && mobileMenuOpen) {
-        setMobileMenuOpen(false)
-      }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setCommandOpen((prev) => !prev)
@@ -178,7 +187,7 @@ function AdminShellInner({ userEmail, branding, newLeadsCount = 0, children }: A
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [mobileMenuOpen, toggleSidebarCollapsed])
+  }, [toggleSidebarCollapsed])
 
   const { meta, subLabel } = getRouteContext(pathname)
   const sidebarTooltipLabel = preferences.sidebarCollapsed ? 'Open sidebar' : 'Close sidebar'
@@ -190,6 +199,13 @@ function AdminShellInner({ userEmail, branding, newLeadsCount = 0, children }: A
       data-accent={preferences.accent}
       data-density={preferences.density}
     >
+      <a
+        href="#admin-main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[120] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-adm-accent focus:text-adm-accent-fg focus:text-sm focus:font-semibold focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+
       {/* Persistent Sidebar / Compact Icon Rail on Tablet & Desktop (>= 768px) */}
       <aside className="hidden md:flex shrink-0">
         <AdminSidebar
@@ -201,18 +217,19 @@ function AdminShellInner({ userEmail, branding, newLeadsCount = 0, children }: A
       </aside>
 
       {/* Mobile Slide-Over Drawer (< 768px) */}
-      {mobileMenuOpen && (
-        <div
-          className="fixed inset-0 z-50 md:hidden flex"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Admin navigation"
-        >
-          <div
-            className="fixed inset-0 bg-black/65 backdrop-blur-sm"
-            onClick={() => setMobileMenuOpen(false)}
-          />
-          <div className="relative z-10 h-full">
+      <Dialog open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+        <DialogPortal>
+          <DialogOverlay className="z-[100] bg-black/65 md:hidden" />
+          <DialogPrimitive.Content
+            data-mode={preferences.mode}
+            data-accent={preferences.accent}
+            data-density={preferences.density}
+            className="admin-root fixed inset-y-0 left-0 z-[101] h-full md:hidden focus:outline-none"
+          >
+            <DialogTitle className="sr-only">Admin navigation</DialogTitle>
+            <DialogDescription className="sr-only">
+              Navigate across admin dashboard sections and settings.
+            </DialogDescription>
             <AdminSidebar
               branding={branding}
               collapsed={false}
@@ -224,9 +241,9 @@ function AdminShellInner({ userEmail, branding, newLeadsCount = 0, children }: A
               onNavigate={() => setMobileMenuOpen(false)}
               onClose={() => setMobileMenuOpen(false)}
             />
-          </div>
-        </div>
-      )}
+          </DialogPrimitive.Content>
+        </DialogPortal>
+      </Dialog>
 
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
@@ -238,6 +255,7 @@ function AdminShellInner({ userEmail, branding, newLeadsCount = 0, children }: A
               type="button"
               onClick={() => setMobileMenuOpen((open) => !open)}
               aria-label={mobileMenuOpen ? 'Close sidebar' : 'Open sidebar'}
+              aria-expanded={mobileMenuOpen}
               className="md:hidden inline-flex h-8 w-8 items-center justify-center rounded-lg text-adm-muted hover:text-adm-text hover:bg-adm-surface-2 focus:outline-none focus:ring-2 focus:ring-adm-accent/40 transition-colors"
             >
               <PanelLeft className="h-[18px] w-[18px]" />
@@ -256,7 +274,7 @@ function AdminShellInner({ userEmail, branding, newLeadsCount = 0, children }: A
               </button>
               <span
                 role="tooltip"
-                className="pointer-events-none absolute left-full ml-2 top-1/2 -translate-y-1/2 z-50 rounded-md bg-adm-text text-adm-bg px-2.5 py-1 text-xs font-medium shadow-lg whitespace-nowrap opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-all duration-150"
+                className="pointer-events-none absolute left-full ml-2 top-1/2 -translate-y-1/2 z-50 rounded-md bg-adm-text text-adm-bg px-2.5 py-1 text-xs font-medium shadow-lg whitespace-nowrap opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 group-focus-within:opacity-100 group-focus-within:scale-100 transition-all duration-150"
               >
                 {sidebarTooltipLabel}
               </span>
@@ -373,22 +391,28 @@ function AdminShellInner({ userEmail, branding, newLeadsCount = 0, children }: A
 
         {/* Main Content */}
         <main
-          className="flex-1 overflow-y-auto custom-scrollbar"
+          id="admin-main-content"
+          tabIndex={-1}
+          className="flex-1 overflow-y-auto custom-scrollbar focus:outline-none"
           style={{ padding: 'var(--adm-pad)' }}
         >
           <div className="max-w-6xl mx-auto">{children}</div>
         </main>
       </div>
 
-      <AdminAppearanceDrawer
-        open={appearanceOpen}
-        onClose={() => setAppearanceOpen(false)}
-      />
+      {appearanceOpen && (
+        <AdminAppearanceDrawer
+          open={appearanceOpen}
+          onClose={() => setAppearanceOpen(false)}
+        />
+      )}
 
-      <AdminCommandPalette
-        open={commandOpen}
-        onClose={() => setCommandOpen(false)}
-      />
+      {commandOpen && (
+        <AdminCommandPalette
+          open={commandOpen}
+          onClose={() => setCommandOpen(false)}
+        />
+      )}
     </div>
   )
 }

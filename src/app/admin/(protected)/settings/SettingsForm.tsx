@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
-import { Calendar, Eye, EyeOff, Globe, KeyRound, Palette } from 'lucide-react'
+import { Calendar, Eye, EyeOff, Globe, KeyRound, Palette, RotateCcw } from 'lucide-react'
 import { settingsSchema, SettingsFormValues } from '@/lib/validations/settings'
 import {
   Card,
@@ -17,15 +17,9 @@ import { AdminImageUpload } from '@/components/admin/AdminImageUpload'
 import { AdminStickyFormBar } from '@/components/admin/AdminStickyFormBar'
 import { useAdminToast } from '@/components/admin/AdminToast'
 import { getErrorMessage } from '@/lib/errors'
-import { updateSiteSettings } from './actions'
+import { updateSiteSettings, type ConfiguredSecretsMap, type SecretSettingKey } from './actions'
 
-type SecretKeyField =
-  | 'openai_api_key'
-  | 'anthropic_api_key'
-  | 'gemini_api_key'
-  | 'openrouter_api_key'
-  | 'retell_api_key'
-  | 'elevenlabs_api_key'
+type SecretKeyField = SecretSettingKey
 
 const SECTION_LINKS = [
   { id: 'admin-branding', label: 'Branding', icon: Palette },
@@ -47,16 +41,28 @@ function KeyStatusPill({ configured }: { configured: boolean }) {
   )
 }
 
-export function SettingsForm({ initialData }: { initialData: SettingsFormValues }) {
+export function SettingsForm({
+  initialData,
+  initialConfiguredSecrets,
+}: {
+  initialData: SettingsFormValues
+  initialConfiguredSecrets?: Partial<ConfiguredSecretsMap>
+}) {
   const router = useRouter()
   const toast = useAdminToast()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [revealedKeys, setRevealedKeys] = useState<Partial<Record<SecretKeyField, boolean>>>({})
+  const [savedSecrets, setSavedSecrets] = useState<Partial<ConfiguredSecretsMap>>(
+    initialConfiguredSecrets || {}
+  )
+  const [clearSecrets, setClearSecrets] = useState<Partial<Record<SecretKeyField, boolean>>>({})
 
   const toggleReveal = (key: SecretKeyField) => {
     setRevealedKeys((prev) => ({ ...prev, [key]: !prev[key] }))
   }
+
+  const hasPendingClear = Object.values(clearSecrets).some(Boolean)
 
   const form = useForm<SettingsFormValues>({
     resolver: zodResolver(settingsSchema),
@@ -76,13 +82,13 @@ export function SettingsForm({ initialData }: { initialData: SettingsFormValues 
       consultation_link_upwork: initialData.consultation_link_upwork ?? '',
       consultation_link_fiverr: initialData.consultation_link_fiverr ?? '',
       consultation_link_calendly: initialData.consultation_link_calendly ?? '',
-      openai_api_key: initialData.openai_api_key ?? '',
-      anthropic_api_key: initialData.anthropic_api_key ?? '',
-      gemini_api_key: initialData.gemini_api_key ?? '',
-      openrouter_api_key: initialData.openrouter_api_key ?? '',
+      openai_api_key: '',
+      anthropic_api_key: '',
+      gemini_api_key: '',
+      openrouter_api_key: '',
       vapi_public_key: initialData.vapi_public_key ?? '',
-      retell_api_key: initialData.retell_api_key ?? '',
-      elevenlabs_api_key: initialData.elevenlabs_api_key ?? '',
+      retell_api_key: '',
+      elevenlabs_api_key: '',
     },
   })
 
@@ -93,12 +99,39 @@ export function SettingsForm({ initialData }: { initialData: SettingsFormValues 
     setError(null)
 
     try {
-      const result = await updateSiteSettings(values)
+      const result = await updateSiteSettings(values, clearSecrets)
       if (result.error) {
         setError(result.error)
         toast.error(result.error)
       } else {
-        form.reset(values)
+        const nextSaved: Partial<ConfiguredSecretsMap> = { ...savedSecrets }
+        const secretFields: SecretKeyField[] = [
+          'openai_api_key',
+          'anthropic_api_key',
+          'gemini_api_key',
+          'openrouter_api_key',
+          'retell_api_key',
+          'elevenlabs_api_key',
+        ]
+        for (const field of secretFields) {
+          if ((values[field] || '').trim()) {
+            nextSaved[field] = true
+          } else if (clearSecrets[field]) {
+            nextSaved[field] = false
+          }
+        }
+        setSavedSecrets(nextSaved)
+        setClearSecrets({})
+        setRevealedKeys({})
+        form.reset({
+          ...values,
+          openai_api_key: '',
+          anthropic_api_key: '',
+          gemini_api_key: '',
+          openrouter_api_key: '',
+          retell_api_key: '',
+          elevenlabs_api_key: '',
+        })
         toast.success('Settings & admin branding saved')
         router.refresh()
       }
@@ -119,6 +152,9 @@ export function SettingsForm({ initialData }: { initialData: SettingsFormValues 
     hint?: string
   ) => {
     const val = (form.watch(field) || '').trim()
+    const isMarkedClear = Boolean(clearSecrets[field])
+    const isSaved = Boolean(savedSecrets[field]) && !isMarkedClear
+    const isConfigured = isSaved || val.length > 0
     const isVisible = Boolean(revealedKeys[field])
     return (
       <div className="space-y-1.5">
@@ -126,16 +162,53 @@ export function SettingsForm({ initialData }: { initialData: SettingsFormValues 
           <label htmlFor={id} className="adm-label">
             {label}
           </label>
-          <KeyStatusPill configured={val.length > 0} />
+          <div className="flex items-center gap-2">
+            {isMarkedClear ? (
+              <span className="inline-flex items-center gap-1 rounded-full border border-adm-warn-border bg-adm-warn-bg px-2 py-0.5 text-[11px] font-medium text-adm-warn-text">
+                Will clear on save
+              </span>
+            ) : (
+              <KeyStatusPill configured={isConfigured} />
+            )}
+            {savedSecrets[field] && !isMarkedClear && !val && (
+              <button
+                type="button"
+                onClick={() => setClearSecrets((prev) => ({ ...prev, [field]: true }))}
+                className="text-[11px] font-medium text-adm-danger-text hover:underline"
+              >
+                Clear
+              </button>
+            )}
+            {isMarkedClear && (
+              <button
+                type="button"
+                onClick={() => setClearSecrets((prev) => ({ ...prev, [field]: false }))}
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-adm-muted hover:text-adm-text"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Keep
+              </button>
+            )}
+          </div>
         </div>
         <div className="relative">
           <input
             id={id}
-            {...form.register(field)}
+            {...form.register(field, {
+              onChange: () => {
+                if (clearSecrets[field]) {
+                  setClearSecrets((prev) => ({ ...prev, [field]: false }))
+                }
+              },
+            })}
             type={isVisible ? 'text' : 'password'}
-            autoComplete="off"
+            autoComplete="new-password"
             className="adm-input font-mono text-xs sm:text-sm pr-10"
-            placeholder={placeholder}
+            placeholder={
+              isSaved
+                ? 'Saved securely on server — paste a new key to rotate'
+                : placeholder
+            }
           />
           <button
             type="button"
@@ -523,7 +596,7 @@ export function SettingsForm({ initialData }: { initialData: SettingsFormValues 
 
       <AdminStickyFormBar
         isSubmitting={isSubmitting}
-        isDirty={form.formState.isDirty}
+        isDirty={form.formState.isDirty || hasPendingClear}
         submitLabel="Save Settings"
         submittingLabel="Saving Changes..."
       />

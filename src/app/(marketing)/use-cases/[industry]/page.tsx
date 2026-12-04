@@ -1,4 +1,8 @@
-import { getPublishedUseCaseBySlug } from '@/app/admin/(protected)/use-cases/actions'
+import {
+  getHiddenUseCaseSlugs,
+  getPublishedUseCaseBySlug,
+  getPublishedUseCaseSlugs,
+} from '@/app/admin/(protected)/use-cases/actions'
 import { getSiteSettings } from '@/app/admin/(protected)/settings/actions'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
@@ -14,14 +18,39 @@ import {
   Zap,
 } from 'lucide-react'
 import { DynamicLucideIcon } from '@/components/DynamicLucideIcon'
-import WebRTCVoiceDemo from '@/components/WebRTCVoiceDemo'
-import { sanitizeHref, isSafeHttpUrl } from '@/lib/url'
+import { DynamicWebRTCVoiceDemo } from '@/components/DynamicWebRTCVoiceDemo'
+import { isSafeHttpUrl } from '@/lib/url'
 import { serializeJsonLd } from '@/lib/seo/jsonLd'
+import { buildPageMetadata } from '@/lib/seo/metadata'
+import { getSiteUrl, resolveConsultationLink } from '@/lib/seo/site'
 import {
   RICH_USE_CASES,
   resolveRichUseCase,
   type UseCaseAccent,
 } from '@/lib/useCasesData'
+
+export const revalidate = 3600
+
+export async function generateStaticParams() {
+  try {
+    const [dbSlugs, hiddenSlugs] = await Promise.all([
+      getPublishedUseCaseSlugs(),
+      getHiddenUseCaseSlugs(),
+    ])
+    const allSlugs = new Set<string>()
+    for (const row of dbSlugs) {
+      if (row.industry_slug) allSlugs.add(row.industry_slug)
+    }
+    for (const preset of RICH_USE_CASES) {
+      if (!hiddenSlugs.has(preset.industry_slug)) {
+        allSlugs.add(preset.industry_slug)
+      }
+    }
+    return Array.from(allSlugs).map((industry) => ({ industry }))
+  } catch {
+    return RICH_USE_CASES.map((u) => ({ industry: u.industry_slug }))
+  }
+}
 
 const ACCENT_STYLES: Record<
   UseCaseAccent,
@@ -126,27 +155,27 @@ export async function generateMetadata({
   params: Promise<{ industry: string }>
 }) {
   const { industry } = await params
-  const { data: dbUseCase } = await getPublishedUseCaseBySlug(industry)
-  const data = resolveRichUseCase(industry, dbUseCase)
+  const [{ data: dbUseCase }, hiddenSlugs] = await Promise.all([
+    getPublishedUseCaseBySlug(industry),
+    getHiddenUseCaseSlugs(),
+  ])
+  const data = resolveRichUseCase(industry, dbUseCase, hiddenSlugs)
 
   if (!data) {
-    return { title: 'Use Case Not Found' }
+    return buildPageMetadata({
+      title: 'Use Case Not Found | Abimbola.AI',
+      description: 'The requested AI voice automation use case could not be found.',
+      canonicalPath: `/use-cases/${industry}`,
+      noIndex: true,
+    })
   }
 
-  return {
-    title: `${data.name} AI Voice Agents — ${data.headline} | Abimbola.AI`,
+  return buildPageMetadata({
+    title: `${data.name} AI Voice Agents | Abimbola.AI`,
     description: data.subhead,
-    alternates: { canonical: `/use-cases/${industry}` },
-    ...(data.cover_image_url
-      ? {
-          openGraph: {
-            title: `${data.name} — ${data.headline}`,
-            description: data.subhead,
-            images: [data.cover_image_url],
-          },
-        }
-      : {}),
-  }
+    canonicalPath: `/use-cases/${industry}`,
+    ogImageUrl: data.cover_image_url,
+  })
 }
 
 export default async function IndustryPage({
@@ -156,35 +185,23 @@ export default async function IndustryPage({
 }) {
   const { industry } = await params
 
-  const { data: dbUseCase } = await getPublishedUseCaseBySlug(industry)
-  const data = resolveRichUseCase(industry, dbUseCase)
+  const [{ data: dbUseCase }, hiddenSlugs, { data: settings }] = await Promise.all([
+    getPublishedUseCaseBySlug(industry),
+    getHiddenUseCaseSlugs(),
+    getSiteSettings(),
+  ])
+  const data = resolveRichUseCase(industry, dbUseCase, hiddenSlugs)
 
   if (!data) {
     notFound()
   }
 
   const palette = ACCENT_STYLES[data.accent] || ACCENT_STYLES.blue
-
-  const { data: settings } = await getSiteSettings()
-  let rawConsult =
-    'https://www.upwork.com/services/product/development-it-abimbola-1889268991195383021'
-  if (settings?.consultation_provider === 'fiverr' && settings?.consultation_link_fiverr) {
-    rawConsult = settings.consultation_link_fiverr
-  } else if (
-    settings?.consultation_provider === 'calendly' &&
-    settings?.consultation_link_calendly
-  ) {
-    rawConsult = settings.consultation_link_calendly
-  } else if (settings?.consultation_link_upwork) {
-    rawConsult = settings.consultation_link_upwork
-  }
-  const consultationLink = sanitizeHref(rawConsult, '/#consultation')
+  const consultationLink = resolveConsultationLink(settings)
   const isExternalConsult = consultationLink.startsWith('http')
   const vapiPublicKey = settings?.vapi_public_key || undefined
 
-  const siteUrl = (
-    process.env.NEXT_PUBLIC_SITE_URL || 'https://abimbola-ai-portfolio.vercel.app'
-  ).replace(/\/+$/, '')
+  const siteUrl = getSiteUrl()
   const pageUrl = `${siteUrl}/use-cases/${industry}`
 
   const useCaseStructuredData = {
@@ -518,7 +535,7 @@ export default async function IndustryPage({
                 <p className="text-gray-600 dark:text-zinc-400 text-sm mb-5">
                   Start a live microphone session to test real-time qualification for {data.name}.
                 </p>
-                <WebRTCVoiceDemo
+                <DynamicWebRTCVoiceDemo
                   agentRole={data.name}
                   apiKey={vapiPublicKey}
                   vapiAgentId={(() => {
@@ -566,7 +583,7 @@ export default async function IndustryPage({
                           : 'bg-white dark:bg-black/60 border-black/10 dark:border-white/10 text-gray-700 dark:text-zinc-300 ml-4'
                       }`}
                     >
-                      <span className="block text-[11px] font-bold uppercase tracking-wider opacity-70 mb-1">
+                      <span className="block text-[11px] font-bold uppercase tracking-wider text-gray-700 dark:text-zinc-300 mb-1">
                         {isAi ? data.sampleDialogue.agentName : 'Caller'}
                       </span>
                       <p>{turn.text}</p>
@@ -608,10 +625,10 @@ export default async function IndustryPage({
               </div>
               <Link
                 href="/use-cases"
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-700 dark:text-blue-400 hover:underline"
               >
-                <span>View all 12 use cases</span>
-                <ArrowRight className="h-4 w-4" />
+                <span>View all use cases</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>
 
@@ -658,8 +675,11 @@ export default async function IndustryPage({
               Ready to deploy AI voice agents for {data.name}?
             </h2>
             <p className="text-zinc-300 text-base sm:text-lg">
-              Let&apos;s map your exact {data.name.toLowerCase()} call scripts, qualification logic, and{' '}
-              {data.integrations.slice(0, 2).join(' / ')} integrations in a 1-on-1 architecture session.
+              Let&apos;s map your exact {data.name.toLowerCase()} call scripts, qualification logic
+              {Array.isArray(data.integrations) && data.integrations.length > 0
+                ? `, and ${data.integrations.slice(0, 2).join(' / ')} integrations`
+                : ', and CRM integrations'}{' '}
+              in a 1-on-1 architecture session.
             </p>
             <div className="pt-2">
               <Link

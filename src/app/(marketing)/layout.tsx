@@ -1,7 +1,8 @@
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import dynamic from 'next/dynamic';
+import dynamic from "next/dynamic";
 import { getSiteSettings } from "../admin/(protected)/settings/actions";
+import { resolveConsultationLink } from "@/lib/seo/site";
 import type { SiteSettingsRecord } from "@/lib/types";
 
 const FloatingChatbot = dynamic(() => import("@/components/FloatingChatbot"));
@@ -19,19 +20,18 @@ export default async function MarketingLayout({ children }: MarketingLayoutProps
     console.error("Failed to load site settings for marketing layout:", error);
   }
 
-  let consultationLink = "https://www.upwork.com/services/product/development-it-abimbola-1889268991195383021";
-  if (settings?.consultation_provider === 'fiverr' && settings?.consultation_link_fiverr) {
-    consultationLink = settings.consultation_link_fiverr;
-  } else if (settings?.consultation_provider === 'calendly' && settings?.consultation_link_calendly) {
-    consultationLink = settings.consultation_link_calendly;
-  } else if (settings?.consultation_link_upwork) {
-    consultationLink = settings.consultation_link_upwork;
-  }
+  const consultationLink = resolveConsultationLink(settings);
 
   return (
     <>
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-blue-600 focus:text-white focus:font-semibold focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-white"
+      >
+        Skip to main content
+      </a>
       <Navbar consultationLink={consultationLink} />
-      <main className="flex-grow">
+      <main id="main-content" tabIndex={-1} className="flex-grow focus:outline-none">
         {children}
       </main>
       <Footer />

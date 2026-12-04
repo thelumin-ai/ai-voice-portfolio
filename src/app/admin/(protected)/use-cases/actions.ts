@@ -1,13 +1,42 @@
 'use server'
 
+import { cache } from 'react'
 import { createPublicClient } from '@/lib/supabase/public'
+import { createServerSupabaseAdminClient } from '@/lib/server/secrets'
 import { useCaseSchema, UseCaseFormValues } from '@/lib/validations/useCase'
+import { reorderItemsSchema } from '@/lib/validations/reorder'
 import { requireAdmin } from '@/lib/auth/admin'
 import { deleteStorageFileByUrl } from '@/lib/storage'
 import { RICH_USE_CASES } from '@/lib/useCasesData'
 import { revalidatePath } from 'next/cache'
 
-export async function getPublishedUseCases() {
+/**
+ * Returns slugs of use cases that exist in the database as `draft` or `archived`
+ * so public pages respect admin unpublishing instead of re-injecting built-in presets.
+ */
+export const getHiddenUseCaseSlugs = cache(async (): Promise<Set<string>> => {
+  try {
+    if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      return new Set()
+    }
+    const supabase = createServerSupabaseAdminClient()
+    const { data, error } = await supabase
+      .from('use_cases')
+      .select('industry_slug')
+      .neq('status', 'published')
+
+    if (error || !data) return new Set()
+    return new Set(
+      data
+        .map((row) => (typeof row.industry_slug === 'string' ? row.industry_slug.trim() : ''))
+        .filter(Boolean)
+    )
+  } catch {
+    return new Set()
+  }
+})
+
+export const getPublishedUseCases = cache(async () => {
   try {
     const supabase = createPublicClient()
     const { data, error } = await supabase
@@ -21,9 +50,9 @@ export async function getPublishedUseCases() {
   } catch {
     return { error: 'Failed to fetch use cases' }
   }
-}
+})
 
-export async function getPublishedUseCaseBySlug(slug: string) {
+export const getPublishedUseCaseBySlug = cache(async (slug: string) => {
   try {
     const supabase = createPublicClient()
     const { data, error } = await supabase
@@ -37,6 +66,24 @@ export async function getPublishedUseCaseBySlug(slug: string) {
     return { data }
   } catch {
     return { error: 'Failed to fetch use case by slug' }
+  }
+})
+
+export async function getPublishedUseCaseSlugs(): Promise<
+  Array<{ industry_slug: string; updated_at?: string | null; created_at?: string | null }>
+> {
+  try {
+    const supabase = createPublicClient()
+    const { data, error } = await supabase
+      .from('use_cases')
+      .select('industry_slug, updated_at, created_at')
+      .eq('status', 'published')
+      .order('display_order', { ascending: true })
+
+    if (error || !data) return []
+    return data
+  } catch {
+    return []
   }
 }
 
@@ -110,6 +157,7 @@ export async function createUseCase(data: UseCaseFormValues) {
   revalidatePath('/use-cases')
   revalidatePath('/')
   revalidatePath(`/use-cases/${validatedData.industry_slug}`)
+  revalidatePath('/sitemap.xml')
   return { success: true }
 }
 
@@ -150,6 +198,7 @@ export async function updateUseCase(id: string, data: UseCaseFormValues) {
   if (current?.industry_slug && current.industry_slug !== validatedData.industry_slug) {
     revalidatePath(`/use-cases/${current.industry_slug}`)
   }
+  revalidatePath('/sitemap.xml')
   return { success: true }
 }
 
@@ -182,6 +231,7 @@ export async function deleteUseCase(id: string) {
   if (current?.industry_slug) {
     revalidatePath(`/use-cases/${current.industry_slug}`)
   }
+  revalidatePath('/sitemap.xml')
   return { success: true }
 }
 
@@ -191,13 +241,23 @@ export async function updateUseCaseOrder(items: { id: string; display_order: num
     return { error: 'Unauthorized' }
   }
 
-  for (const item of items) {
-    const { error } = await auth.supabase
-      .from('use_cases')
-      .update({ display_order: item.display_order })
-      .eq('id', item.id)
+  const parsed = reorderItemsSchema.safeParse(items)
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message || 'Invalid reorder payload' }
+  }
 
-    if (error) return { error: error.message || 'Failed to update order' }
+  const results = await Promise.all(
+    parsed.data.map((item) =>
+      auth.supabase!
+        .from('use_cases')
+        .update({ display_order: item.display_order })
+        .eq('id', item.id)
+    )
+  )
+
+  const failed = results.find((r) => r.error)
+  if (failed?.error) {
+    return { error: failed.error.message || 'Failed to update order' }
   }
 
   revalidatePath('/admin/use-cases')
@@ -238,5 +298,6 @@ export async function seedDefaultUseCases() {
   revalidatePath('/admin/use-cases')
   revalidatePath('/use-cases')
   revalidatePath('/')
+  revalidatePath('/sitemap.xml')
   return { success: true }
 }

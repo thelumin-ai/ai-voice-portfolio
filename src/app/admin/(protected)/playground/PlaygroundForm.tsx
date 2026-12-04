@@ -34,17 +34,19 @@ export function PlaygroundForm({ initialData }: PlaygroundFormProps) {
   const [iconQuery, setIconQuery] = useState('')
 
   const initialParsed = parseVoiceAgentInput(initialData?.embed_url || '')
-  const [platformHint, setPlatformHint] = useState<VoicePlatformHint>(
+  const initialPlatformHint: VoicePlatformHint =
     initialParsed.platform === 'elevenlabs' ||
-      initialParsed.platform === 'vapi' ||
-      initialParsed.platform === 'retell' ||
-      initialParsed.platform === 'iframe'
+    initialParsed.platform === 'vapi' ||
+    initialParsed.platform === 'retell' ||
+    initialParsed.platform === 'iframe'
       ? initialParsed.platform
       : 'auto'
-  )
-  const [vapiPublicKeyOverride, setVapiPublicKeyOverride] = useState(
+  const initialVapiKeyOverride =
     initialParsed.platform === 'vapi' ? initialParsed.publicKey || '' : ''
-  )
+  const [platformHint, setPlatformHint] = useState<VoicePlatformHint>(initialPlatformHint)
+  const [vapiPublicKeyOverride, setVapiPublicKeyOverride] = useState(initialVapiKeyOverride)
+  const extraDirty =
+    platformHint !== initialPlatformHint || vapiPublicKeyOverride !== initialVapiKeyOverride
 
   const normalizedStatus =
     initialData?.status === 'draft' || initialData?.status === 'archived'
@@ -354,7 +356,7 @@ export function PlaygroundForm({ initialData }: PlaygroundFormProps) {
 
       <AdminStickyFormBar
         isSubmitting={isSubmitting}
-        isDirty={form.formState.isDirty}
+        isDirty={form.formState.isDirty || extraDirty}
         submitLabel={initialData?.id ? 'Update App' : 'Create App'}
         cancelHref="/admin/playground"
       />

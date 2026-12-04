@@ -2,6 +2,8 @@ import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 import { createPublicClient } from '@/lib/supabase/public'
 import { parseVoiceAgentInput } from '@/lib/voiceAgentUrl'
 
+let warnedMissingServiceRole = false
+
 /**
  * Server-only Supabase client that uses SUPABASE_SERVICE_ROLE_KEY when available
  * and falls back to the public client. Never import this file in client components.
@@ -14,6 +16,13 @@ export function createServerSupabaseAdminClient() {
     return createSupabaseClient(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     })
+  }
+
+  if (process.env.NODE_ENV === 'production' && !warnedMissingServiceRole) {
+    warnedMissingServiceRole = true
+    console.warn(
+      '[security] SUPABASE_SERVICE_ROLE_KEY is not set in production. Falling back to anon Supabase client; secret site_settings, leads inserts, and server-side voice credentials require SUPABASE_SERVICE_ROLE_KEY once RLS hardening v2 is applied.'
+    )
   }
 
   return createPublicClient()

@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import dynamic from 'next/dynamic'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
@@ -23,13 +24,27 @@ import { blogPostSchema, BlogPostFormValues } from '@/lib/validations/blog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { AdminImageUpload } from '@/components/admin/AdminImageUpload'
+import { AdminConfirmDialog } from '@/components/admin/AdminStates'
 import { AdminStickyFormBar } from '@/components/admin/AdminStickyFormBar'
-import { BlogAiStudio, type GeneratedBlogDraft } from '@/components/admin/BlogAiStudio'
+import type { GeneratedBlogDraft } from '@/components/admin/BlogAiStudio'
 import { useAdminPreferences } from '@/components/admin/AdminPreferencesContext'
 import { useAdminToast } from '@/components/admin/AdminToast'
 import { createClient } from '@/lib/supabase/client'
 import { getErrorMessage } from '@/lib/errors'
 import { createBlogPost, updateBlogPost } from './actions'
+
+const BlogAiStudio = dynamic(
+  () => import('@/components/admin/BlogAiStudio').then((m) => m.BlogAiStudio),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="rounded-2xl border border-adm-border bg-adm-surface p-6 text-xs text-adm-muted flex items-center gap-2">
+        <Loader2 className="w-4 h-4 animate-spin text-adm-accent" />
+        Loading AI Editorial Studio...
+      </div>
+    ),
+  }
+)
 
 interface BlogFormProps {
   initialData?: Partial<BlogPostFormValues> & { id?: string }
@@ -48,6 +63,7 @@ export function BlogForm({ initialData }: BlogFormProps) {
   const supabase = createClient()
 
   const [showAiWriter, setShowAiWriter] = useState(false)
+  const [pendingDraft, setPendingDraft] = useState<GeneratedBlogDraft | null>(null)
 
   const [showImageAi, setShowImageAi] = useState(false)
   const [imageAiPrompt, setImageAiPrompt] = useState('')
@@ -67,7 +83,7 @@ export function BlogForm({ initialData }: BlogFormProps) {
       excerpt: initialData?.excerpt ?? '',
       content: initialData?.content ?? '',
       cover_image_url: initialData?.cover_image_url ?? '',
-      author: initialData?.author ?? 'Admin',
+      author: initialData?.author ?? 'Abimbola Akinsanmi',
       status: normalizedStatus,
     },
   })
@@ -112,7 +128,7 @@ export function BlogForm({ initialData }: BlogFormProps) {
     }
   }
 
-  const handleDraftGenerated = (draft: GeneratedBlogDraft) => {
+  const applyGeneratedDraft = (draft: GeneratedBlogDraft) => {
     if (draft.title) form.setValue('title', draft.title, { shouldValidate: true, shouldDirty: true })
     if (draft.slug) {
       form.setValue('slug', draft.slug, { shouldValidate: true, shouldDirty: true })
@@ -127,12 +143,23 @@ export function BlogForm({ initialData }: BlogFormProps) {
     if (draft.coverImagePrompt) {
       setImageAiPrompt(draft.coverImagePrompt)
     }
+    setPendingDraft(null)
     setShowAiWriter(false)
     toast.success(
       draft.modelUsed
         ? `News-grounded draft generated with ${draft.modelUsed}`
         : 'AI draft generated'
     )
+  }
+
+  const handleDraftGenerated = (draft: GeneratedBlogDraft) => {
+    const existingTitle = (form.getValues('title') || '').trim()
+    const existingContent = (form.getValues('content') || '').trim()
+    if (existingTitle || existingContent) {
+      setPendingDraft(draft)
+      return
+    }
+    applyGeneratedDraft(draft)
   }
 
   const handleGenerateCoverImage = async () => {
@@ -206,15 +233,23 @@ export function BlogForm({ initialData }: BlogFormProps) {
   const contentRegister = form.register('content')
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pb-8">
-      {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-adm-danger-border bg-adm-danger-bg p-4 text-sm text-adm-danger-text"
-        >
-          {error}
-        </div>
+    <div className="space-y-6 pb-8">
+      {showAiWriter && (
+        <BlogAiStudio
+          onDraftGenerated={handleDraftGenerated}
+          onClose={() => setShowAiWriter(false)}
+        />
       )}
+
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        {error && (
+          <div
+            role="alert"
+            className="rounded-xl border border-adm-danger-border bg-adm-danger-bg p-4 text-sm text-adm-danger-text"
+          >
+            {error}
+          </div>
+        )}
 
       <Card>
         <CardContent className="pt-6 space-y-5">
@@ -285,6 +320,7 @@ export function BlogForm({ initialData }: BlogFormProps) {
                 <div className="inline-flex rounded-lg border border-adm-border bg-adm-surface-2 p-0.5 text-xs">
                   <button
                     type="button"
+                    aria-pressed={editorMode === 'write'}
                     onClick={() => setEditorMode('write')}
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-medium transition-colors ${
                       editorMode === 'write'
@@ -297,6 +333,7 @@ export function BlogForm({ initialData }: BlogFormProps) {
                   </button>
                   <button
                     type="button"
+                    aria-pressed={editorMode === 'preview'}
                     onClick={() => setEditorMode('preview')}
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-medium transition-colors ${
                       editorMode === 'preview'
@@ -313,20 +350,14 @@ export function BlogForm({ initialData }: BlogFormProps) {
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => setShowAiWriter(!showAiWriter)}
+                  aria-expanded={showAiWriter}
+                  onClick={() => setShowAiWriter((prev) => !prev)}
                 >
                   <Sparkles className="w-4 h-4 mr-2 text-adm-accent" />
-                  AI Writer
+                  {showAiWriter ? 'Hide AI Writer' : 'AI Writer'}
                 </Button>
               </div>
             </div>
-
-            {showAiWriter && (
-              <BlogAiStudio
-                onDraftGenerated={handleDraftGenerated}
-                onClose={() => setShowAiWriter(false)}
-              />
-            )}
 
             <div className="rounded-xl border border-adm-border overflow-hidden bg-adm-surface-2/40">
               {editorMode === 'write' && (
@@ -434,6 +465,7 @@ export function BlogForm({ initialData }: BlogFormProps) {
                   Generate Cover Image
                 </h4>
                 <textarea
+                  aria-label="Cover image generation prompt"
                   value={imageAiPrompt}
                   onChange={(e) => setImageAiPrompt(e.target.value)}
                   placeholder="Describe the editorial visual style..."
@@ -539,6 +571,19 @@ export function BlogForm({ initialData }: BlogFormProps) {
         submitLabel={initialData?.id ? 'Update Post' : 'Create Post'}
         cancelHref="/admin/blog"
       />
-    </form>
+      </form>
+
+      <AdminConfirmDialog
+        open={Boolean(pendingDraft)}
+        title="Replace existing draft?"
+        description="Your post already has a title or body text. Applying the AI-generated draft will overwrite the current title, slug, excerpt, and markdown content."
+        confirmLabel="Replace Draft"
+        destructive={false}
+        onConfirm={() => {
+          if (pendingDraft) applyGeneratedDraft(pendingDraft)
+        }}
+        onCancel={() => setPendingDraft(null)}
+      />
+    </div>
   )
 }

@@ -1,12 +1,27 @@
 import { NextResponse } from 'next/server'
 import { requireAdmin } from '@/lib/auth/admin'
+import { verifySameOriginRequest } from '@/lib/server/csrf'
+import { checkRateLimitAsync } from '@/lib/server/rateLimit'
 import { getServerApiKeys } from '@/lib/server/secrets'
 
 export async function POST(req: Request) {
   try {
+    const originCheck = verifySameOriginRequest(req)
+    if (!originCheck.ok) {
+      return NextResponse.json({ error: originCheck.error }, { status: 403 })
+    }
+
     const auth = await requireAdmin()
-    if (auth.error) {
+    if (auth.error || !auth.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const rl = await checkRateLimitAsync(`admin-generate-image:${auth.user.id}`, 15, 15 * 60_000)
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Too many image generation requests. Please wait a few minutes.' },
+        { status: 429 }
+      )
     }
 
     const body = await req.json().catch(() => null)
@@ -27,10 +42,13 @@ export async function POST(req: Request) {
     }
 
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${encodeURIComponent(apiKey)}`,
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent',
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: { responseModalities: ['IMAGE'] },
@@ -42,10 +60,10 @@ export async function POST(req: Request) {
     const data = await response.json().catch(() => ({}))
 
     if (!response.ok) {
-      console.error('Gemini API Error:', data)
+      console.error('Gemini API Error:', response.status, data?.error?.message || 'unknown')
       return NextResponse.json(
-        { error: data.error?.message || 'Failed to generate image' },
-        { status: response.status }
+        { error: 'Failed to generate image. Verify your Gemini API key and quota.' },
+        { status: response.status >= 400 && response.status < 500 ? 400 : 502 }
       )
     }
 
@@ -72,7 +90,7 @@ export async function POST(req: Request) {
   } catch (error) {
     console.error('Image Generation Error:', error)
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal server error' },
+      { error: 'Failed to generate image' },
       { status: 500 }
     )
   }

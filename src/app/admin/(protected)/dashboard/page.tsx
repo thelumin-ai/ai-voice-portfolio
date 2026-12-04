@@ -1,4 +1,5 @@
-import { createClient } from '@/lib/supabase/server'
+import { redirect } from 'next/navigation'
+import { requireAdmin } from '@/lib/auth/admin'
 import { getAdminSiteSettings } from '../settings/actions'
 import { DashboardClient } from './DashboardClient'
 import type { DashboardRecentBlog, DashboardRecentLead } from '@/lib/types'
@@ -10,7 +11,11 @@ function getRecentCutoffIso(days: number): string {
 }
 
 export default async function DashboardPage() {
-  const supabase = await createClient()
+  const auth = await requireAdmin()
+  if (auth.error || !auth.supabase) {
+    redirect('/admin/login')
+  }
+  const supabase = auth.supabase
   const sevenDaysAgo = getRecentCutoffIso(7)
 
   const [

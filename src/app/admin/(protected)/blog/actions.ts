@@ -1,5 +1,6 @@
 'use server'
 
+import { cache } from 'react'
 import { createPublicClient } from '@/lib/supabase/public'
 import { blogPostSchema, BlogPostFormValues } from '@/lib/validations/blog'
 import { requireAdmin } from '@/lib/auth/admin'
@@ -45,6 +46,30 @@ export async function getBlogPost(id: string) {
   return { data }
 }
 
+/**
+ * Lightweight blog index loader omitting full article markdown `content`.
+ */
+export async function getPublishedBlogIndex() {
+  try {
+    const supabase = createPublicClient()
+    const { data, error } = await supabase
+      .from('blog_posts')
+      .select('id, title, slug, excerpt, cover_image_url, author, published_at, created_at')
+      .eq('status', 'published')
+      .order('published_at', { ascending: false })
+
+    if (error) {
+      console.error('Error fetching published blog index:', error)
+      return { error: 'Failed to fetch blog posts' }
+    }
+
+    return { data }
+  } catch (error) {
+    console.error('Error fetching published blog index:', error)
+    return { error: 'Failed to fetch blog posts' }
+  }
+}
+
 export async function getPublishedBlogPosts() {
   try {
     const supabase = createPublicClient()
@@ -66,7 +91,7 @@ export async function getPublishedBlogPosts() {
   }
 }
 
-export async function getBlogPostBySlug(slug: string) {
+export const getBlogPostBySlug = cache(async (slug: string) => {
   try {
     const supabase = createPublicClient()
     const { data, error } = await supabase
@@ -86,7 +111,7 @@ export async function getBlogPostBySlug(slug: string) {
     console.error('Error fetching blog post by slug:', error)
     return { error: 'Failed to fetch blog post' }
   }
-}
+})
 
 export async function createBlogPost(data: BlogPostFormValues) {
   const auth = await requireAdmin()
@@ -124,6 +149,7 @@ export async function createBlogPost(data: BlogPostFormValues) {
   revalidatePath('/admin/blog')
   revalidatePath('/blog')
   revalidatePath(`/blog/${validatedData.slug}`)
+  revalidatePath('/sitemap.xml')
   return { success: true }
 }
 
@@ -180,6 +206,7 @@ export async function updateBlogPost(id: string, data: BlogPostFormValues) {
   if (current?.slug && current.slug !== validatedData.slug) {
     revalidatePath(`/blog/${current.slug}`)
   }
+  revalidatePath('/sitemap.xml')
   return { success: true }
 }
 
@@ -214,5 +241,6 @@ export async function deleteBlogPost(id: string) {
   if (current?.slug) {
     revalidatePath(`/blog/${current.slug}`)
   }
+  revalidatePath('/sitemap.xml')
   return { success: true }
 }

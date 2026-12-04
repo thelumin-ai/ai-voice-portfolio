@@ -1,11 +1,14 @@
 'use server'
 
 import { createPublicClient } from '@/lib/supabase/public'
+import { createServerSupabaseAdminClient } from '@/lib/server/secrets'
 import { revalidatePath } from 'next/cache'
 import { portfolioSchema, PortfolioFormValues } from '@/lib/validations/portfolio'
+import { reorderItemsSchema } from '@/lib/validations/reorder'
 import { requireAdmin } from '@/lib/auth/admin'
 import { deleteStorageFileByUrl } from '@/lib/storage'
 import { parseVoiceAgentInput, type VoicePlatformHint } from '@/lib/voiceAgentUrl'
+import { sanitizeRichHtml } from '@/lib/sanitizeHtml'
 
 function sanitizePublicPortfolioProject<
   T extends {
@@ -13,6 +16,7 @@ function sanitizePublicPortfolioProject<
     media_url?: string | null
     api_key?: string | null
     voice_platform?: string | null
+    case_study_body?: string | null
   },
 >(project: T): T {
   const isVoiceEmbed = project.project_type === 'webrtc' || project.project_type === 'iframe'
@@ -48,30 +52,84 @@ function sanitizePublicPortfolioProject<
     media_url: sanitizedMediaUrl,
     voice_platform: sanitizedPlatform,
     api_key: sanitizedApiKey,
+    ...(typeof project.case_study_body === 'string'
+      ? { case_study_body: sanitizeRichHtml(project.case_study_body) }
+      : {}),
   }
 }
 
 /**
  * Public-safe portfolio loader: returns ONLY published projects, redacts secret keys,
- * and strips raw Vapi/ElevenLabs/Retell dashboard share URLs from public payloads.
+ * sanitizes rich HTML, and strips raw Vapi/ElevenLabs/Retell dashboard share URLs.
+ * Uses the server admin client when available (so Vapi public keys work even after
+ * column-level `REVOKE SELECT (api_key) FROM anon`) and falls back gracefully without
+ * `api_key` when only the anon client is available.
  */
-export async function getPublicPortfolioProjects() {
+export async function getPublicPortfolioProjects(options?: {
+  includeBody?: boolean
+  limit?: number
+}) {
+  const includeBody = options?.includeBody ?? true
+  const baseColumns = [
+    'id',
+    'title',
+    'industry_tag',
+    'short_description',
+    ...(includeBody ? ['case_study_body'] : []),
+    'metrics',
+    'integrations',
+    'media_files',
+    'project_type',
+    'media_url',
+    'cover_image_url',
+    'voice_platform',
+    'status',
+    'is_featured',
+    'display_order',
+    'created_at',
+  ]
+
   try {
-    const supabase = createPublicClient()
-    const { data, error } = await supabase
+    const supabase = createServerSupabaseAdminClient()
+    let query = supabase
       .from('portfolio_projects')
-      .select(
-        'id, title, industry_tag, short_description, case_study_body, metrics, integrations, media_files, project_type, media_url, api_key, cover_image_url, voice_platform, status, is_featured, display_order, created_at'
-      )
+      .select([...baseColumns, 'api_key'].join(', '))
       .eq('status', 'published')
       .order('display_order', { ascending: true })
 
-    if (error) {
-      console.error('Error fetching public portfolio projects:', error)
+    if (options?.limit && options.limit > 0) {
+      query = query.limit(options.limit)
+    }
+
+    const { data, error } = await query
+
+    if (!error) {
+      return ((data || []) as unknown as Array<Record<string, unknown>>).map((project) =>
+        sanitizePublicPortfolioProject(project)
+      )
+    }
+
+    // Fallback if anon client is active and `api_key` SELECT has been revoked for anon
+    const fallbackClient = createPublicClient()
+    let fallbackQuery = fallbackClient
+      .from('portfolio_projects')
+      .select(baseColumns.join(', '))
+      .eq('status', 'published')
+      .order('display_order', { ascending: true })
+
+    if (options?.limit && options.limit > 0) {
+      fallbackQuery = fallbackQuery.limit(options.limit)
+    }
+
+    const { data: fallbackData, error: fallbackError } = await fallbackQuery
+    if (fallbackError) {
+      console.error('Error fetching public portfolio projects:', fallbackError)
       return []
     }
 
-    return (data || []).map((project) => sanitizePublicPortfolioProject(project))
+    return ((fallbackData || []) as unknown as Array<Record<string, unknown>>).map((project) =>
+      sanitizePublicPortfolioProject({ ...project, api_key: null })
+    )
   } catch (error) {
     console.error('Error fetching public portfolio projects:', error)
     return []
@@ -142,6 +200,9 @@ export async function createPortfolioProject(values: PortfolioFormValues) {
 
   const { id: _id, ...dataToInsert } = parsed.data
   void _id
+  if (typeof dataToInsert.case_study_body === 'string') {
+    dataToInsert.case_study_body = sanitizeRichHtml(dataToInsert.case_study_body)
+  }
 
   const { data, error } = await auth.supabase
     .from('portfolio_projects')
@@ -179,6 +240,9 @@ export async function updatePortfolioProject(id: string, values: PortfolioFormVa
 
   const { id: _id, ...dataToUpdate } = parsed.data
   void _id
+  if (typeof dataToUpdate.case_study_body === 'string') {
+    dataToUpdate.case_study_body = sanitizeRichHtml(dataToUpdate.case_study_body)
+  }
 
   const { data, error } = await auth.supabase
     .from('portfolio_projects')
@@ -238,8 +302,13 @@ export async function reorderPortfolioProjects(items: { id: string; display_orde
     return { error: 'Unauthorized' }
   }
 
+  const parsed = reorderItemsSchema.safeParse(items)
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message || 'Invalid reorder payload' }
+  }
+
   const results = await Promise.all(
-    items.map((item) =>
+    parsed.data.map((item) =>
       auth.supabase!
         .from('portfolio_projects')
         .update({ display_order: item.display_order })

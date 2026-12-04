@@ -1,9 +1,10 @@
 'use client'
 
-import { useEffect, useState, useTransition } from 'react'
+import { useCallback, useEffect, useState, useTransition } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { AlertTriangle, Loader2, Plus, RotateCcw, Save, Type, User, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { AdminConfirmDialog } from '@/components/admin/AdminStates'
 import { useAdminToast } from '@/components/admin/AdminToast'
 import {
   AboutContent,
@@ -39,6 +40,7 @@ export default function ContentForm({
   initialProblem,
 }: ContentFormProps) {
   const [activeTab, setActiveTab] = useState<TabId>('hero')
+  const [resetConfirmTab, setResetConfirmTab] = useState<TabId | null>(null)
   const [isPending, startTransition] = useTransition()
   const toast = useAdminToast()
 
@@ -56,47 +58,66 @@ export default function ContentForm({
     problem: JSON.stringify(problem) !== JSON.stringify(savedProblem),
   }
 
-  const handleSave = (section: TabId) => {
-    startTransition(async () => {
-      let result
-      switch (section) {
-        case 'hero':
-          result = await updateHeroContent(hero)
-          break
-        case 'about':
-          result = await updateAboutContent(about)
-          break
-        case 'problem':
-          result = await updateProblemContent(problem)
-          break
-      }
-      if (result?.error) {
-        toast.error(result.error)
-      } else {
-        if (section === 'hero') setSavedHero(hero)
-        if (section === 'about') setSavedAbout(about)
-        if (section === 'problem') setSavedProblem(problem)
-        const label = tabs.find((t) => t.id === section)?.label || 'Content'
-        toast.success(`${label} saved`)
-      }
-    })
-  }
+  const handleSave = useCallback(
+    (section: TabId) => {
+      startTransition(async () => {
+        let result
+        switch (section) {
+          case 'hero':
+            result = await updateHeroContent(hero)
+            break
+          case 'about':
+            result = await updateAboutContent(about)
+            break
+          case 'problem':
+            result = await updateProblemContent(problem)
+            break
+        }
+        if (result?.error) {
+          toast.error(result.error)
+        } else {
+          if (section === 'hero') setSavedHero(hero)
+          if (section === 'about') setSavedAbout(about)
+          if (section === 'problem') setSavedProblem(problem)
+          const label = tabs.find((t) => t.id === section)?.label || 'Content'
+          toast.success(`${label} saved`)
+        }
+      })
+    },
+    [hero, about, problem, toast]
+  )
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+        if (document.querySelector('[role="dialog"], [role="alertdialog"]')) {
+          return
+        }
         e.preventDefault()
         if (!isPending) handleSave(activeTab)
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  })
+  }, [activeTab, handleSave, isPending])
+
+  const handleConfirmReset = () => {
+    if (!resetConfirmTab) return
+    if (resetConfirmTab === 'hero') setHero(defaultHeroContent)
+    if (resetConfirmTab === 'about') setAbout(defaultAboutContent)
+    if (resetConfirmTab === 'problem') setProblem(defaultProblemContent)
+    setResetConfirmTab(null)
+    toast.info('Section reset to defaults — click Save to apply.')
+  }
 
   return (
     <div className="space-y-6 pb-8">
       {/* Tab Bar */}
-      <div className="adm-surface p-1.5 flex flex-wrap gap-1.5">
+      <div
+        role="tablist"
+        aria-label="Homepage sections"
+        className="adm-surface p-1.5 flex flex-wrap gap-1.5"
+      >
         {tabs.map((tab) => {
           const Icon = tab.icon
           const active = activeTab === tab.id
@@ -104,7 +125,11 @@ export default function ContentForm({
           return (
             <button
               key={tab.id}
+              id={`content-tab-${tab.id}`}
               type="button"
+              role="tab"
+              aria-selected={active}
+              aria-controls={`content-panel-${tab.id}`}
               onClick={() => setActiveTab(tab.id)}
               className={`flex-1 min-w-[140px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors ${
                 active
@@ -132,6 +157,9 @@ export default function ContentForm({
       <AnimatePresence mode="wait">
         <motion.div
           key={activeTab}
+          id={`content-panel-${activeTab}`}
+          role="tabpanel"
+          aria-labelledby={`content-tab-${activeTab}`}
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -8 }}
@@ -217,7 +245,7 @@ export default function ContentForm({
 
               <button
                 type="button"
-                onClick={() => setHero(defaultHeroContent)}
+                onClick={() => setResetConfirmTab('hero')}
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-adm-muted hover:text-adm-text transition-colors"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -388,7 +416,7 @@ export default function ContentForm({
 
               <button
                 type="button"
-                onClick={() => setAbout(defaultAboutContent)}
+                onClick={() => setResetConfirmTab('about')}
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-adm-muted hover:text-adm-text transition-colors"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -462,7 +490,7 @@ export default function ContentForm({
 
               <button
                 type="button"
-                onClick={() => setProblem(defaultProblemContent)}
+                onClick={() => setResetConfirmTab('problem')}
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-adm-muted hover:text-adm-text transition-colors"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -499,6 +527,16 @@ export default function ContentForm({
           Save {tabs.find((t) => t.id === activeTab)?.label}
         </Button>
       </div>
+
+      <AdminConfirmDialog
+        open={Boolean(resetConfirmTab)}
+        title={`Reset ${tabs.find((t) => t.id === resetConfirmTab)?.label || 'section'} to defaults?`}
+        description="This replaces your current fields in this tab with the default starter copy. You can still review before clicking Save."
+        confirmLabel="Reset Fields"
+        destructive
+        onConfirm={handleConfirmReset}
+        onCancel={() => setResetConfirmTab(null)}
+      />
     </div>
   )
 }

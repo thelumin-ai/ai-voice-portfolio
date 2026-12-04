@@ -1,7 +1,13 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import {
   Briefcase,
   ExternalLink,
@@ -51,6 +57,7 @@ export function AdminCommandPalette({ open, onClose }: AdminCommandPaletteProps)
   const [query, setQuery] = useState('')
   const [selectedIndex, setSelectedIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
+  const itemRefs = useRef<Array<HTMLButtonElement | null>>([])
 
   const commands = useMemo<CommandEntry[]>(
     () => [
@@ -235,6 +242,24 @@ export function AdminCommandPalette({ open, onClose }: AdminCommandPaletteProps)
         href: '/admin/services/new',
       },
       {
+        id: 'create-process-step',
+        label: 'Add Process Step',
+        hint: 'New How It Works workflow step',
+        group: 'Quick Create',
+        keywords: ['new process', 'step', 'workflow', 'how it works'],
+        icon: Plus,
+        href: '/admin/process-steps/new',
+      },
+      {
+        id: 'create-tech-stack',
+        label: 'Add Tech Stack Tool',
+        hint: 'Add a platform, API, or integration logo',
+        group: 'Quick Create',
+        keywords: ['new tool', 'tech stack', 'integration', 'logo'],
+        icon: Plus,
+        href: '/admin/tech-stack/new',
+      },
+      {
         id: 'create-use-case',
         label: 'Add Industry Use Case',
         hint: 'Create a dedicated industry page',
@@ -309,37 +334,35 @@ export function AdminCommandPalette({ open, onClose }: AdminCommandPaletteProps)
 
   const safeSelectedIndex = filtered.length === 0 ? 0 : Math.min(selectedIndex, filtered.length - 1)
 
-  useEffect(() => {
-    if (open) {
-      const id = window.setTimeout(() => inputRef.current?.focus(), 20)
-      return () => window.clearTimeout(id)
-    }
-  }, [open])
-
-  const execute = (entry: CommandEntry) => {
-    onClose()
-    setQuery('')
-    setSelectedIndex(0)
-    if (entry.action) {
-      entry.action()
-      return
-    }
-    if (entry.href) {
-      if (entry.external) {
-        window.open(entry.href, '_blank', 'noopener,noreferrer')
-      } else {
-        router.push(entry.href)
+  const execute = useCallback(
+    (entry: CommandEntry) => {
+      onClose()
+      setQuery('')
+      setSelectedIndex(0)
+      if (entry.action) {
+        entry.action()
+        return
       }
-    }
-  }
+      if (entry.href) {
+        if (entry.external) {
+          window.open(entry.href, '_blank', 'noopener,noreferrer')
+        } else {
+          router.push(entry.href)
+        }
+      }
+    },
+    [onClose, router]
+  )
+
+  useEffect(() => {
+    if (!open) return
+    itemRefs.current[safeSelectedIndex]?.scrollIntoView({ block: 'nearest' })
+  }, [open, safeSelectedIndex])
 
   useEffect(() => {
     if (!open) return
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        onClose()
-      } else if (e.key === 'ArrowDown') {
+      if (e.key === 'ArrowDown') {
         e.preventDefault()
         setSelectedIndex((prev) => (filtered.length > 0 ? (prev + 1) % filtered.length : 0))
       } else if (e.key === 'ArrowUp') {
@@ -354,27 +377,36 @@ export function AdminCommandPalette({ open, onClose }: AdminCommandPaletteProps)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  })
-
-  if (!open) return null
+  }, [open, filtered, safeSelectedIndex, execute])
 
   const groups: Array<CommandEntry['group']> = ['Navigate', 'Quick Create', 'Workspace']
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh] px-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Quick command palette"
-    >
-      <div
-        className="fixed inset-0 bg-black/60 backdrop-blur-sm"
-        onClick={() => {
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) {
           onClose()
           setQuery('')
+          setSelectedIndex(0)
+        }
+      }}
+    >
+      <DialogContent
+        data-mode={preferences.mode}
+        data-accent={preferences.accent}
+        data-density={preferences.density}
+        overlayClassName="z-[100] bg-black/60"
+        className="admin-root top-[12vh] translate-y-0 z-[101] w-[calc(100%-2rem)] max-w-xl rounded-2xl border border-adm-border bg-adm-surface text-adm-text shadow-2xl overflow-hidden"
+        onOpenAutoFocus={(e) => {
+          e.preventDefault()
+          inputRef.current?.focus()
         }}
-      />
-      <div className="relative z-10 w-full max-w-xl rounded-2xl border border-adm-border bg-adm-surface shadow-2xl overflow-hidden">
+      >
+        <DialogTitle className="sr-only">Quick command palette</DialogTitle>
+        <DialogDescription className="sr-only">
+          Search and jump to any admin section, quick create form, or workspace setting.
+        </DialogDescription>
         <div className="flex items-center gap-3 px-4 py-3 border-b border-adm-border">
           <Search className="w-4 h-4 text-adm-subtle shrink-0" />
           <input
@@ -429,6 +461,9 @@ export function AdminCommandPalette({ open, onClose }: AdminCommandPaletteProps)
                       return (
                         <button
                           key={item.id}
+                          ref={(el) => {
+                            itemRefs.current[flatIdx] = el
+                          }}
                           type="button"
                           onMouseEnter={() => setSelectedIndex(flatIdx)}
                           onClick={() => execute(item)}
@@ -474,7 +509,7 @@ export function AdminCommandPalette({ open, onClose }: AdminCommandPaletteProps)
           <span>Use ↑↓ to navigate, Enter to open</span>
           <span>Tip: Press Ctrl+K / ⌘K anywhere</span>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

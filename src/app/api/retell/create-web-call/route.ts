@@ -43,16 +43,28 @@ export async function POST(req: Request) {
     const data = await response.json().catch(() => ({}))
 
     if (!response.ok) {
+      console.error('Retell create-web-call failed:', response.status, data?.message || 'unknown')
       return NextResponse.json(
-        { error: data.message || 'Failed to create Retell web call' },
-        { status: response.status }
+        { error: 'Unable to initialize Retell voice session. Please try again.' },
+        { status: response.status >= 400 && response.status < 500 ? 400 : 502 }
       )
     }
 
-    return NextResponse.json(data)
+    if (typeof data?.access_token !== 'string' || !data.access_token) {
+      return NextResponse.json(
+        { error: 'Voice provider did not return an access token' },
+        { status: 502 }
+      )
+    }
+
+    return NextResponse.json({
+      access_token: data.access_token,
+      ...(typeof data.call_id === 'string' ? { call_id: data.call_id } : {}),
+    })
   } catch (error) {
+    console.error('Retell create-web-call error:', error)
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal Server Error' },
+      { error: 'Failed to initialize voice session' },
       { status: 500 }
     )
   }

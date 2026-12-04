@@ -30,6 +30,71 @@ const TipTapEditor = dynamic(
   }
 )
 
+const ALLOWED_MEDIA_EXTENSIONS = new Set([
+  'png',
+  'jpg',
+  'jpeg',
+  'webp',
+  'gif',
+  'avif',
+  'mp4',
+  'webm',
+  'mov',
+  'mp3',
+  'wav',
+  'ogg',
+  'm4a',
+  'json',
+])
+
+const ALLOWED_MEDIA_MIMES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'image/avif',
+  'video/mp4',
+  'video/webm',
+  'video/quicktime',
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/wav',
+  'audio/x-wav',
+  'audio/ogg',
+  'audio/mp4',
+  'audio/webm',
+  'application/json',
+])
+
+const MAX_IMAGE_OR_JSON_BYTES = 5 * 1024 * 1024
+const MAX_AV_BYTES = 50 * 1024 * 1024
+
+function validatePortfolioUploadFile(
+  file: File,
+  allowedKind?: 'audio' | 'video' | 'any'
+): string | null {
+  const ext = file.name.split('.').pop()?.toLowerCase() || ''
+  if (!ALLOWED_MEDIA_EXTENSIONS.has(ext)) {
+    return `Unsupported file type ".${ext || 'unknown'}". SVG, HTML, and script files are blocked.`
+  }
+  if (file.type && !ALLOWED_MEDIA_MIMES.has(file.type)) {
+    return `Unsupported MIME type "${file.type}".`
+  }
+  const isAudio = file.type.startsWith('audio/') || ['mp3', 'wav', 'ogg', 'm4a'].includes(ext)
+  const isVideo = file.type.startsWith('video/') || ['mp4', 'webm', 'mov'].includes(ext)
+  if (allowedKind === 'audio' && !isAudio) {
+    return 'Please upload a valid audio file (MP3, WAV, OGG, or M4A).'
+  }
+  if (allowedKind === 'video' && !isVideo) {
+    return 'Please upload a valid video file (MP4, WebM, or MOV).'
+  }
+  const maxBytes = isAudio || isVideo ? MAX_AV_BYTES : MAX_IMAGE_OR_JSON_BYTES
+  if (file.size > maxBytes) {
+    return `File "${file.name}" exceeds the ${maxBytes / (1024 * 1024)} MB limit.`
+  }
+  return null
+}
+
 type PortfolioFormInput = z.input<typeof portfolioSchema>
 
 interface PortfolioFormProps {
@@ -136,7 +201,7 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
       const { data: publicData } = supabase.storage
         .from('portfolio_media')
         .getPublicUrl(filePath)
-      form.setValue('cover_image_url', publicData.publicUrl, { shouldValidate: true })
+      form.setValue('cover_image_url', publicData.publicUrl, { shouldValidate: true, shouldDirty: true })
       setShowImageAi(false)
       toast.success('AI cover image generated')
     } catch (err: unknown) {
@@ -155,6 +220,10 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
     try {
       for (let i = 0; i < files.length; i++) {
         const file = files[i]
+        const validationError = validatePortfolioUploadFile(file, 'any')
+        if (validationError) {
+          throw new Error(validationError)
+        }
         const fileExt =
           file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin'
         const fileName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${fileExt}`
@@ -162,15 +231,15 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
 
         const { error: uploadError } = await supabase.storage
           .from('portfolio_media')
-          .upload(filePath, file)
+          .upload(filePath, file, { contentType: file.type || undefined })
 
         if (uploadError) throw uploadError
 
         const { data } = supabase.storage.from('portfolio_media').getPublicUrl(filePath)
 
         let type: 'image' | 'video' | 'audio' | 'json' = 'image'
-        if (file.type.startsWith('video/')) type = 'video'
-        else if (file.type.startsWith('audio/')) type = 'audio'
+        if (file.type.startsWith('video/') || ['mp4', 'webm', 'mov'].includes(fileExt)) type = 'video'
+        else if (file.type.startsWith('audio/') || ['mp3', 'wav', 'ogg', 'm4a'].includes(fileExt)) type = 'audio'
         else if (file.type === 'application/json' || fileExt === 'json') type = 'json'
 
         appendMedia({
@@ -186,7 +255,7 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
           ((projectType === 'audio' && type === 'audio') ||
             (projectType === 'video' && type === 'video'))
         ) {
-          form.setValue('media_url', data.publicUrl)
+          form.setValue('media_url', data.publicUrl, { shouldDirty: true })
         }
       }
       toast.success('Additional media uploaded')
@@ -202,6 +271,17 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
     const file = e.target.files?.[0]
     if (!file) return
 
+    const currentProjectType = form.getValues('project_type')
+    const validationError = validatePortfolioUploadFile(
+      file,
+      currentProjectType === 'audio' ? 'audio' : currentProjectType === 'video' ? 'video' : 'any'
+    )
+    if (validationError) {
+      setError(validationError)
+      e.target.value = ''
+      return
+    }
+
     setUploadingPrimaryMedia(true)
     setError(null)
     try {
@@ -211,10 +291,10 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
       const filePath = `portfolio_assets/${fileName}`
       const { error: uploadError } = await supabase.storage
         .from('portfolio_media')
-        .upload(filePath, file)
+        .upload(filePath, file, { contentType: file.type || undefined })
       if (uploadError) throw uploadError
       const { data } = supabase.storage.from('portfolio_media').getPublicUrl(filePath)
-      form.setValue('media_url', data.publicUrl, { shouldValidate: true })
+      form.setValue('media_url', data.publicUrl, { shouldValidate: true, shouldDirty: true })
       toast.success('Primary media file uploaded')
     } catch (err: unknown) {
       setError(`Upload failed: ${getErrorMessage(err)}`)
@@ -291,7 +371,7 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
                 id="pf-category"
                 value={form.watch('industry_tag')}
                 onChange={(val) =>
-                  form.setValue('industry_tag', val, { shouldValidate: true })
+                  form.setValue('industry_tag', val, { shouldValidate: true, shouldDirty: true })
                 }
               />
               {form.formState.errors.industry_tag && (
@@ -388,15 +468,19 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
                   placeholder={projectType === 'webrtc' ? 'e.g. 087efbdc-...' : 'https://...'}
                 />
                 {(projectType === 'audio' || projectType === 'video') && (
-                  <label className="cursor-pointer inline-flex items-center justify-center px-3.5 rounded-lg border border-adm-border bg-adm-surface-2 text-adm-text hover:bg-adm-border/60 transition-colors shrink-0">
+                  <label className="cursor-pointer inline-flex items-center justify-center px-3.5 rounded-lg border border-adm-border bg-adm-surface-2 text-adm-text hover:bg-adm-border/60 focus-within:ring-2 focus-within:ring-adm-accent transition-colors shrink-0">
                     <UploadCloud className="w-4 h-4 mr-1.5" />
                     <span className="text-xs font-medium">
                       {uploadingPrimaryMedia ? 'Uploading...' : 'Upload'}
                     </span>
                     <input
                       type="file"
-                      className="hidden"
-                      accept={projectType === 'audio' ? 'audio/*' : 'video/*'}
+                      className="sr-only"
+                      accept={
+                        projectType === 'audio'
+                          ? 'audio/mpeg,audio/wav,audio/ogg,audio/mp4,.mp3,.wav,.ogg,.m4a'
+                          : 'video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov'
+                      }
                       disabled={uploadingPrimaryMedia}
                       onChange={handlePrimaryAudioVideoUpload}
                     />
@@ -533,7 +617,7 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
             value={form.watch('cover_image_url') || ''}
             onChange={(url) => {
               setAiCoverError(null)
-              form.setValue('cover_image_url', url, { shouldValidate: true })
+              form.setValue('cover_image_url', url, { shouldValidate: true, shouldDirty: true })
             }}
             error={
               form.formState.errors.cover_image_url?.message
@@ -566,14 +650,14 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
               </h3>
               <p className="adm-hint">Attach supplementary screenshots, call recordings, or flow JSON.</p>
             </div>
-            <label className="cursor-pointer inline-flex items-center justify-center px-3.5 py-2 rounded-lg bg-adm-accent hover:bg-adm-accent-hover text-adm-accent-fg text-sm font-medium transition-colors">
+            <label className="cursor-pointer inline-flex items-center justify-center px-3.5 py-2 rounded-lg bg-adm-accent hover:bg-adm-accent-hover text-adm-accent-fg text-sm font-medium focus-within:ring-2 focus-within:ring-adm-accent transition-colors">
               <UploadCloud className="w-4 h-4 mr-2" />
               <span>{uploadingMedia ? 'Uploading...' : 'Add Files'}</span>
               <input
                 type="file"
-                className="hidden"
+                className="sr-only"
                 multiple
-                accept="image/*,video/*,audio/*,.json"
+                accept="image/png,image/jpeg,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime,audio/mpeg,audio/wav,audio/ogg,audio/mp4,application/json,.json"
                 onChange={handleMediaUpload}
                 disabled={uploadingMedia}
               />
@@ -666,7 +750,7 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
           <label className="adm-label">Case Study Body</label>
           <TipTapEditor
             content={form.watch('case_study_body') || ''}
-            onChange={(content) => form.setValue('case_study_body', content)}
+            onChange={(content) => form.setValue('case_study_body', content, { shouldDirty: true })}
           />
         </CardContent>
       </Card>
@@ -687,30 +771,42 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
                 Add Metric
               </Button>
             </div>
-            {metricFields.map((field, index) => (
-              <div key={field.id} className="flex gap-2 items-start">
-                <input
-                  {...form.register(`metrics.${index}.label`)}
-                  placeholder="Label (e.g. Conversion Rate)"
-                  className="adm-input flex-1 min-w-0"
-                />
-                <input
-                  {...form.register(`metrics.${index}.value`)}
-                  placeholder="Value (e.g. 34%)"
-                  className="adm-input flex-1 min-w-0"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  aria-label="Remove metric"
-                  onClick={() => removeMetric(index)}
-                  className="text-adm-danger-text hover:bg-adm-danger-bg hover:border-adm-danger-border shrink-0"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </Button>
-              </div>
-            ))}
+            {metricFields.map((field, index) => {
+              const metricErr = form.formState.errors.metrics?.[index]
+              return (
+                <div key={field.id} className="space-y-1">
+                  <div className="flex gap-2 items-start">
+                    <input
+                      {...form.register(`metrics.${index}.label`)}
+                      placeholder="Label (e.g. Conversion Rate)"
+                      aria-label={`Metric ${index + 1} label`}
+                      className="adm-input flex-1 min-w-0"
+                    />
+                    <input
+                      {...form.register(`metrics.${index}.value`)}
+                      placeholder="Value (e.g. 34%)"
+                      aria-label={`Metric ${index + 1} value`}
+                      className="adm-input flex-1 min-w-0"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      aria-label="Remove metric"
+                      onClick={() => removeMetric(index)}
+                      className="text-adm-danger-text hover:bg-adm-danger-bg hover:border-adm-danger-border shrink-0"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                  {(metricErr?.label?.message || metricErr?.value?.message) && (
+                    <p className="adm-error">
+                      {String(metricErr.label?.message || metricErr.value?.message || '')}
+                    </p>
+                  )}
+                </div>
+              )
+            })}
           </div>
 
           <div className="space-y-3 pt-4 border-t border-adm-border">
@@ -722,7 +818,7 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
                 size="sm"
                 onClick={() => {
                   const current = form.getValues('integrations') || []
-                  form.setValue('integrations', [...current, ''])
+                  form.setValue('integrations', [...current, ''], { shouldDirty: true })
                 }}
               >
                 <Plus className="w-4 h-4 mr-1.5" />
@@ -733,10 +829,11 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
               <div key={index} className="flex gap-2 items-start">
                 <input
                   value={integration}
+                  aria-label={`Integration ${index + 1}`}
                   onChange={(e) => {
                     const current = [...form.getValues('integrations')]
                     current[index] = e.target.value
-                    form.setValue('integrations', current)
+                    form.setValue('integrations', current, { shouldDirty: true })
                   }}
                   placeholder="e.g. Follow Up Boss, HubSpot, Calendly"
                   className="adm-input flex-1 min-w-0"
@@ -749,7 +846,7 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
                   onClick={() => {
                     const current = [...form.getValues('integrations')]
                     current.splice(index, 1)
-                    form.setValue('integrations', current)
+                    form.setValue('integrations', current, { shouldDirty: true })
                   }}
                   className="text-adm-danger-text hover:bg-adm-danger-bg hover:border-adm-danger-border shrink-0"
                 >

@@ -130,6 +130,7 @@ export function BlogList({
           <Search className="w-4 h-4 text-adm-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="search"
+            aria-label="Search blog posts"
             value={searchQuery}
             onChange={(e) => {
               setSearchQuery(e.target.value)

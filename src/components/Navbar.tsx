@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Menu, X } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
-import { AnimatePresence, motion } from 'framer-motion';
 import { sanitizeHref } from '@/lib/url';
 
 export default function Navbar({
@@ -46,8 +45,8 @@ export default function Navbar({
   };
 
   return (
-    <nav className="sticky top-0 z-50 w-full border-b border-black/10 dark:border-white/10 bg-white/85 dark:bg-black/85 backdrop-blur-md transition-colors duration-300">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-[1400px]">
+    <header className="sticky top-0 z-50 w-full border-b border-black/10 dark:border-white/10 bg-white/85 dark:bg-black/85 backdrop-blur-md transition-colors duration-300">
+      <nav aria-label="Primary" className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-[1400px]">
         <div className="flex h-16 items-center justify-between gap-4">
           <div className="flex-shrink-0">
             <Link
@@ -70,8 +69,8 @@ export default function Navbar({
                     aria-current={active ? 'page' : undefined}
                     className={`transition-colors duration-200 text-sm font-medium whitespace-nowrap ${
                       active
-                        ? 'text-blue-600 dark:text-blue-400 font-semibold'
-                        : 'text-gray-600 dark:text-gray-300 hover:text-black dark:hover:text-white'
+                        ? 'text-blue-700 dark:text-blue-400 font-semibold'
+                        : 'text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white'
                     }`}
                   >
                     {link.label}
@@ -99,11 +98,11 @@ export default function Navbar({
             <button
               type="button"
               onClick={toggleMenu}
-              className="inline-flex items-center justify-center p-2 rounded-md text-gray-600 dark:text-gray-300 hover:text-gray-900 hover:bg-gray-100 dark:hover:bg-gray-800 dark:hover:text-white focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500"
-              aria-label="Toggle navigation menu"
+              className="inline-flex items-center justify-center p-2.5 min-h-[44px] min-w-[44px] rounded-md text-gray-700 dark:text-gray-300 hover:text-gray-900 hover:bg-gray-100 dark:hover:bg-gray-800 dark:hover:text-white focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500"
+              aria-label={isOpen ? "Close navigation menu" : "Open navigation menu"}
               aria-expanded={isOpen}
+              aria-controls="mobile-nav-menu"
             >
-              <span className="sr-only">Open main menu</span>
               {isOpen ? (
                 <X className="block h-6 w-6" aria-hidden="true" />
               ) : (
@@ -112,51 +111,47 @@ export default function Navbar({
             </button>
           </div>
         </div>
-      </div>
+      </nav>
 
       {/* Mobile & Tablet drawer */}
-      <AnimatePresence>
-        {isOpen && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            className="lg:hidden overflow-hidden border-t border-black/10 dark:border-white/10"
-          >
-            <div className="px-2 pt-2 pb-3 space-y-1 sm:px-3 bg-white dark:bg-black">
-              {navLinks.map((link) => {
-                const active = isActiveLink(link.href);
-                return (
-                  <Link
-                    key={link.href}
-                    href={link.href}
-                    onClick={() => setIsOpen(false)}
-                    aria-current={active ? 'page' : undefined}
-                    className={`block px-3 py-2 rounded-md text-base font-medium ${
-                      active
-                        ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400 font-semibold'
-                        : 'text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800'
-                    }`}
-                  >
-                    {link.label}
-                  </Link>
-                );
-              })}
-              <div className="px-3 py-4">
+      {isOpen && (
+        <div
+          id="mobile-nav-menu"
+          className="lg:hidden overflow-hidden border-t border-black/10 dark:border-white/10"
+        >
+          <div className="px-2 pt-2 pb-3 space-y-1 sm:px-3 bg-white dark:bg-black">
+            {navLinks.map((link) => {
+              const active = isActiveLink(link.href);
+              return (
                 <Link
-                  href={safeConsultationLink}
-                  target={isExternalConsult ? "_blank" : undefined}
-                  rel={isExternalConsult ? "noopener noreferrer" : undefined}
+                  key={link.href}
+                  href={link.href}
                   onClick={() => setIsOpen(false)}
-                  className="w-full flex items-center justify-center px-4 py-3 border border-transparent text-base font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700"
+                  aria-current={active ? 'page' : undefined}
+                  className={`block px-3 py-2.5 rounded-md text-base font-medium ${
+                    active
+                      ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400 font-semibold'
+                      : 'text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800'
+                  }`}
                 >
-                  Book Consultation
+                  {link.label}
                 </Link>
-              </div>
+              );
+            })}
+            <div className="px-3 py-4">
+              <Link
+                href={safeConsultationLink}
+                target={isExternalConsult ? "_blank" : undefined}
+                rel={isExternalConsult ? "noopener noreferrer" : undefined}
+                onClick={() => setIsOpen(false)}
+                className="w-full flex items-center justify-center px-4 py-3 border border-transparent text-base font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700"
+              >
+                Book Consultation
+              </Link>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </nav>
+          </div>
+        </div>
+      )}
+    </header>
   );
 }

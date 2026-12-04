@@ -128,6 +128,7 @@ export function AdminImageUpload({
         <div className="flex flex-wrap items-center gap-2">
           <input
             type="text"
+            aria-label={label ? `${label} URL` : 'Image URL'}
             value={value || ''}
             onChange={(e) => {
               setUploadError(null)
@@ -136,13 +137,13 @@ export function AdminImageUpload({
             placeholder={placeholderUrl}
             className="adm-input flex-1 min-w-[200px]"
           />
-          <label className="cursor-pointer inline-flex items-center justify-center gap-2 rounded-lg border border-adm-border bg-adm-surface-2 px-3.5 py-2 text-sm font-medium text-adm-text transition-colors hover:bg-adm-border/60 shrink-0">
+          <label className="relative cursor-pointer inline-flex items-center justify-center gap-2 rounded-lg border border-adm-border bg-adm-surface-2 px-3.5 py-2 text-sm font-medium text-adm-text transition-colors hover:bg-adm-border/60 focus-within:ring-2 focus-within:ring-adm-accent shrink-0">
             <UploadCloud className="h-4 w-4" />
             <span>{isUploading ? 'Uploading...' : 'Upload'}</span>
             <input
               type="file"
-              accept="image/*"
-              className="hidden"
+              accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+              className="sr-only"
               onChange={handleFileChange}
               disabled={isUploading}
             />
@@ -222,13 +223,13 @@ export function AdminImageUpload({
                 {trimmedValue}
               </span>
               <div className="flex items-center gap-2 shrink-0">
-                <label className="cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-lg border border-adm-border bg-adm-surface px-3 py-1.5 font-medium text-adm-text transition-colors hover:bg-adm-surface-2">
+                <label className="relative cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-lg border border-adm-border bg-adm-surface px-3 py-1.5 font-medium text-adm-text transition-colors hover:bg-adm-surface-2 focus-within:ring-2 focus-within:ring-adm-accent">
                   <UploadCloud className="h-3.5 w-3.5" />
                   <span>{isUploading ? 'Uploading...' : 'Replace'}</span>
                   <input
                     type="file"
-                    accept="image/*"
-                    className="hidden"
+                    accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+                    className="sr-only"
                     onChange={handleFileChange}
                     disabled={isUploading}
                   />
@@ -253,7 +254,7 @@ export function AdminImageUpload({
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
-            className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors ${
+            className={`relative flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors focus-within:ring-2 focus-within:ring-adm-accent ${
               isDragging
                 ? 'border-adm-accent bg-adm-accent-soft/50'
                 : 'border-adm-border bg-adm-surface-2/40 hover:border-adm-accent/60 hover:bg-adm-surface-2'
@@ -272,8 +273,8 @@ export function AdminImageUpload({
             <span className="adm-hint mt-1">{hint}</span>
             <input
               type="file"
-              accept="image/*"
-              className="hidden"
+              accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+              className="sr-only"
               onChange={handleFileChange}
               disabled={isUploading}
             />

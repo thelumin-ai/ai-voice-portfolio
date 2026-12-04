@@ -1,5 +1,6 @@
 -- ============================================================================
--- Security & Data Integrity Hardening Migration (Run in Supabase SQL Editor)
+-- LEGACY v1 Security Migration — SUPERSEDED by supabase-security-hardening-v2.sql
+-- Run src/lib/supabase-security-hardening-v2.sql in Supabase SQL Editor instead.
 -- ============================================================================
 
 -- 1. Add missing write RLS policies for portfolio_projects so authenticated
@@ -17,18 +18,31 @@ CREATE POLICY "Allow authenticated update portfolio_projects"
 CREATE POLICY "Allow authenticated delete portfolio_projects"
   ON public.portfolio_projects FOR DELETE TO authenticated USING (true);
 
--- 2. Restrict public read on site_settings so private API keys and webhook URLs
---    are NEVER readable by the anon key via PostgREST.
+-- 2. Restrict public read on site_settings using a strict ALLOWLIST so private
+--    API keys, webhooks, and future secret keys are NEVER readable by anon.
 DROP POLICY IF EXISTS "Allow public read site_settings" ON public.site_settings;
+DROP POLICY IF EXISTS "Allow public read non-secret site_settings" ON public.site_settings;
 
 CREATE POLICY "Allow public read non-secret site_settings"
-  ON public.site_settings FOR SELECT
+  ON public.site_settings FOR SELECT TO anon
   USING (
-    setting_key NOT IN (
-      'openai_api_key',
-      'anthropic_api_key',
-      'gemini_api_key',
-      'webhooks'
+    setting_key IN (
+      'contact_email',
+      'footer_text',
+      'admin_brand_name',
+      'admin_brand_subtitle',
+      'admin_logo_url',
+      'social_links',
+      'profile_image_url',
+      'consultation_provider',
+      'consultation_link_upwork',
+      'consultation_link_fiverr',
+      'consultation_link_calendly',
+      'vapi_public_key',
+      'hero_content',
+      'about_content',
+      'problem_content',
+      'playground_app_icons'
     )
   );
 

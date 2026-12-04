@@ -412,9 +412,11 @@ export default function WebhookManager({ initialWebhooks }: WebhookManagerProps)
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                       type="button"
+                      role="switch"
+                      aria-checked={webhook.is_active}
                       onClick={() => handleToggleWebhook(webhook.id)}
                       className="text-adm-muted hover:text-adm-text transition-colors"
-                      aria-label={webhook.is_active ? 'Disable webhook' : 'Enable webhook'}
+                      aria-label={webhook.is_active ? `Disable ${webhook.name}` : `Enable ${webhook.name}`}
                       title={webhook.is_active ? 'Disable webhook' : 'Enable webhook'}
                     >
                       {webhook.is_active ? (

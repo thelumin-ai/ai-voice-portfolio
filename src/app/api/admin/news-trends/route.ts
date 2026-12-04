@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server'
 import { requireAdmin } from '@/lib/auth/admin'
+import { verifySameOriginRequest } from '@/lib/server/csrf'
+import { checkRateLimitAsync } from '@/lib/server/rateLimit'
+import { safeFetchPublicHttps } from '@/lib/server/safeFetch'
 import {
   CURATED_NEWS_FEEDS,
   buildGoogleNewsSearchRssUrl,
@@ -22,37 +25,31 @@ async function fetchRssFeed(target: FeedTarget): Promise<{ items: NewsFeedItem[]
   }
 
   try {
-    const res = await fetch(target.url, {
+    const { response, text, finalUrl } = await safeFetchPublicHttps(target.url, {
       headers: {
         'User-Agent': 'AbimbolaAI-EditorialStudio/1.0 (+https://abimbola-ai-portfolio.vercel.app)',
         Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.5',
       },
-      redirect: 'follow',
-      signal: AbortSignal.timeout(7_500),
-      cache: 'no-store',
+      timeoutMs: 7_500,
+      maxBytes: MAX_XML_BYTES,
+      allowRedirects: true,
     })
 
-    if (!res.ok) {
-      return { items: [], error: `${target.name} returned HTTP ${res.status}` }
+    if (!response.ok) {
+      return { items: [], error: `${target.name} returned HTTP ${response.status}` }
     }
 
-    // Re-check final URL after redirects for SSRF defense
-    if (res.url && !isSafePublicFeedUrl(res.url)) {
+    if (finalUrl && !isSafePublicFeedUrl(finalUrl)) {
       return { items: [], error: `Blocked redirected feed URL for ${target.name}` }
     }
 
-    const contentLength = Number(res.headers.get('content-length') || 0)
-    if (contentLength > MAX_XML_BYTES) {
-      return { items: [], error: `${target.name} feed exceeds maximum size` }
-    }
-
-    const xml = (await res.text()).slice(0, MAX_XML_BYTES)
-    const items = parseRssOrAtomXml(xml, target.name)
+    const items = parseRssOrAtomXml(text, target.name)
     return { items }
   } catch (err) {
+    console.warn(`Feed fetch failed for ${target.name}:`, err instanceof Error ? err.message : err)
     return {
       items: [],
-      error: `${target.name}: ${err instanceof Error ? err.message : 'Fetch failed'}`,
+      error: `${target.name}: Feed could not be loaded`,
     }
   }
 }
@@ -100,9 +97,22 @@ async function fetchHackerNewsStories(query: string): Promise<NewsFeedItem[]> {
 
 export async function POST(req: Request) {
   try {
+    const originCheck = verifySameOriginRequest(req)
+    if (!originCheck.ok) {
+      return NextResponse.json({ error: originCheck.error }, { status: 403 })
+    }
+
     const auth = await requireAdmin()
-    if (auth.error) {
+    if (auth.error || !auth.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const rl = await checkRateLimitAsync(`admin-news-trends:${auth.user.id}`, 30, 15 * 60_000)
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Too many news refresh requests. Please wait a few minutes.' },
+        { status: 429 }
+      )
     }
 
     const body = await req.json().catch(() => ({}))
@@ -205,7 +215,7 @@ export async function POST(req: Request) {
   } catch (error) {
     console.error('Error fetching news trends:', error)
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed to fetch news trends' },
+      { error: 'Failed to fetch news trends' },
       { status: 500 }
     )
   }

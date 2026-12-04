@@ -140,11 +140,12 @@ export function TestimonialForm({ initialData }: TestimonialFormProps) {
                     <button
                       key={star}
                       type="button"
+                      role="radio"
+                      aria-checked={currentRating === star}
                       onClick={() =>
                         form.setValue('rating', star, { shouldValidate: true, shouldDirty: true })
                       }
                       aria-label={`${star} star${star > 1 ? 's' : ''}`}
-                      aria-pressed={currentRating === star}
                       className="p-1 rounded hover:scale-110 transition-transform"
                     >
                       <Star

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { requireAdmin } from '@/lib/auth/admin'
+import { checkRateLimitAsync } from '@/lib/server/rateLimit'
 import { getServerApiKeys } from '@/lib/server/secrets'
 import {
   CURATED_AI_MODELS,
@@ -47,8 +48,11 @@ async function fetchGeminiModels(
   apiKey: string
 ): Promise<Array<{ id: string; displayName?: string }>> {
   const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}&pageSize=100`,
-    { signal: AbortSignal.timeout(6_000) }
+    'https://generativelanguage.googleapis.com/v1beta/models?pageSize=100',
+    {
+      headers: { 'x-goog-api-key': apiKey },
+      signal: AbortSignal.timeout(6_000),
+    }
   )
   if (!res.ok) return []
   const json = await res.json().catch(() => ({}))
@@ -88,8 +92,13 @@ async function fetchOpenRouterModels(
 export async function GET(req: Request) {
   try {
     const auth = await requireAdmin()
-    if (auth.error) {
+    if (auth.error || !auth.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const rl = await checkRateLimitAsync(`admin-ai-models:${auth.user.id}`, 30, 15 * 60_000)
+    if (!rl.allowed) {
+      return NextResponse.json({ error: 'Rate limit exceeded. Try again shortly.' }, { status: 429 })
     }
 
     const url = new URL(req.url)
@@ -142,7 +151,7 @@ export async function GET(req: Request) {
   } catch (error) {
     console.error('Error loading AI models:', error)
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed to load AI models' },
+      { error: 'Failed to load AI models' },
       { status: 500 }
     )
   }

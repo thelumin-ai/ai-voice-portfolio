@@ -1,34 +1,96 @@
-import { getPublishedUseCases } from '@/app/admin/(protected)/use-cases/actions'
+import {
+  getHiddenUseCaseSlugs,
+  getPublishedUseCases,
+} from '@/app/admin/(protected)/use-cases/actions'
+import { getSeoSettings } from '@/app/admin/(protected)/seo/actions'
 import Link from 'next/link'
 import Image from 'next/image'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, ChevronRight } from 'lucide-react'
 import { DynamicLucideIcon } from '@/components/DynamicLucideIcon'
 import { mergePublishedUseCases } from '@/lib/useCasesData'
 import { isSafeHttpUrl } from '@/lib/url'
+import { buildPageMetadata } from '@/lib/seo/metadata'
+import { getSiteUrl } from '@/lib/seo/site'
+import { serializeJsonLd } from '@/lib/seo/jsonLd'
 
-export const dynamic = 'force-dynamic'
+export const revalidate = 300
 
-export const metadata = {
-  title: 'AI Voice Agent Use Cases & Industry Deployments | Abimbola.AI',
-  description:
-    'Explore dedicated AI voice agent architectures across Real Estate, Solar, Home Services, Consulting, Finance, Customer Support, Outbound Sales, IVR 2.0, Scheduling, CRM Sync, Multi-Language, and Custom Analytics.',
-  alternates: { canonical: '/use-cases' },
+export async function generateMetadata() {
+  try {
+    const { data: settings } = await getSeoSettings()
+    const seo = settings?.find((s: { page_path?: string }) => s.page_path === '/use-cases')
+    if (seo) {
+      return buildPageMetadata({
+        title: seo.title || 'AI Voice Agent Use Cases & Industry Deployments | Abimbola.AI',
+        description:
+          seo.description ||
+          'Explore dedicated AI voice agent architectures across Real Estate, Solar, Home Services, Consulting, Finance, Support, Sales, IVR 2.0, and CRM Sync.',
+        canonicalPath: '/use-cases',
+        keywords: seo.keywords,
+        ogImageUrl: seo.og_image_url,
+      })
+    }
+  } catch (error) {
+    console.error('Error generating metadata for use-cases page:', error)
+  }
+
+  return buildPageMetadata({
+    title: 'AI Voice Agent Use Cases & Industry Deployments | Abimbola.AI',
+    description:
+      'Explore dedicated AI voice agent architectures across Real Estate, Solar, Home Services, Consulting, Finance, Support, Sales, IVR 2.0, and CRM Sync.',
+    canonicalPath: '/use-cases',
+  })
 }
 
 export default async function UseCasesIndexPage() {
-  let dbData = null
-  try {
-    const { data } = await getPublishedUseCases()
-    dbData = data
-  } catch (error) {
-    console.error('Failed to fetch use cases:', error)
+  const [useCasesRes, hiddenSlugs] = await Promise.all([
+    getPublishedUseCases().catch(() => ({ data: null })),
+    getHiddenUseCaseSlugs().catch(() => new Set<string>()),
+  ])
+
+  const useCases = mergePublishedUseCases(useCasesRes?.data ?? null, hiddenSlugs)
+  const siteUrl = getSiteUrl()
+
+  const useCasesJsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'CollectionPage',
+        name: 'AI Voice Agent Use Cases & Industry Deployments',
+        description:
+          'Dedicated AI voice agent architectures, qualification logic, and CRM integrations by industry.',
+        url: `${siteUrl}/use-cases`,
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: siteUrl },
+          { '@type': 'ListItem', position: 2, name: 'Use Cases', item: `${siteUrl}/use-cases` },
+        ],
+      },
+    ],
   }
 
-  const useCases = mergePublishedUseCases(dbData)
-
   return (
-    <div className="bg-white dark:bg-black min-h-screen pt-16 pb-20 transition-colors duration-300 overflow-x-clip">
+    <div className="bg-white dark:bg-black min-h-screen pt-12 pb-20 transition-colors duration-300 overflow-x-clip">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(useCasesJsonLd) }}
+      />
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-[1360px]">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex items-center text-sm text-gray-600 dark:text-gray-400 mb-8"
+        >
+          <Link href="/" className="hover:text-black dark:hover:text-white transition-colors">
+            Home
+          </Link>
+          <ChevronRight className="h-4 w-4 mx-2" aria-hidden="true" />
+          <span className="text-black dark:text-white bg-black/5 dark:bg-white/10 px-2 py-1 rounded">
+            Use Cases
+          </span>
+        </nav>
+
         {/* Hero Header */}
         <div className="max-w-3xl mb-16">
           <div className="relative">
@@ -58,7 +120,7 @@ export default async function UseCasesIndexPage() {
               <Link
                 key={useCase.industry_slug}
                 href={`/use-cases/${useCase.industry_slug}`}
-                className="group rounded-3xl border border-black/10 dark:border-white/10 bg-gray-50/70 dark:bg-zinc-950 overflow-hidden flex flex-col hover:border-blue-500/50 hover:shadow-2xl transition-all duration-300"
+                className="group rounded-3xl border border-black/10 dark:border-white/10 bg-gray-50/70 dark:bg-zinc-950 overflow-hidden flex flex-col hover:border-blue-500/50 hover:shadow-2xl transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
               >
                 <div className="relative h-52 w-full overflow-hidden bg-zinc-900">
                   <Image
@@ -71,11 +133,11 @@ export default async function UseCasesIndexPage() {
                   <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
 
                   <div className="absolute top-4 left-4 right-4 flex items-center justify-between gap-2">
-                    <span className="rounded-full bg-black/60 backdrop-blur-md border border-white/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-200">
+                    <span className="rounded-full bg-black/70 backdrop-blur-md border border-white/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-100">
                       {useCase.categoryTag}
                     </span>
                     {topStat && (
-                      <span className="rounded-full bg-blue-600/90 backdrop-blur-md px-2.5 py-1 text-xs font-bold text-white">
+                      <span className="rounded-full bg-blue-600/95 backdrop-blur-md px-2.5 py-1 text-xs font-bold text-white">
                         {topStat.stat}
                       </span>
                     )}
@@ -95,7 +157,7 @@ export default async function UseCasesIndexPage() {
 
                 <div className="p-6 flex-1 flex flex-col justify-between space-y-4">
                   <div className="space-y-2">
-                    <h3 className="text-base font-bold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-2">
+                    <h3 className="text-base font-bold text-gray-900 dark:text-white group-hover:text-blue-700 dark:group-hover:text-blue-400 transition-colors line-clamp-2">
                       {useCase.headline}
                     </h3>
                     <p className="text-sm text-gray-600 dark:text-zinc-400 line-clamp-3 leading-relaxed">
@@ -103,9 +165,9 @@ export default async function UseCasesIndexPage() {
                     </p>
                   </div>
 
-                  <div className="pt-3 border-t border-black/5 dark:border-white/10 flex items-center justify-between text-xs font-bold text-blue-600 dark:text-blue-400">
+                  <div className="pt-3 border-t border-black/5 dark:border-white/10 flex items-center justify-between text-xs font-bold text-blue-700 dark:text-blue-400">
                     <span>Explore {useCase.name} Architecture</span>
-                    <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
+                    <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" aria-hidden="true" />
                   </div>
                 </div>
               </Link>

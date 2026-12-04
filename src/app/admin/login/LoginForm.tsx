@@ -24,15 +24,28 @@ export function LoginForm({ branding }: { branding: AdminBranding }) {
   const handleSubmit = async (formData: FormData) => {
     setIsPending(true)
     setError(null)
-    const result = await login(formData)
-    if (result?.error) {
-      setError(result.error)
+    try {
+      const result = await login(formData)
+      if (result?.error) {
+        setError(result.error)
+        setIsPending(false)
+      }
+    } catch (err: unknown) {
+      if (
+        err &&
+        typeof err === 'object' &&
+        'digest' in err &&
+        String((err as { digest?: unknown }).digest).startsWith('NEXT_REDIRECT')
+      ) {
+        throw err
+      }
+      setError('Unable to sign in right now. Please try again.')
       setIsPending(false)
     }
   }
 
   return (
-    <div
+    <main
       className="admin-root min-h-screen bg-adm-bg text-adm-text flex flex-col justify-center px-4 py-12 sm:px-6 lg:px-8"
       data-mode={preferences.mode}
       data-accent={preferences.accent}
@@ -129,6 +142,6 @@ export function LoginForm({ branding }: { branding: AdminBranding }) {
           </Link>
         </div>
       </div>
-    </div>
+    </main>
   )
 }

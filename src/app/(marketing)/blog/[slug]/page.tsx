@@ -1,4 +1,4 @@
-import { getBlogPostBySlug } from "@/app/admin/(protected)/blog/actions"
+import { getBlogPostBySlug, getPublishedBlogIndex } from "@/app/admin/(protected)/blog/actions"
 import Link from "next/link"
 import Image from "next/image"
 import { Calendar, User, ArrowLeft } from "lucide-react"
@@ -7,9 +7,22 @@ import { notFound } from "next/navigation"
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { serializeJsonLd } from "@/lib/seo/jsonLd"
+import { buildPageMetadata } from "@/lib/seo/metadata"
+import { getSiteUrl } from "@/lib/seo/site"
 import { isSafeHttpUrl } from "@/lib/url"
 
 export const revalidate = 3600
+
+export async function generateStaticParams() {
+    try {
+        const { data: posts } = await getPublishedBlogIndex()
+        return (posts || [])
+            .filter((p) => typeof p.slug === 'string' && p.slug.trim())
+            .map((p) => ({ slug: p.slug }))
+    } catch {
+        return []
+    }
+}
 
 function formatSafeLongDate(raw?: string | null): string {
     if (!raw) return '';
@@ -28,20 +41,24 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     const resolvedParams = await params
     const { data: post } = await getBlogPostBySlug(resolvedParams.slug)
 
-    if (!post) return { title: 'Post Not Found' }
+    if (!post) {
+        return buildPageMetadata({
+            title: 'Post Not Found | Abimbola.AI',
+            description: 'The requested article could not be found.',
+            canonicalPath: `/blog/${resolvedParams.slug}`,
+            noIndex: true,
+        })
+    }
 
-    const cleanDesc = (post.excerpt || '').replace(/[`*_~#>]+/g, '').trim()
+    const cleanDesc = (post.excerpt || '').replace(/[`*_~#>]+/g, '').trim() || post.title
 
-    return {
+    return buildPageMetadata({
         title: `${post.title} | Abimbola.AI`,
         description: cleanDesc,
-        alternates: { canonical: `/blog/${resolvedParams.slug}` },
-        openGraph: {
-            title: post.title,
-            description: cleanDesc,
-            ...(isSafeImage(post.cover_image_url) ? { images: [post.cover_image_url!] } : {}),
-        },
-    }
+        canonicalPath: `/blog/${resolvedParams.slug}`,
+        ogImageUrl: isSafeImage(post.cover_image_url) ? post.cover_image_url : null,
+        ogType: 'article',
+    })
 }
 
 export default async function BlogPostPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -53,23 +70,35 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
     }
 
     const dateStr = post.published_at || post.created_at;
+    const modifiedStr = post.updated_at || dateStr;
     const formattedDate = formatSafeLongDate(dateStr);
     const hasSafeCover = isSafeImage(post.cover_image_url);
-    const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://abimbola-ai-portfolio.vercel.app').replace(/\/+$/, '');
+    const siteUrl = getSiteUrl();
     const postUrl = `${siteUrl}/blog/${resolvedParams.slug}`;
     const blogStructuredData = {
         '@context': 'https://schema.org',
         '@graph': [
             {
                 '@type': 'BlogPosting',
+                mainEntityOfPage: {
+                    '@type': 'WebPage',
+                    '@id': postUrl,
+                },
                 headline: post.title,
-                description: post.excerpt || '',
+                description: (post.excerpt || '').replace(/[`*_~#>]+/g, '').trim(),
                 url: postUrl,
                 ...(dateStr ? { datePublished: dateStr } : {}),
-                ...(post.cover_image_url ? { image: post.cover_image_url } : {}),
+                ...(modifiedStr ? { dateModified: modifiedStr } : {}),
+                image: hasSafeCover ? post.cover_image_url : `${siteUrl}/og-image.png`,
                 author: {
                     '@type': 'Person',
                     name: post.author || 'Abimbola Akinsanmi',
+                    url: siteUrl,
+                },
+                publisher: {
+                    '@type': 'Person',
+                    name: 'Abimbola Akinsanmi',
+                    url: siteUrl,
                 },
             },
             {
@@ -91,8 +120,8 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
             />
             <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-3xl">
 
-                <Link href="/blog" className="inline-flex items-center text-sm text-gray-500 hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-400 mb-8 transition-colors">
-                    <ArrowLeft className="w-4 h-4 mr-2" /> Back to Blog
+                <Link href="/blog" className="inline-flex items-center text-sm text-gray-600 hover:text-blue-700 dark:text-gray-400 dark:hover:text-blue-400 mb-8 transition-colors">
+                    <ArrowLeft className="w-4 h-4 mr-2" aria-hidden="true" /> Back to Blog
                 </Link>
 
                 <article>
@@ -101,14 +130,14 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                             {post.title}
                         </h1>
 
-                        <div className="flex flex-wrap items-center justify-center gap-6 text-sm text-gray-500 dark:text-gray-400">
+                        <div className="flex flex-wrap items-center justify-center gap-6 text-sm text-gray-600 dark:text-gray-400">
                             <div className="flex items-center">
-                                <User className="w-4 h-4 mr-2" />
-                                {post.author}
+                                <User className="w-4 h-4 mr-2" aria-hidden="true" />
+                                {post.author || 'Abimbola Akinsanmi'}
                             </div>
                             {formattedDate && (
                                 <div className="flex items-center">
-                                    <Calendar className="w-4 h-4 mr-2" />
+                                    <Calendar className="w-4 h-4 mr-2" aria-hidden="true" />
                                     {formattedDate}
                                 </div>
                             )}
@@ -128,10 +157,12 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                         </div>
                     )}
 
-                    <div className="prose prose-lg dark:prose-invert prose-blue max-w-none prose-headings:font-bold prose-a:text-blue-600 dark:prose-a:text-blue-400 hover:prose-a:text-blue-500 prose-pre:overflow-x-auto transition-colors">
+                    <div className="prose prose-lg dark:prose-invert prose-blue max-w-none prose-headings:font-bold prose-a:text-blue-700 dark:prose-a:text-blue-400 hover:prose-a:text-blue-600 prose-pre:overflow-x-auto transition-colors">
                         <ReactMarkdown
                             remarkPlugins={[remarkGfm]}
                             components={{
+                                // Demote markdown H1 headings inside article body to H2 so the page strictly maintains a single H1
+                                h1: ({ children, ...props }) => <h2 {...props}>{children}</h2>,
                                 table: (props) => (
                                     <div className="overflow-x-auto my-6">
                                         <table {...props} />

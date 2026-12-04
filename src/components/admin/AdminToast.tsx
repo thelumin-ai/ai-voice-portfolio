@@ -1,6 +1,14 @@
 'use client'
 
-import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react'
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react'
 
 type ToastTone = 'success' | 'error' | 'info'
@@ -51,6 +59,14 @@ export function AdminToastProvider({ children }: { children: React.ReactNode }) 
     []
   )
 
+  useEffect(() => {
+    const activeTimers = timersRef.current
+    return () => {
+      activeTimers.forEach((timer) => clearTimeout(timer))
+      activeTimers.clear()
+    }
+  }, [])
+
   const api = useMemo<AdminToastContextValue>(
     () => ({
       success: (message: string) => push('success', message),
@@ -63,40 +79,39 @@ export function AdminToastProvider({ children }: { children: React.ReactNode }) 
   return (
     <AdminToastContext.Provider value={api}>
       {children}
-      {toasts.length > 0 && (
-        <div
-          aria-live="polite"
-          aria-label="Notifications"
-          className="fixed bottom-4 right-4 z-[60] flex w-full max-w-sm flex-col gap-2 px-4 sm:px-0 pointer-events-none"
-        >
-          {toasts.map((toast) => {
-            const Icon =
-              toast.tone === 'success'
-                ? CheckCircle2
-                : toast.tone === 'error'
-                ? AlertCircle
-                : Info
-            return (
-              <div
-                key={toast.id}
-                role="status"
-                className={`pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-lg backdrop-blur-md ${toneClasses[toast.tone]}`}
+      <div
+        aria-live="polite"
+        aria-atomic="false"
+        aria-label="Notifications"
+        className="fixed bottom-4 right-4 z-[60] flex w-full max-w-sm flex-col gap-2 px-4 sm:px-0 pointer-events-none"
+      >
+        {toasts.map((toast) => {
+          const Icon =
+            toast.tone === 'success'
+              ? CheckCircle2
+              : toast.tone === 'error'
+              ? AlertCircle
+              : Info
+          return (
+            <div
+              key={toast.id}
+              role="status"
+              className={`pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-lg backdrop-blur-md ${toneClasses[toast.tone]}`}
+            >
+              <Icon className="mt-0.5 h-4 w-4 shrink-0" />
+              <p className="flex-1 font-medium leading-snug">{toast.message}</p>
+              <button
+                type="button"
+                onClick={() => dismiss(toast.id)}
+                aria-label="Dismiss notification"
+                className="shrink-0 rounded-md p-0.5 opacity-75 transition-opacity hover:opacity-100"
               >
-                <Icon className="mt-0.5 h-4 w-4 shrink-0" />
-                <p className="flex-1 font-medium leading-snug">{toast.message}</p>
-                <button
-                  type="button"
-                  onClick={() => dismiss(toast.id)}
-                  aria-label="Dismiss notification"
-                  className="shrink-0 rounded-md p-0.5 opacity-75 transition-opacity hover:opacity-100"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            )
-          })}
-        </div>
-      )}
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )
+        })}
+      </div>
     </AdminToastContext.Provider>
   )
 }

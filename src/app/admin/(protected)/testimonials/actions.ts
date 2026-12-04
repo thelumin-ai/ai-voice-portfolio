@@ -2,6 +2,7 @@
 
 import { createPublicClient } from '@/lib/supabase/public'
 import { testimonialSchema, TestimonialFormValues } from '@/lib/validations/testimonial'
+import { reorderItemsSchema } from '@/lib/validations/reorder'
 import { requireAdmin } from '@/lib/auth/admin'
 import { deleteStorageFileByUrl } from '@/lib/storage'
 import { revalidatePath } from 'next/cache'
@@ -195,16 +196,24 @@ export async function updateTestimonialOrder(items: { id: string; display_order:
     return { error: 'Unauthorized' }
   }
 
-  for (const item of items) {
-    const { error } = await auth.supabase
-      .from('testimonials')
-      .update({ display_order: item.display_order })
-      .eq('id', item.id)
+  const parsed = reorderItemsSchema.safeParse(items)
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message || 'Invalid reorder payload' }
+  }
 
-    if (error) {
-      console.error('Error updating order:', error)
-      return { error: error.message || 'Failed to update order' }
-    }
+  const results = await Promise.all(
+    parsed.data.map((item) =>
+      auth.supabase!
+        .from('testimonials')
+        .update({ display_order: item.display_order })
+        .eq('id', item.id)
+    )
+  )
+
+  const failed = results.find((r) => r.error)
+  if (failed?.error) {
+    console.error('Error updating order:', failed.error)
+    return { error: failed.error.message || 'Failed to update order' }
   }
 
   revalidatePath('/admin/testimonials')

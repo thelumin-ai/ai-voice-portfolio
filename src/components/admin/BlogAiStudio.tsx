@@ -1,7 +1,9 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 import {
+  AlertTriangle,
   Bot,
   Check,
   ExternalLink,
@@ -19,6 +21,7 @@ import {
   X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useAdminToast } from '@/components/admin/AdminToast'
 import { getErrorMessage } from '@/lib/errors'
 import {
   AI_PROVIDER_LABELS,
@@ -70,7 +73,9 @@ function formatRelativeDate(iso: string): string {
 }
 
 export function BlogAiStudio({ onDraftGenerated, onClose }: BlogAiStudioProps) {
+  const toast = useAdminToast()
   const [activeTab, setActiveTab] = useState<'news' | 'brief'>('news')
+  const newsAbortRef = useRef<AbortController | null>(null)
 
   // Provider & Model State
   const [provider, setProvider] = useState<AiProviderId>('openai')
@@ -82,6 +87,7 @@ export function BlogAiStudio({ onDraftGenerated, onClose }: BlogAiStudioProps) {
     gemini: false,
     openrouter: false,
   })
+  const [modelsLoaded, setModelsLoaded] = useState(false)
   const [model, setModel] = useState<string>(getDefaultModelForProvider('openai'))
   const [useCustomModel, setUseCustomModel] = useState(false)
   const [customModelId, setCustomModelId] = useState('')
@@ -142,6 +148,7 @@ export function BlogAiStudio({ onDraftGenerated, onClose }: BlogAiStudioProps) {
       }
       if (data?.configuredProviders) {
         setConfiguredProviders(data.configuredProviders)
+        setModelsLoaded(true)
         // Auto-select first configured provider if current provider isn't configured
         setProvider((prev) => {
           if (data.configuredProviders[prev]) return prev
@@ -165,12 +172,16 @@ export function BlogAiStudio({ onDraftGenerated, onClose }: BlogAiStudioProps) {
 
   const fetchNews = useCallback(
     async (opts?: { category?: string; query?: string; timeframe?: '24h' | '7d' | '30d'; feeds?: CustomRssFeed[] }) => {
+      newsAbortRef.current?.abort()
+      const controller = new AbortController()
+      newsAbortRef.current = controller
       setIsLoadingNews(true)
       setNewsError(null)
       try {
         const res = await fetch('/api/admin/news-trends', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
           body: JSON.stringify({
             category: opts?.category ?? newsCategory,
             query: opts?.query ?? newsQuery,
@@ -182,20 +193,31 @@ export function BlogAiStudio({ onDraftGenerated, onClose }: BlogAiStudioProps) {
         if (!res.ok) {
           throw new Error(data.error || 'Failed to fetch recent news')
         }
+        if (controller.signal.aborted) return
         setNewsItems(Array.isArray(data.items) ? data.items : [])
         setNewsWarnings(Array.isArray(data.warnings) ? data.warnings : [])
       } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return
+        if (controller.signal.aborted) return
         setNewsError(getErrorMessage(err, 'Failed to load recent news feeds'))
       } finally {
-        setIsLoadingNews(false)
+        if (!controller.signal.aborted) {
+          setIsLoadingNews(false)
+        }
       }
     },
     [newsCategory, newsQuery, newsTimeframe, customFeeds]
   )
 
   useEffect(() => {
-    syncModels(true)
-    fetchNews({ category: 'all', query: '', timeframe: '7d' })
+    const timerId = window.setTimeout(() => {
+      void syncModels(true)
+      void fetchNews({ category: 'all', query: '', timeframe: '7d' })
+    }, 0)
+    return () => {
+      window.clearTimeout(timerId)
+      newsAbortRef.current?.abort()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -207,9 +229,12 @@ export function BlogAiStudio({ onDraftGenerated, onClose }: BlogAiStudioProps) {
   }
 
   const toggleNewsSelection = (item: NewsFeedItem) => {
+    const exists = selectedNews.some((x) => x.link === item.link)
+    if (!exists && selectedNews.length >= 5) {
+      toast.info('Maximum 5 stories selected — replaced the oldest selection.')
+    }
     setSelectedNews((prev) => {
-      const exists = prev.some((x) => x.link === item.link)
-      if (exists) {
+      if (prev.some((x) => x.link === item.link)) {
         return prev.filter((x) => x.link !== item.link)
       }
       if (prev.length >= 5) {
@@ -345,11 +370,31 @@ export function BlogAiStudio({ onDraftGenerated, onClose }: BlogAiStudioProps) {
   }
 
   const providerModels = modelsByProvider[provider] || CURATED_AI_MODELS[provider]
+  const hasAnyConfiguredProvider = Object.values(configuredProviders).some(Boolean)
 
   return (
     <div className="rounded-2xl border border-adm-accent/35 bg-adm-surface shadow-lg overflow-hidden">
       {/* Studio Top Bar: Provider, Latest Model Picker & Live Sync */}
       <div className="border-b border-adm-border bg-adm-accent-soft/60 px-4 py-3.5 space-y-3">
+        {modelsLoaded && !hasAnyConfiguredProvider && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-adm-warn-border bg-adm-warn-bg px-3 py-2 text-xs text-adm-warn-text"
+          >
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>
+                No AI provider API key is configured yet. Add an OpenAI, Anthropic, Gemini, or OpenRouter key to generate drafts.
+              </span>
+            </div>
+            <Link
+              href="/admin/settings#ai-voice-keys"
+              className="font-semibold underline underline-offset-2 shrink-0"
+            >
+              Open Settings →
+            </Link>
+          </div>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <div className="h-8 w-8 rounded-lg bg-adm-accent text-adm-accent-fg flex items-center justify-center shrink-0">
@@ -456,9 +501,11 @@ export function BlogAiStudio({ onDraftGenerated, onClose }: BlogAiStudioProps) {
       </div>
 
       {/* Stage Switcher Tabs */}
-      <div className="flex border-b border-adm-border bg-adm-surface-2/50 px-4">
+      <div role="tablist" aria-label="AI Studio steps" className="flex border-b border-adm-border bg-adm-surface-2/50 px-4">
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'news'}
           onClick={() => setActiveTab('news')}
           className={`flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors ${
             activeTab === 'news'
@@ -476,6 +523,8 @@ export function BlogAiStudio({ onDraftGenerated, onClose }: BlogAiStudioProps) {
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'brief'}
           onClick={() => setActiveTab('brief')}
           className={`flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors ${
             activeTab === 'brief'
@@ -498,6 +547,7 @@ export function BlogAiStudio({ onDraftGenerated, onClose }: BlogAiStudioProps) {
                 <Search className="w-3.5 h-3.5 text-adm-subtle absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
+                  aria-label="Search live news"
                   value={newsQuery}
                   onChange={(e) => setNewsQuery(e.target.value)}
                   onKeyDown={(e) => {
@@ -647,58 +697,56 @@ export function BlogAiStudio({ onDraftGenerated, onClose }: BlogAiStudioProps) {
                   return (
                     <div
                       key={item.id}
-                      onClick={() => toggleNewsSelection(item)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault()
-                          toggleNewsSelection(item)
-                        }
-                      }}
-                      className={`p-3 rounded-xl border transition-all cursor-pointer flex items-start gap-3 ${
+                      className={`p-3 rounded-xl border transition-all flex items-start gap-2 ${
                         isSelected
                           ? 'border-adm-accent bg-adm-accent-soft/60'
                           : 'border-adm-border bg-adm-surface-2/30 hover:bg-adm-surface-2/70'
                       }`}
                     >
-                      <div
-                        className={`mt-0.5 h-4 w-4 rounded border flex items-center justify-center shrink-0 ${
-                          isSelected
-                            ? 'bg-adm-accent border-adm-accent text-adm-accent-fg'
-                            : 'border-adm-border bg-adm-surface'
-                        }`}
+                      <button
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => toggleNewsSelection(item)}
+                        className="flex-1 min-w-0 flex items-start gap-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-adm-accent rounded-lg"
                       >
-                        {isSelected && <Check className="w-3 h-3" />}
-                      </div>
-                      <div className="flex-1 min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-[11px] font-semibold text-adm-accent">
-                            {item.source}
+                        <span
+                          aria-hidden="true"
+                          className={`mt-0.5 h-4 w-4 rounded border flex items-center justify-center shrink-0 ${
+                            isSelected
+                              ? 'bg-adm-accent border-adm-accent text-adm-accent-fg'
+                              : 'border-adm-border bg-adm-surface'
+                          }`}
+                        >
+                          {isSelected && <Check className="w-3 h-3" />}
+                        </span>
+                        <span className="flex-1 min-w-0 space-y-1 block">
+                          <span className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[11px] font-semibold text-adm-accent">
+                              {item.source}
+                            </span>
+                            <span className="text-[11px] text-adm-subtle">
+                              {formatRelativeDate(item.publishedAt)}
+                            </span>
                           </span>
-                          <div className="flex items-center gap-2 text-[11px] text-adm-subtle">
-                            <span>{formatRelativeDate(item.publishedAt)}</span>
-                            <a
-                              href={item.link}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={(e) => e.stopPropagation()}
-                              aria-label={`Read source: ${item.title}`}
-                              className="hover:text-adm-text"
-                            >
-                              <ExternalLink className="w-3 h-3" />
-                            </a>
-                          </div>
-                        </div>
-                        <p className="text-xs font-semibold text-adm-text leading-snug">
-                          {item.title}
-                        </p>
-                        {item.summary && (
-                          <p className="text-[11px] text-adm-muted line-clamp-2 leading-relaxed">
-                            {item.summary}
-                          </p>
-                        )}
-                      </div>
+                          <span className="block text-xs font-semibold text-adm-text leading-snug">
+                            {item.title}
+                          </span>
+                          {item.summary && (
+                            <span className="block text-[11px] text-adm-muted line-clamp-2 leading-relaxed">
+                              {item.summary}
+                            </span>
+                          )}
+                        </span>
+                      </button>
+                      <a
+                        href={item.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Read source: ${item.title}`}
+                        className="p-1.5 rounded-md text-adm-subtle hover:text-adm-text hover:bg-adm-surface transition-colors shrink-0"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
                     </div>
                   )
                 })
@@ -818,10 +866,11 @@ export function BlogAiStudio({ onDraftGenerated, onClose }: BlogAiStudioProps) {
             {/* Editorial Controls ("How to Write On It") */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div className="space-y-1">
-                <label className="text-[11px] font-semibold text-adm-muted">
+                <label htmlFor="ai-studio-format" className="text-[11px] font-semibold text-adm-muted">
                   Format &amp; Angle
                 </label>
                 <select
+                  id="ai-studio-format"
                   value={contentType}
                   onChange={(e) => setContentType(e.target.value)}
                   className="adm-input text-xs py-1.5"
@@ -836,8 +885,11 @@ export function BlogAiStudio({ onDraftGenerated, onClose }: BlogAiStudioProps) {
               </div>
 
               <div className="space-y-1">
-                <label className="text-[11px] font-semibold text-adm-muted">Target Reader</label>
+                <label htmlFor="ai-studio-audience" className="text-[11px] font-semibold text-adm-muted">
+                  Target Reader
+                </label>
                 <select
+                  id="ai-studio-audience"
                   value={audience}
                   onChange={(e) => setAudience(e.target.value)}
                   className="adm-input text-xs py-1.5"
@@ -856,8 +908,11 @@ export function BlogAiStudio({ onDraftGenerated, onClose }: BlogAiStudioProps) {
               </div>
 
               <div className="space-y-1">
-                <label className="text-[11px] font-semibold text-adm-muted">Voice &amp; Tone</label>
+                <label htmlFor="ai-studio-tone" className="text-[11px] font-semibold text-adm-muted">
+                  Voice &amp; Tone
+                </label>
                 <select
+                  id="ai-studio-tone"
                   value={tone}
                   onChange={(e) => setTone(e.target.value)}
                   className="adm-input text-xs py-1.5"
@@ -878,8 +933,11 @@ export function BlogAiStudio({ onDraftGenerated, onClose }: BlogAiStudioProps) {
               </div>
 
               <div className="space-y-1">
-                <label className="text-[11px] font-semibold text-adm-muted">Target Length</label>
+                <label htmlFor="ai-studio-length" className="text-[11px] font-semibold text-adm-muted">
+                  Target Length
+                </label>
                 <select
+                  id="ai-studio-length"
                   value={wordCount}
                   onChange={(e) => setWordCount(e.target.value)}
                   className="adm-input text-xs py-1.5"
@@ -893,10 +951,11 @@ export function BlogAiStudio({ onDraftGenerated, onClose }: BlogAiStudioProps) {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-[11px] font-semibold text-adm-muted">
+                <label htmlFor="ai-studio-keyword" className="text-[11px] font-semibold text-adm-muted">
                   Primary SEO Keyword (Optional)
                 </label>
                 <input
+                  id="ai-studio-keyword"
                   type="text"
                   value={seoKeyword}
                   onChange={(e) => setSeoKeyword(e.target.value)}
@@ -905,10 +964,11 @@ export function BlogAiStudio({ onDraftGenerated, onClose }: BlogAiStudioProps) {
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-[11px] font-semibold text-adm-muted">
+                <label htmlFor="ai-studio-cta" className="text-[11px] font-semibold text-adm-muted">
                   Closing CTA Tie-In
                 </label>
                 <select
+                  id="ai-studio-cta"
                   value={ctaTarget}
                   onChange={(e) =>
                     setCtaTarget(
@@ -926,10 +986,11 @@ export function BlogAiStudio({ onDraftGenerated, onClose }: BlogAiStudioProps) {
             </div>
 
             <div className="space-y-1">
-              <label className="text-[11px] font-semibold text-adm-muted">
+              <label htmlFor="ai-studio-topic" className="text-[11px] font-semibold text-adm-muted">
                 What to Write About &amp; Key Takeaway
               </label>
               <textarea
+                id="ai-studio-topic"
                 value={topicPrompt}
                 onChange={(e) => setTopicPrompt(e.target.value)}
                 rows={3}
@@ -939,10 +1000,11 @@ export function BlogAiStudio({ onDraftGenerated, onClose }: BlogAiStudioProps) {
             </div>
 
             <div className="space-y-1">
-              <label className="text-[11px] font-semibold text-adm-muted">
+              <label htmlFor="ai-studio-outline" className="text-[11px] font-semibold text-adm-muted">
                 Outline / Sections to Cover (Optional)
               </label>
               <textarea
+                id="ai-studio-outline"
                 value={outline}
                 onChange={(e) => setOutline(e.target.value)}
                 rows={3}

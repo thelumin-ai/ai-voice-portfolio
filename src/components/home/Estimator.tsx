@@ -142,24 +142,28 @@ export default function Estimator() {
                 </div>
 
                 {/* Step Indicators */}
-                <div className="flex flex-wrap items-center justify-center mb-10 gap-2">
+                <ol aria-label="Estimator progress" className="flex flex-wrap items-center justify-center mb-10 gap-2">
                     {steps.map((s, i) => (
-                        <div key={s.id} className="flex items-center">
+                        <li
+                            key={s.id}
+                            aria-current={step === s.id ? "step" : undefined}
+                            className="flex items-center"
+                        >
                             <div
                                 className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold border-2 transition-all duration-300
                                     ${step > s.id ? 'bg-blue-600 border-blue-600 text-white' :
-                                    step === s.id ? 'border-blue-600 text-blue-600 dark:text-blue-400 bg-blue-600/10' :
-                                    'border-gray-300 dark:border-zinc-600 text-gray-400'}`}
+                                    step === s.id ? 'border-blue-600 text-blue-700 dark:text-blue-400 bg-blue-600/10' :
+                                    'border-gray-300 dark:border-zinc-600 text-gray-600 dark:text-gray-400'}`}
                             >
-                                {step > s.id ? <CheckCircle2 className="w-4 h-4" /> : s.id}
+                                {step > s.id ? <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> : s.id}
                             </div>
-                            <span className={`hidden sm:block ml-2 text-sm font-medium mr-4 ${step === s.id ? 'text-black dark:text-white' : 'text-gray-400'}`}>
+                            <span className={`hidden sm:block ml-2 text-sm font-medium mr-4 ${step === s.id ? 'text-black dark:text-white' : 'text-gray-600 dark:text-gray-400'}`}>
                                 {s.title}
                             </span>
-                            {i < steps.length - 1 && <ChevronRight className="w-4 h-4 text-gray-300 dark:text-zinc-600 mr-2" />}
-                        </div>
+                            {i < steps.length - 1 && <ChevronRight className="w-4 h-4 text-gray-400 dark:text-zinc-600 mr-2" aria-hidden="true" />}
+                        </li>
                     ))}
-                </div>
+                </ol>
 
                 {/* Card */}
                 <div className="bg-white dark:bg-zinc-900 rounded-3xl shadow-xl border border-black/5 dark:border-white/5 overflow-hidden">
@@ -168,27 +172,29 @@ export default function Estimator() {
                         {step === 1 && (
                             <motion.div key="step1" initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} className="p-6 sm:p-8 md:p-12">
                                 <h3 className="text-2xl font-bold text-black dark:text-white mb-2">What do you need the AI to do?</h3>
-                                <p className="text-gray-500 dark:text-gray-400 mb-8">Choose the primary use case for your AI system.</p>
+                                <p className="text-gray-600 dark:text-gray-400 mb-8">Choose the primary use case for your AI system.</p>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     {useCases.map(uc => {
                                         const Icon = uc.icon;
+                                        const isSelected = selectedUseCase === uc.id;
                                         return (
                                             <button
                                                 key={uc.id}
                                                 type="button"
+                                                aria-pressed={isSelected}
                                                 onClick={() => setSelectedUseCase(uc.id)}
                                                 className={`p-6 rounded-2xl border-2 text-left transition-all duration-200 ${
-                                                    selectedUseCase === uc.id
+                                                    isSelected
                                                         ? 'border-blue-600 bg-blue-600/5 dark:bg-blue-600/10'
                                                         : 'border-gray-200 dark:border-zinc-700 hover:border-blue-300 dark:hover:border-blue-700'
                                                 }`}
                                             >
-                                                <div className={`w-10 h-10 rounded-xl flex items-center justify-center mb-4 ${selectedUseCase === uc.id ? 'bg-blue-600 text-white' : 'bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-gray-400'}`}>
-                                                    <Icon className="w-5 h-5" />
+                                                <div className={`w-10 h-10 rounded-xl flex items-center justify-center mb-4 ${isSelected ? 'bg-blue-600 text-white' : 'bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-gray-300'}`}>
+                                                    <Icon className="w-5 h-5" aria-hidden="true" />
                                                 </div>
                                                 <div className="font-bold text-black dark:text-white mb-1">{uc.label}</div>
-                                                <div className="text-sm text-gray-500 dark:text-gray-400">{uc.desc}</div>
-                                                <div className="text-xs text-blue-600 dark:text-blue-400 font-semibold mt-3">From ${uc.base}</div>
+                                                <div className="text-sm text-gray-600 dark:text-gray-400">{uc.desc}</div>
+                                                <div className="text-xs text-blue-700 dark:text-blue-400 font-semibold mt-3">From ${uc.base}</div>
                                             </button>
                                         );
                                     })}
@@ -200,29 +206,33 @@ export default function Estimator() {
                         {step === 2 && (
                             <motion.div key="step2" initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} className="p-6 sm:p-8 md:p-12">
                                 <h3 className="text-2xl font-bold text-black dark:text-white mb-2">Select additional features</h3>
-                                <p className="text-gray-500 dark:text-gray-400 mb-8">Choose any integrations or capabilities. You can skip this step.</p>
+                                <p className="text-gray-600 dark:text-gray-400 mb-8">Choose any integrations or capabilities. You can skip this step.</p>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                                    {features.map(f => (
-                                        <button
-                                            key={f.id}
-                                            type="button"
-                                            onClick={() => toggleFeature(f.id)}
-                                            className={`p-5 rounded-2xl border-2 text-left transition-all duration-200 relative ${
-                                                selectedFeatures.includes(f.id)
-                                                    ? 'border-blue-600 bg-blue-600/5 dark:bg-blue-600/10'
-                                                    : 'border-gray-200 dark:border-zinc-700 hover:border-blue-300 dark:hover:border-blue-700'
-                                            }`}
-                                        >
-                                            {selectedFeatures.includes(f.id) && (
-                                                <div className="absolute top-3 right-3">
-                                                    <CheckCircle2 className="w-4 h-4 text-blue-600" />
-                                                </div>
-                                            )}
-                                            <div className="font-semibold text-black dark:text-white mb-1 pr-6">{f.label}</div>
-                                            <div className="text-xs text-gray-500 dark:text-gray-400 mb-2">{f.desc}</div>
-                                            <div className="text-xs text-blue-600 dark:text-blue-400 font-bold">+${f.cost}</div>
-                                        </button>
-                                    ))}
+                                    {features.map(f => {
+                                        const isSelected = selectedFeatures.includes(f.id);
+                                        return (
+                                            <button
+                                                key={f.id}
+                                                type="button"
+                                                aria-pressed={isSelected}
+                                                onClick={() => toggleFeature(f.id)}
+                                                className={`p-5 rounded-2xl border-2 text-left transition-all duration-200 relative ${
+                                                    isSelected
+                                                        ? 'border-blue-600 bg-blue-600/5 dark:bg-blue-600/10'
+                                                        : 'border-gray-200 dark:border-zinc-700 hover:border-blue-300 dark:hover:border-blue-700'
+                                                }`}
+                                            >
+                                                {isSelected && (
+                                                    <div className="absolute top-3 right-3">
+                                                        <CheckCircle2 className="w-4 h-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+                                                    </div>
+                                                )}
+                                                <div className="font-semibold text-black dark:text-white mb-1 pr-6">{f.label}</div>
+                                                <div className="text-xs text-gray-600 dark:text-gray-400 mb-2">{f.desc}</div>
+                                                <div className="text-xs text-blue-700 dark:text-blue-400 font-bold">+${f.cost}</div>
+                                            </button>
+                                        );
+                                    })}
                                 </div>
                             </motion.div>
                         )}
@@ -231,27 +241,29 @@ export default function Estimator() {
                         {step === 3 && (
                             <motion.div key="step3" initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} className="p-6 sm:p-8 md:p-12">
                                 <h3 className="text-2xl font-bold text-black dark:text-white mb-2">What&apos;s your timeline?</h3>
-                                <p className="text-gray-500 dark:text-gray-400 mb-8">Timeline affects the final price.</p>
+                                <p className="text-gray-600 dark:text-gray-400 mb-8">Timeline affects the final price.</p>
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                                     {timelines.map(t => {
                                         const Icon = t.icon;
+                                        const isSelected = selectedTimeline === t.id;
                                         return (
                                             <button
                                                 key={t.id}
                                                 type="button"
+                                                aria-pressed={isSelected}
                                                 onClick={() => setSelectedTimeline(t.id)}
                                                 className={`p-6 rounded-2xl border-2 text-left transition-all duration-200 ${
-                                                    selectedTimeline === t.id
+                                                    isSelected
                                                         ? 'border-blue-600 bg-blue-600/5 dark:bg-blue-600/10'
                                                         : 'border-gray-200 dark:border-zinc-700 hover:border-blue-300 dark:hover:border-blue-700'
                                                 }`}
                                             >
                                                 <div className={`inline-flex items-center justify-center w-10 h-10 rounded-xl border mb-4 ${t.color}`}>
-                                                    <Icon className="w-5 h-5" />
+                                                    <Icon className="w-5 h-5" aria-hidden="true" />
                                                 </div>
                                                 <div className="font-bold text-black dark:text-white">{t.label}</div>
-                                                {t.multiplier > 1 && <div className="text-xs text-orange-500 mt-1">+Rush fee</div>}
-                                                {t.multiplier < 1 && <div className="text-xs text-green-500 mt-1">Discount applies</div>}
+                                                {t.multiplier > 1 && <div className="text-xs text-orange-700 dark:text-orange-400 font-medium mt-1">+Rush fee</div>}
+                                                {t.multiplier < 1 && <div className="text-xs text-emerald-700 dark:text-emerald-400 font-medium mt-1">Discount applies</div>}
                                             </button>
                                         );
                                     })}
@@ -318,6 +330,7 @@ export default function Estimator() {
                                                     id="estimator-name"
                                                     type="text"
                                                     required
+                                                    autoComplete="name"
                                                     value={formData.name}
                                                     onChange={e => {
                                                         setFormData(p => ({ ...p, name: e.target.value }));
@@ -333,6 +346,9 @@ export default function Estimator() {
                                                     id="estimator-email"
                                                     type="email"
                                                     required
+                                                    autoComplete="email"
+                                                    aria-invalid={formData.email.trim().length > 0 && !EMAIL_REGEX.test(formData.email.trim())}
+                                                    aria-describedby={formData.email.trim().length > 0 && !EMAIL_REGEX.test(formData.email.trim()) ? "estimator-email-error" : undefined}
                                                     value={formData.email}
                                                     onChange={e => {
                                                         setFormData(p => ({ ...p, email: e.target.value }));
@@ -342,7 +358,7 @@ export default function Estimator() {
                                                     className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                                                 />
                                                 {formData.email.trim().length > 0 && !EMAIL_REGEX.test(formData.email.trim()) && (
-                                                    <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
+                                                    <p id="estimator-email-error" className="mt-1 text-xs text-amber-700 dark:text-amber-400">
                                                         Please enter a valid email address (e.g. name@company.com).
                                                     </p>
                                                 )}
@@ -352,6 +368,7 @@ export default function Estimator() {
                                                 <input
                                                     id="estimator-business"
                                                     type="text"
+                                                    autoComplete="organization"
                                                     value={formData.business}
                                                     onChange={e => setFormData(p => ({ ...p, business: e.target.value }))}
                                                     placeholder="Your company name"

@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState } from 'react'
 import {
   DndContext,
   closestCenter,
@@ -20,8 +20,16 @@ import { Edit2, FolderOpen, PlusCircle, RotateCcw, Search, X } from 'lucide-reac
 import Link from 'next/link'
 import Image from 'next/image'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { AdminEmptyState, AdminStatusBadge } from '@/components/admin/AdminStates'
+import { useAdminPreferencesSnapshot } from '@/components/admin/AdminPreferencesContext'
 import { useAdminToast } from '@/components/admin/AdminToast'
+import { sanitizeRichHtml } from '@/lib/sanitizeHtml'
 import { isSafeHttpUrl } from '@/lib/url'
 import type { PortfolioMetric } from '@/lib/types'
 import { SortableItem, PortfolioItem } from './SortableItem'
@@ -41,20 +49,12 @@ export function SortableList({
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft' | 'archived'>('all')
   const toast = useAdminToast()
+  const preferences = useAdminPreferencesSnapshot()
 
   if (prevInitial !== initialItems) {
     setPrevInitial(initialItems)
     setItems(initialItems)
   }
-
-  useEffect(() => {
-    if (!previewItem) return
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setPreviewItem(null)
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [previewItem])
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -151,6 +151,7 @@ export function SortableList({
             <Search className="w-4 h-4 text-adm-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
+              aria-label="Search portfolio projects"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search projects by title, industry, or description..."
@@ -220,17 +221,18 @@ export function SortableList({
       )}
 
       {/* Admin Full Portfolio Preview Modal */}
-      {previewItem && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/75 backdrop-blur-sm"
-          onClick={() => setPreviewItem(null)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={previewItem.title || 'Portfolio Preview'}
-            onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-3xl max-h-[90vh] flex flex-col bg-adm-surface border border-adm-border rounded-2xl shadow-2xl overflow-hidden text-adm-text"
+      <Dialog
+        open={Boolean(previewItem)}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setPreviewItem(null)
+        }}
+      >
+        {previewItem && (
+          <DialogContent
+            data-mode={preferences.mode}
+            data-accent={preferences.accent}
+            data-density={preferences.density}
+            className="admin-root w-[calc(100%-2rem)] max-w-3xl max-h-[90vh] flex flex-col bg-adm-surface border border-adm-border rounded-2xl shadow-2xl overflow-hidden text-adm-text"
           >
             {/* Modal Header */}
             <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-adm-border bg-adm-surface-2/60">
@@ -274,9 +276,12 @@ export function SortableList({
               )}
 
               <div>
-                <h2 className="text-2xl font-bold text-adm-text tracking-tight">
+                <DialogTitle className="text-2xl font-bold text-adm-text tracking-tight">
                   {previewItem.title || 'Untitled Project'}
-                </h2>
+                </DialogTitle>
+                <DialogDescription className="sr-only">
+                  Preview of portfolio project metadata, description, case study, and metrics.
+                </DialogDescription>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-2 text-xs text-adm-muted">
                   <span>
                     Type:{' '}
@@ -315,13 +320,29 @@ export function SortableList({
                 </div>
               </div>
 
+              {previewItem.case_study_body && previewItem.case_study_body.trim() && (
+                <div className="space-y-2">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-adm-muted">
+                    Case Study Body
+                  </h3>
+                  <div
+                    className={`p-4 rounded-xl bg-adm-surface-2/60 border border-adm-border prose prose-sm max-w-none text-adm-text ${
+                      preferences.mode === 'dark' ? 'prose-invert' : ''
+                    }`}
+                    dangerouslySetInnerHTML={{
+                      __html: sanitizeRichHtml(previewItem.case_study_body),
+                    }}
+                  />
+                </div>
+              )}
+
               {previewItem.metrics &&
                 Array.isArray(previewItem.metrics) &&
                 previewItem.metrics.length > 0 && (
                   <div className="space-y-2">
-                    <h4 className="text-xs font-semibold uppercase tracking-wider text-adm-muted">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-adm-muted">
                       Key Metrics
-                    </h4>
+                    </h3>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                       {previewItem.metrics.map((metric: PortfolioMetric, idx: number) => (
                         <div
@@ -344,9 +365,9 @@ export function SortableList({
                 Array.isArray(previewItem.integrations) &&
                 previewItem.integrations.length > 0 && (
                   <div className="space-y-2">
-                    <h4 className="text-xs font-semibold uppercase tracking-wider text-adm-muted">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-adm-muted">
                       Integrations
-                    </h4>
+                    </h3>
                     <div className="flex flex-wrap gap-2">
                       {previewItem.integrations.map((integration: string, idx: number) => (
                         <span
@@ -378,9 +399,9 @@ export function SortableList({
                 </Link>
               </Button>
             </div>
-          </div>
-        </div>
-      )}
+          </DialogContent>
+        )}
+      </Dialog>
     </>
   )
 }

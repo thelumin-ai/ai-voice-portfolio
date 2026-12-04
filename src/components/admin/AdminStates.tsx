@@ -1,9 +1,16 @@
 'use client'
 
-import React, { useEffect } from 'react'
+import React from 'react'
 import { useRouter } from 'next/navigation'
 import { AlertTriangle, RefreshCw, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { useAdminPreferencesSnapshot } from './AdminPreferencesContext'
 
 interface AdminErrorBannerProps {
   title?: string
@@ -136,37 +143,38 @@ export function AdminConfirmDialog({
   onConfirm,
   onCancel,
 }: AdminConfirmDialogProps) {
-  useEffect(() => {
-    if (!open) return
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !loading) {
-        onCancel()
-      }
-    }
-    window.addEventListener('keydown', handleKey)
-    return () => window.removeEventListener('keydown', handleKey)
-  }, [open, loading, onCancel])
-
-  if (!open) return null
+  const preferences = useAdminPreferencesSnapshot()
 
   return (
-    <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
-      onClick={() => {
-        if (!loading) onCancel()
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && !loading) {
+          onCancel()
+        }
       }}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="adm-confirm-title"
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-xl border border-adm-border bg-adm-surface p-6 text-adm-text shadow-2xl"
+      <DialogContent
+        role="alertdialog"
+        data-mode={preferences.mode}
+        data-accent={preferences.accent}
+        data-density={preferences.density}
+        overlayClassName="z-[110] bg-black/65"
+        className="admin-root z-[111] w-[calc(100%-2rem)] max-w-md rounded-xl border border-adm-border bg-adm-surface p-6 text-adm-text shadow-2xl"
+        onEscapeKeyDown={(e) => {
+          if (loading) e.preventDefault()
+        }}
+        onPointerDownOutside={(e) => {
+          if (loading) e.preventDefault()
+        }}
+        onInteractOutside={(e) => {
+          if (loading) e.preventDefault()
+        }}
       >
-        <h3 id="adm-confirm-title" className="text-lg font-semibold text-adm-text">
-          {title}
-        </h3>
-        <p className="mt-2 text-sm text-adm-muted leading-relaxed">{description}</p>
+        <DialogTitle className="text-lg font-semibold text-adm-text">{title}</DialogTitle>
+        <DialogDescription className="mt-2 text-sm text-adm-muted leading-relaxed">
+          {description}
+        </DialogDescription>
         <div className="mt-6 flex items-center justify-end gap-3">
           <Button type="button" variant="outline" onClick={onCancel} disabled={loading}>
             {cancelLabel}
@@ -180,7 +188,7 @@ export function AdminConfirmDialog({
             {loading ? 'Processing...' : confirmLabel}
           </Button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

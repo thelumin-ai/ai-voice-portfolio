@@ -23,6 +23,12 @@ interface Message {
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+let nextMessageSeq = 1;
+function createMessageId(prefix: "bot" | "user"): string {
+  nextMessageSeq += 1;
+  return `${prefix}-${nextMessageSeq}`;
+}
+
 export default function FloatingChatbot() {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
@@ -43,6 +49,8 @@ export default function FloatingChatbot() {
   const [leadData, setLeadData] = useState({ name: "", email: "", phone: "", message: "" });
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -57,8 +65,12 @@ export default function FloatingChatbot() {
 
   useEffect(() => {
     if (!isOpen) return;
+    window.setTimeout(() => inputRef.current?.focus(), 60);
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setIsOpen(false);
+      if (e.key === "Escape") {
+        setIsOpen(false);
+        launcherRef.current?.focus();
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -75,7 +87,7 @@ export default function FloatingChatbot() {
     setMessages((prev) => [
       ...prev,
       {
-        id: `bot-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        id: createMessageId("bot"),
         sender: "bot",
         text,
         timestamp: new Date(),
@@ -162,7 +174,7 @@ export default function FloatingChatbot() {
     if (!trimmed || isTyping || leadStep === "submitting") return;
 
     const userMsg: Message = {
-      id: `user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      id: createMessageId("user"),
       sender: "user",
       text: trimmed,
       timestamp: new Date(),
@@ -276,22 +288,25 @@ export default function FloatingChatbot() {
                   <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-400 rounded-full border border-blue-700" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-white flex items-center gap-1.5 truncate">
+                  <p className="text-sm font-bold text-white flex items-center gap-1.5 truncate">
                     Abimbola&apos;s AI Agent
-                    <Sparkles className="w-3.5 h-3.5 text-blue-200 shrink-0" />
-                  </h3>
-                  <p className="text-xs text-blue-100/80 font-medium truncate">
+                    <Sparkles className="w-3.5 h-3.5 text-blue-200 shrink-0" aria-hidden="true" />
+                  </p>
+                  <p className="text-xs text-blue-100 font-medium truncate">
                     Voice &amp; Workflow Automation
                   </p>
                 </div>
               </div>
               <button
                 type="button"
-                onClick={() => setIsOpen(false)}
-                className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-all flex items-center justify-center shrink-0"
+                onClick={() => {
+                  setIsOpen(false);
+                  launcherRef.current?.focus();
+                }}
+                className="w-10 h-10 rounded-lg bg-white/15 hover:bg-white/25 text-white transition-all flex items-center justify-center shrink-0"
                 aria-label="Close chat assistant"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
@@ -369,6 +384,7 @@ export default function FloatingChatbot() {
               )}
 
               <form
+                noValidate
                 onSubmit={(e) => {
                   e.preventDefault();
                   handleSendMessage(inputValue);
@@ -376,6 +392,7 @@ export default function FloatingChatbot() {
                 className="flex items-center gap-2"
               >
                 <input
+                  ref={inputRef}
                   type={leadStep === "email" ? "email" : "text"}
                   aria-label="Chat message"
                   value={inputValue}
@@ -385,22 +402,22 @@ export default function FloatingChatbot() {
                     leadStep === "name"
                       ? "Enter your name..."
                       : leadStep === "email"
-                      ? "Enter your email..."
+                      ? "Enter your email (or type cancel)..."
                       : leadStep === "message"
                       ? "Describe your project..."
                       : leadStep === "submitting"
                       ? "Sending..."
                       : "Type your question here..."
                   }
-                  className="flex-1 min-w-0 px-3.5 py-2.5 bg-white dark:bg-zinc-950 border border-black/15 dark:border-zinc-800 rounded-xl text-gray-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 placeholder:text-gray-400 dark:placeholder:text-gray-500 disabled:opacity-50"
+                  className="flex-1 min-w-0 px-3.5 py-2.5 bg-white dark:bg-zinc-950 border border-black/15 dark:border-zinc-800 rounded-xl text-gray-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 placeholder:text-gray-500 dark:placeholder:text-gray-400 disabled:opacity-50"
                 />
                 <button
                   type="submit"
                   disabled={isTyping || leadStep === "submitting"}
-                  className="w-10 h-10 shrink-0 rounded-xl bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
+                  className="w-11 h-11 shrink-0 rounded-xl bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
                   aria-label="Send message"
                 >
-                  <Send className="w-4 h-4" />
+                  <Send className="w-4 h-4" aria-hidden="true" />
                 </button>
               </form>
             </div>
@@ -410,13 +427,14 @@ export default function FloatingChatbot() {
 
       {/* Launcher Button */}
       <button
+        ref={launcherRef}
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center transition-all shadow-[0_8px_30px_-5px_rgba(37,99,235,0.65)] hover:scale-105 active:scale-95"
+        className="w-14 h-14 rounded-full bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center transition-all shadow-[0_8px_30px_-5px_rgba(37,99,235,0.65)] hover:scale-105 active:scale-95"
         aria-label={isOpen ? "Close chat assistant" : "Open chat assistant"}
         aria-expanded={isOpen}
       >
-        {isOpen ? <X className="w-6 h-6" /> : <MessageSquare className="w-6 h-6" />}
+        {isOpen ? <X className="w-6 h-6" aria-hidden="true" /> : <MessageSquare className="w-6 h-6" aria-hidden="true" />}
       </button>
     </div>
   );

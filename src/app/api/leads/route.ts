@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { NextResponse } from 'next/server'
+import { after, NextResponse } from 'next/server'
 import { leadSchema } from '@/lib/validations/lead'
 import { fireWebhooks } from '@/lib/server/webhooks'
 import { checkRateLimitAsync, getClientIp } from '@/lib/server/rateLimit'
@@ -57,18 +57,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Failed to save lead' }, { status: 500 })
     }
 
-    try {
-      await fireWebhooks('lead_created', {
-        name: validatedData.name,
-        email: validatedData.email,
-        phone: validatedData.phone || '',
-        company: validatedData.company || '',
-        message: validatedData.message || '',
-        source: 'Consultation Form / Chatbot',
-      })
-    } catch (webhookErr) {
-      console.error('Error firing webhooks:', webhookErr)
-    }
+    after(async () => {
+      try {
+        await fireWebhooks('lead_created', {
+          name: validatedData.name,
+          email: validatedData.email,
+          phone: validatedData.phone || '',
+          company: validatedData.company || '',
+          message: validatedData.message || '',
+          source: 'Consultation Form / Chatbot',
+        })
+      } catch (webhookErr) {
+        console.error('Error firing webhooks:', webhookErr)
+      }
+    })
 
     return NextResponse.json({ success: true, message: 'Lead submitted successfully' })
   } catch (error) {

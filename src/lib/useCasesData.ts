@@ -1412,8 +1412,12 @@ export const RICH_USE_CASES_BY_SLUG: Record<string, RichUseCaseSpec> = Object.fr
  */
 export function resolveRichUseCase(
   slug: string,
-  dbRecord?: Partial<UseCaseRecord> | null
+  dbRecord?: Partial<UseCaseRecord> | null,
+  hiddenSlugs?: ReadonlySet<string> | null
 ): RichUseCaseSpec | null {
+  if (!dbRecord && hiddenSlugs?.has(slug)) {
+    return null
+  }
   const preset = RICH_USE_CASES_BY_SLUG[slug]
   if (!dbRecord && !preset) {
     return null
@@ -1545,12 +1549,16 @@ export function resolveRichUseCase(
 /**
  * Merges published DB use cases with the 12 rich defaults (preserving DB order & edits first,
  * then appending any remaining built-in slugs that haven't been added to the DB yet).
+ * Built-in slugs explicitly drafted or archived in the database (passed via `hiddenSlugs`)
+ * are respected and NOT re-injected.
  */
 export function mergePublishedUseCases(
-  dbRecords?: Partial<UseCaseRecord>[] | null
+  dbRecords?: Partial<UseCaseRecord>[] | null,
+  hiddenSlugs?: ReadonlySet<string> | null
 ): RichUseCaseSpec[] {
   if (!dbRecords || dbRecords.length === 0) {
-    return RICH_USE_CASES
+    if (!hiddenSlugs || hiddenSlugs.size === 0) return RICH_USE_CASES
+    return RICH_USE_CASES.filter((preset) => !hiddenSlugs.has(preset.industry_slug))
   }
 
   const seen = new Set<string>()
@@ -1565,7 +1573,7 @@ export function mergePublishedUseCases(
   }
 
   for (const preset of RICH_USE_CASES) {
-    if (!seen.has(preset.industry_slug)) {
+    if (!seen.has(preset.industry_slug) && !hiddenSlugs?.has(preset.industry_slug)) {
       seen.add(preset.industry_slug)
       merged.push(preset)
     }

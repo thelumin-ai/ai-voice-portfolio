@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "framer-motion";
 import { Calendar, ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { sanitizeHref } from "@/lib/url";
@@ -60,35 +59,31 @@ export default function Consultation({
 
     return (
         <section className="py-24 bg-blue-950 text-white relative overflow-hidden" id="consultation">
-            <div className="absolute inset-0 z-0 pointer-events-none">
+            <div className="absolute inset-0 z-0 pointer-events-none" aria-hidden="true">
                 <div className="absolute inset-0 bg-[radial-gradient(rgba(96,165,250,0.22)_1px,transparent_1px)] [background-size:24px_24px] opacity-30" />
                 <div className="absolute top-0 right-0 w-full h-full bg-gradient-to-br from-blue-900/90 via-transparent to-black" />
             </div>
 
             <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10 max-w-[1400px]">
                 <div className="bg-zinc-950/85 backdrop-blur-lg border border-blue-500/30 rounded-2xl p-5 sm:p-8 md:p-14 max-w-4xl mx-auto text-center shadow-2xl">
-                    <motion.div
-                        initial={{ opacity: 0, scale: 0.96 }}
-                        whileInView={{ opacity: 1, scale: 1 }}
-                        viewport={{ once: true }}
-                    >
+                    <div>
                         <div className="mx-auto w-16 h-16 bg-blue-500/20 rounded-2xl flex items-center justify-center mb-8 border border-blue-500/30">
-                            <Calendar className="h-8 w-8 text-blue-400" />
+                            <Calendar className="h-8 w-8 text-blue-400" aria-hidden="true" />
                         </div>
 
                         <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-white mb-6">
                             Stop Missing Revenue Opportunities
                         </h2>
 
-                        <p className="text-lg sm:text-xl text-blue-200 mb-10 max-w-2xl mx-auto">
+                        <p className="text-lg sm:text-xl text-blue-100 mb-10 max-w-2xl mx-auto">
                             Book a discovery call to map out exactly how AI voice agents and smart chatbots can instantly follow up, qualify leads, and pack your calendar.
                         </p>
 
                         <div className="bg-black/50 p-4 sm:p-6 rounded-xl border border-white/10 mt-8 text-left max-w-xl mx-auto">
                             {submitStatus === "success" ? (
-                                <div className="text-center p-6 bg-green-500/10 border border-green-500/20 rounded-lg space-y-4">
-                                    <h3 className="text-xl font-bold text-green-400">Message Sent!</h3>
-                                    <p className="text-green-200 text-sm">
+                                <div role="status" aria-live="polite" className="text-center p-6 bg-emerald-500/10 border border-emerald-500/25 rounded-lg space-y-4">
+                                    <h3 className="text-xl font-bold text-emerald-300">Message Sent!</h3>
+                                    <p className="text-emerald-100 text-sm">
                                         Thanks for reaching out. I&apos;ll get back to you shortly to schedule our strategy session.
                                     </p>
                                     <button
@@ -115,7 +110,7 @@ export default function Consultation({
 
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div className="space-y-1">
-                                            <label htmlFor="consultation-name" className="text-sm font-medium text-gray-300">
+                                            <label htmlFor="consultation-name" className="text-sm font-medium text-gray-200">
                                                 Name *
                                             </label>
                                             <input
@@ -123,12 +118,13 @@ export default function Consultation({
                                                 required
                                                 type="text"
                                                 name="name"
-                                                className="w-full px-3 py-2 bg-white/5 border border-white/15 rounded-md text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                autoComplete="name"
+                                                className="w-full px-3 py-2 bg-white/5 border border-white/20 rounded-md text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-blue-400"
                                                 placeholder="John Doe"
                                             />
                                         </div>
                                         <div className="space-y-1">
-                                            <label htmlFor="consultation-email" className="text-sm font-medium text-gray-300">
+                                            <label htmlFor="consultation-email" className="text-sm font-medium text-gray-200">
                                                 Email *
                                             </label>
                                             <input
@@ -136,46 +132,49 @@ export default function Consultation({
                                                 required
                                                 type="email"
                                                 name="email"
-                                                className="w-full px-3 py-2 bg-white/5 border border-white/15 rounded-md text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                autoComplete="email"
+                                                className="w-full px-3 py-2 bg-white/5 border border-white/20 rounded-md text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-blue-400"
                                                 placeholder="john@company.com"
                                             />
                                         </div>
                                     </div>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div className="space-y-1">
-                                            <label htmlFor="consultation-company" className="text-sm font-medium text-gray-300">
+                                            <label htmlFor="consultation-company" className="text-sm font-medium text-gray-200">
                                                 Company
                                             </label>
                                             <input
                                                 id="consultation-company"
                                                 type="text"
                                                 name="company"
-                                                className="w-full px-3 py-2 bg-white/5 border border-white/15 rounded-md text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                autoComplete="organization"
+                                                className="w-full px-3 py-2 bg-white/5 border border-white/20 rounded-md text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-blue-400"
                                                 placeholder="Acme Corp"
                                             />
                                         </div>
                                         <div className="space-y-1">
-                                            <label htmlFor="consultation-phone" className="text-sm font-medium text-gray-300">
+                                            <label htmlFor="consultation-phone" className="text-sm font-medium text-gray-200">
                                                 Phone
                                             </label>
                                             <input
                                                 id="consultation-phone"
                                                 type="tel"
                                                 name="phone"
-                                                className="w-full px-3 py-2 bg-white/5 border border-white/15 rounded-md text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                autoComplete="tel"
+                                                className="w-full px-3 py-2 bg-white/5 border border-white/20 rounded-md text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-blue-400"
                                                 placeholder="+1 (555) 000-0000"
                                             />
                                         </div>
                                     </div>
                                     <div className="space-y-1">
-                                        <label htmlFor="consultation-message" className="text-sm font-medium text-gray-300">
+                                        <label htmlFor="consultation-message" className="text-sm font-medium text-gray-200">
                                             Message
                                         </label>
                                         <textarea
                                             id="consultation-message"
                                             name="message"
                                             rows={3}
-                                            className="w-full px-3 py-2 bg-white/5 border border-white/15 rounded-md text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                            className="w-full px-3 py-2 bg-white/5 border border-white/20 rounded-md text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-blue-400"
                                             placeholder="Tell me about your current bottlenecks..."
                                         />
                                     </div>
@@ -192,21 +191,21 @@ export default function Consultation({
                                             href={safeConsultationLink}
                                             target={isExternalConsult ? "_blank" : undefined}
                                             rel={isExternalConsult ? "noopener noreferrer" : undefined}
-                                            className="w-full min-h-[52px] flex items-center justify-center px-6 py-3 border border-white/15 rounded-lg text-white hover:bg-white/10 font-bold transition-all text-center whitespace-nowrap"
+                                            className="w-full min-h-[52px] flex items-center justify-center px-6 py-3 border border-white/20 rounded-lg text-white hover:bg-white/10 font-bold transition-all text-center whitespace-nowrap"
                                         >
-                                            Book via Provider
-                                            <ArrowRight className="ml-2 h-5 w-5 shrink-0" />
+                                            Schedule Directly
+                                            <ArrowRight className="ml-2 h-5 w-5 shrink-0" aria-hidden="true" />
                                         </a>
                                     </div>
                                     {submitStatus === "error" && (
-                                        <p role="alert" className="text-red-400 text-sm mt-2">
+                                        <p role="alert" className="text-red-300 text-sm mt-2">
                                             {errorMessage}
                                         </p>
                                     )}
                                 </form>
                             )}
                         </div>
-                    </motion.div>
+                    </div>
                 </div>
             </div>
         </section>

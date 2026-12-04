@@ -1,12 +1,14 @@
+import { cache } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
 
+let warnedUnrestrictedAdmin = false
+
 /**
  * Verifies whether a Supabase authenticated user is authorized as a site administrator.
- * - If ADMIN_EMAILS is configured (comma-separated), the user's email must match or
- *   have `app_metadata.role === 'admin'`.
- * - Otherwise, any authenticated Supabase user who is not explicitly marked as a non-admin
- *   role ('user' | 'tenant') is accepted (preserving single-owner Supabase setups).
+ * - Grants access if `app_metadata.role` is 'admin' or 'superadmin'.
+ * - If ADMIN_EMAILS is configured (comma-separated), requires a confirmed email match.
+ * - If ADMIN_STRICT_AUTH === 'true', fails closed unless role/allowlist matches explicitly.
  */
 export function isAdminUser(user: User | null | undefined): boolean {
   if (!user) return false
@@ -19,6 +21,7 @@ export function isAdminUser(user: User | null | undefined): boolean {
     return true
   }
 
+  const isConfirmed = Boolean(user.email_confirmed_at || user.confirmed_at)
   const rawAllowlist = process.env.ADMIN_EMAILS?.trim()
   if (rawAllowlist) {
     const allowedEmails = rawAllowlist
@@ -28,18 +31,33 @@ export function isAdminUser(user: User | null | undefined): boolean {
 
     if (allowedEmails.length > 0) {
       const userEmail = user.email?.trim().toLowerCase()
-      return Boolean(userEmail && allowedEmails.includes(userEmail))
+      return Boolean(isConfirmed && userEmail && allowedEmails.includes(userEmail))
     }
+  }
+
+  if (process.env.ADMIN_STRICT_AUTH === 'true') {
+    return false
   }
 
   if (appRole && appRole !== 'admin') {
     return false
   }
 
+  if (!isConfirmed && process.env.NODE_ENV === 'production') {
+    return false
+  }
+
+  if (process.env.NODE_ENV === 'production' && !warnedUnrestrictedAdmin) {
+    warnedUnrestrictedAdmin = true
+    console.warn(
+      '[Security] Set ADMIN_EMAILS or assign app_metadata.role="admin" in Supabase Auth and set ADMIN_STRICT_AUTH=true to enforce strict fail-closed admin access.'
+    )
+  }
+
   return true
 }
 
-export async function requireAdmin() {
+export const requireAdmin = cache(async () => {
   const supabase = await createClient()
   const {
     data: { user },
@@ -51,7 +69,7 @@ export async function requireAdmin() {
   }
 
   return { supabase, user: user!, error: null }
-}
+})
 
 /**
  * Validates that a URL uses an allowed http/https protocol (prevents javascript: / data: XSS).
@@ -115,8 +133,8 @@ export function assertPublicWebhookUrl(rawUrl: string): { ok: true; url: string 
     return { ok: false, error: 'Invalid webhook URL format' }
   }
 
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-    return { ok: false, error: 'Webhook URL must use http:// or https://' }
+  if (parsed.protocol !== 'https:') {
+    return { ok: false, error: 'Webhook URL must use https://' }
   }
 
   if (parsed.username || parsed.password) {
@@ -128,6 +146,7 @@ export function assertPublicWebhookUrl(rawUrl: string): { ok: true; url: string 
   if (
     hostname === 'localhost' ||
     hostname === '::1' ||
+    hostname === '::' ||
     hostname === '0.0.0.0' ||
     hostname.endsWith('.local') ||
     hostname.endsWith('.internal') ||
@@ -141,12 +160,15 @@ export function assertPublicWebhookUrl(rawUrl: string): { ok: true; url: string 
     return { ok: false, error: 'Webhook URL cannot target private IP addresses' }
   }
 
-  // Block IPv6 private/link-local ranges (fc00::/7, fe80::/10, ::ffff:127.x/10.x/etc.)
+  // Block IPv6 private/link-local/multicast ranges (only check actual IPv6 literals containing ':')
   if (
-    hostname.startsWith('fc') ||
-    hostname.startsWith('fd') ||
-    hostname.startsWith('fe80:') ||
-    hostname.startsWith('::ffff:')
+    hostname.includes(':') &&
+    (hostname.startsWith('fc') ||
+      hostname.startsWith('fd') ||
+      /^fe[89ab][0-9a-f]:/i.test(hostname) ||
+      hostname.startsWith('fe80:') ||
+      hostname.startsWith('ff') ||
+      hostname.startsWith('::ffff:'))
   ) {
     return { ok: false, error: 'Webhook URL cannot target private IPv6 ranges' }
   }

@@ -1,47 +1,98 @@
 import Link from "next/link";
 import { ArrowLeft, ShieldCheck, Mail, Calendar, Eye, Database, Share2, Lock } from "lucide-react";
 import { getSiteSettings } from "@/app/admin/(protected)/settings/actions";
+import { getSeoSettings } from "@/app/admin/(protected)/seo/actions";
+import { buildPageMetadata } from "@/lib/seo/metadata";
+import { getSiteUrl } from "@/lib/seo/site";
+import { serializeJsonLd } from "@/lib/seo/jsonLd";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 
-export const metadata = {
-  title: "Privacy Policy | Abimbola Akinsanmi - AI Voice Automation",
-  description: "Privacy Policy and data practices for Abimbola Akinsanmi's AI Voice Automation portfolio, consulting, and voice agents.",
-  alternates: { canonical: '/privacy' },
-};
+export async function generateMetadata() {
+  try {
+    const { data: settings } = await getSeoSettings();
+    const seo = settings?.find((s: { page_path?: string }) => s.page_path === "/privacy");
+    if (seo) {
+      return buildPageMetadata({
+        title: seo.title || "Privacy Policy | Abimbola Akinsanmi - AI Voice Automation",
+        description:
+          seo.description ||
+          "Privacy Policy and data practices for Abimbola Akinsanmi's AI Voice Automation portfolio, consulting, and voice agents.",
+        canonicalPath: "/privacy",
+        keywords: seo.keywords,
+        ogImageUrl: seo.og_image_url,
+      });
+    }
+  } catch (error) {
+    console.error("Error generating metadata for privacy page:", error);
+  }
+
+  return buildPageMetadata({
+    title: "Privacy Policy | Abimbola Akinsanmi - AI Voice Automation",
+    description:
+      "Privacy Policy and data practices for Abimbola Akinsanmi's AI Voice Automation portfolio, consulting, and voice agents.",
+    canonicalPath: "/privacy",
+  });
+}
 
 export default async function PrivacyPage() {
   const { data: settings } = await getSiteSettings().catch(() => ({ data: undefined }));
   const contactEmail = settings?.contact_email?.trim() || "contact@abimbola.ai";
+  const siteUrl = getSiteUrl();
+
+  const privacyJsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        name: "Privacy Policy | Abimbola Akinsanmi",
+        description:
+          "Privacy Policy and data handling practices for Abimbola Akinsanmi's AI Voice Automation portfolio and live voice demos.",
+        url: `${siteUrl}/privacy`,
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: siteUrl },
+          { "@type": "ListItem", position: 2, name: "Privacy Policy", item: `${siteUrl}/privacy` },
+        ],
+      },
+    ],
+  };
+
   return (
     <div className="bg-white dark:bg-zinc-950 min-h-screen pt-12 pb-24 font-sans transition-colors duration-300">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(privacyJsonLd) }}
+      />
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-4xl">
 
         {/* Back Link */}
         <Link
           href="/"
-          className="inline-flex items-center text-sm font-medium text-gray-500 hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-400 mb-10 transition-colors"
+          className="inline-flex items-center text-sm font-medium text-gray-600 hover:text-blue-700 dark:text-gray-400 dark:hover:text-blue-400 mb-10 transition-colors"
         >
-          <ArrowLeft className="w-4 h-4 mr-2" /> Back to Home
+          <ArrowLeft className="w-4 h-4 mr-2" aria-hidden="true" /> Back to Home
         </Link>
 
         {/* Hero Section */}
         <header className="mb-12 border-b border-gray-200 dark:border-zinc-800 pb-10">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-400 border border-blue-100 dark:border-blue-900/30 mb-4">
-            <ShieldCheck className="w-3.5 h-3.5" />
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-400 border border-blue-100 dark:border-blue-900/30 mb-4">
+            <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Secure &amp; Transparent Data Practices</span>
           </div>
           <h1 className="text-4xl md:text-5xl font-extrabold text-black dark:text-white mb-6 leading-tight tracking-tight">
             Privacy Policy
           </h1>
 
-          <div className="flex flex-wrap items-center gap-6 text-sm text-gray-500 dark:text-gray-400">
+          <div className="flex flex-wrap items-center gap-6 text-sm text-gray-600 dark:text-gray-400">
             <div className="flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-blue-500" />
-              <span>Last updated: June 23, 2026</span>
+              <Calendar className="w-4 h-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+              <span>Last updated: March 2026</span>
             </div>
             <div className="flex items-center gap-2">
-              <Lock className="w-4 h-4 text-green-500" />
+              <Lock className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
               <span>SSL Secured connection</span>
             </div>
           </div>
@@ -52,8 +103,8 @@ export default async function PrivacyPage() {
           <h2 className="text-xl font-bold text-black dark:text-white mb-6">At a Glance</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="p-6 rounded-2xl border border-gray-100 dark:border-zinc-800/80 bg-gray-50/50 dark:bg-zinc-900/30 backdrop-blur-sm">
-              <div className="p-3 bg-blue-500/10 rounded-xl w-fit mb-4 text-blue-600 dark:text-blue-400">
-                <Eye className="w-5 h-5" />
+              <div className="p-3 bg-blue-500/10 rounded-xl w-fit mb-4 text-blue-700 dark:text-blue-400">
+                <Eye className="w-5 h-5" aria-hidden="true" />
               </div>
               <h3 className="font-bold text-base text-black dark:text-white mb-2">What We Collect</h3>
               <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
@@ -62,8 +113,8 @@ export default async function PrivacyPage() {
             </div>
 
             <div className="p-6 rounded-2xl border border-gray-100 dark:border-zinc-800/80 bg-gray-50/50 dark:bg-zinc-900/30 backdrop-blur-sm">
-              <div className="p-3 bg-indigo-500/10 rounded-xl w-fit mb-4 text-indigo-600 dark:text-indigo-400">
-                <Database className="w-5 h-5" />
+              <div className="p-3 bg-indigo-500/10 rounded-xl w-fit mb-4 text-indigo-700 dark:text-indigo-400">
+                <Database className="w-5 h-5" aria-hidden="true" />
               </div>
               <h3 className="font-bold text-base text-black dark:text-white mb-2">How We Use It</h3>
               <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
@@ -72,8 +123,8 @@ export default async function PrivacyPage() {
             </div>
 
             <div className="p-6 rounded-2xl border border-gray-100 dark:border-zinc-800/80 bg-gray-50/50 dark:bg-zinc-900/30 backdrop-blur-sm">
-              <div className="p-3 bg-purple-500/10 rounded-xl w-fit mb-4 text-purple-600 dark:text-purple-400">
-                <Share2 className="w-5 h-5" />
+              <div className="p-3 bg-purple-500/10 rounded-xl w-fit mb-4 text-purple-700 dark:text-purple-400">
+                <Share2 className="w-5 h-5" aria-hidden="true" />
               </div>
               <h3 className="font-bold text-base text-black dark:text-white mb-2">Third Parties</h3>
               <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
@@ -84,7 +135,7 @@ export default async function PrivacyPage() {
         </section>
 
         {/* Detailed Policy */}
-        <section className="prose prose-lg dark:prose-invert prose-blue max-w-none prose-headings:font-bold prose-headings:text-black dark:prose-headings:text-white prose-a:text-blue-600 dark:prose-a:text-blue-400 hover:prose-a:text-blue-500 transition-colors">
+        <section className="prose prose-lg dark:prose-invert prose-blue max-w-none prose-headings:font-bold prose-headings:text-black dark:prose-headings:text-white prose-a:text-blue-700 dark:prose-a:text-blue-400 hover:prose-a:text-blue-600 transition-colors">
           <p>
             Welcome to the AI Voice Automation Portfolio of <strong>Abimbola Akinsanmi</strong> (&ldquo;we&rdquo;, &ldquo;us&rdquo;, or &ldquo;our&rdquo;). We are committed to protecting your privacy and ensuring transparency in how we handle data.
           </p>
@@ -131,7 +182,7 @@ export default async function PrivacyPage() {
               <strong>Calendly:</strong> Used to schedule online meetings and gather initial project inquiries.
             </li>
             <li>
-              <strong>Supabase:</strong> Used as our secure, database management and application storage provider.
+              <strong>Supabase:</strong> Used as our secure database management and application storage provider.
             </li>
             <li>
               <strong>Upwork &amp; Fiverr:</strong> Used to process contracts, service payments, and escrow transactions.
@@ -148,12 +199,12 @@ export default async function PrivacyPage() {
 
           <h2>5. Security of Your Data</h2>
           <p>
-            We implement strict security measures to safeguard your information. All API interactions (including those with Retell AI and Vapi.ai) are handled securely on the server side to ensure API tokens are never exposed. We enforce SSL/TLS encryption across our web application routes and database connections.
+            We implement strict security measures to safeguard your information. All API interactions (including those with Retell AI, ElevenLabs, and Vapi.ai) are handled securely on the server side to ensure secret API tokens are never exposed. We enforce SSL/TLS encryption across our web application routes and database connections.
           </p>
 
           <h2>6. Changes to This Policy</h2>
           <p>
-            We may update our Privacy Policy periodically to reflect shifts in technology, integrations, or legal guidelines. The &ldquo;Last Updated&rdquo; date at the top of this page indicates when modifications were last applied.
+            We may update our Privacy Policy periodically to reflect shifts in technology, integrations, or legal guidelines. The &ldquo;Last updated&rdquo; date at the top of this page indicates when modifications were last applied.
           </p>
 
           <h2>7. Contact Information</h2>
@@ -167,9 +218,9 @@ export default async function PrivacyPage() {
             </div>
             <a
               href={`mailto:${contactEmail}`}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white dark:bg-blue-500 dark:hover:bg-blue-600 transition-colors shadow-sm w-fit"
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors shadow-sm w-fit"
             >
-              <Mail className="w-4 h-4" />
+              <Mail className="w-4 h-4" aria-hidden="true" />
               <span>{contactEmail}</span>
             </a>
           </div>

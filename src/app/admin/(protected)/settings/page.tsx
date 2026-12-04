@@ -27,7 +27,7 @@ const fallbackSettings = {
 }
 
 export default async function SettingsAdminPage() {
-  const { data: settings, error } = await getAdminSiteSettings()
+  const { data: settings, configuredSecrets, error } = await getAdminSiteSettings()
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -43,7 +43,10 @@ export default async function SettingsAdminPage() {
         />
       )}
 
-      <SettingsForm initialData={settings || fallbackSettings} />
+      <SettingsForm
+        initialData={settings || fallbackSettings}
+        initialConfiguredSecrets={configuredSecrets}
+      />
     </div>
   )
 }

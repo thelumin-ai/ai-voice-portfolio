@@ -43,8 +43,21 @@ export const portfolioSchema = z.object({
   integrations: z.array(z.string()),
   media_files: z.array(mediaFileSchema),
   project_type: z.enum(['webrtc', 'audio', 'video', 'iframe']).optional(),
-  media_url: z.string().optional().or(z.literal('')),
-  api_key: z.string().optional().or(z.literal('')),
+  media_url: z
+    .string()
+    .trim()
+    .max(2048, 'Media URL or Agent ID is too long')
+    .refine(
+      (val) => {
+        if (!val) return true
+        // Block dangerous URI schemes while allowing raw agent IDs, relative paths, and http(s) URLs
+        return !/^\s*(javascript|data|vbscript|file):/i.test(val)
+      },
+      { message: 'Media URL uses an unsupported or unsafe protocol' }
+    )
+    .optional()
+    .or(z.literal('')),
+  api_key: z.string().max(512).optional().or(z.literal('')),
   cover_image_url: requiredSafeImageSchema,
   voice_platform: z.enum(['vapi', 'retell', 'elevenlabs']).optional().default('vapi'),
   status: z.enum(['published', 'draft', 'archived']),

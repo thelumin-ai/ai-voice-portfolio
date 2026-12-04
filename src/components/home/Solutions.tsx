@@ -1,15 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { motion } from "framer-motion";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { getPublishedServices } from "@/app/admin/(protected)/services/actions";
 import { DynamicLucideIcon } from "@/components/DynamicLucideIcon";
 import { sanitizeHref } from "@/lib/url";
 import type { ServiceRecord } from "@/lib/types";
 import { Swiper, SwiperSlide } from "swiper/react";
-import { Pagination } from "swiper/modules";
+import { A11y, Keyboard, Pagination } from "swiper/modules";
 import "swiper/css";
 import "swiper/css/pagination";
 
@@ -18,8 +15,6 @@ interface SolutionItem
     href?: string;
 }
 
-// Specific capability rules MUST come before the broad `customer-support` catch-all
-// so "Multi-Language Support" and "CRM & ERP Integrations (helpdesk)" route accurately!
 const SERVICE_SLUG_HINTS: Array<{ match: RegExp; href: string }> = [
     { match: /language|multilingual|bilingual|global|spanish/i, href: "/use-cases/multi-language" },
     { match: /crm|erp|integrat|webhook|hubspot|salesforce/i, href: "/use-cases/crm-integration" },
@@ -109,68 +104,38 @@ const defaultSolutions: SolutionItem[] = [
 ];
 
 export default function Solutions({ initialServices }: { initialServices?: ServiceRecord[] }) {
-    const hasInitial = Array.isArray(initialServices) && initialServices.length > 0;
-    const [solutions, setSolutions] = useState<SolutionItem[]>(
-        hasInitial ? (initialServices as SolutionItem[]) : defaultSolutions
-    );
+    const solutions: SolutionItem[] =
+        Array.isArray(initialServices) && initialServices.length > 0
+            ? (initialServices as SolutionItem[])
+            : defaultSolutions;
 
-    useEffect(() => {
-        if (hasInitial) return;
-        const fetchServices = async () => {
-            try {
-                const { data } = await getPublishedServices();
-                if (data && data.length > 0) {
-                    setSolutions(data as SolutionItem[]);
-                }
-            } catch (error) {
-                console.error("Failed to fetch services:", error);
-            }
-        };
-        fetchServices();
-    }, [hasInitial]);
-
-    const [isMobile, setIsMobile] = useState(false);
-
-    useEffect(() => {
-        const handleResize = () => setIsMobile(window.innerWidth < 768);
-        handleResize();
-        window.addEventListener("resize", handleResize);
-        return () => window.removeEventListener("resize", handleResize);
-    }, []);
-
-    const chunkSize = isMobile ? 4 : 9;
-    const slides = chunkArray(solutions, chunkSize);
+    const slides = chunkArray(solutions, 6);
 
     return (
         <section className="py-24 bg-gray-50 dark:bg-zinc-950 relative border-t border-black/5 dark:border-white/5 transition-colors duration-300" id="solutions">
             <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-[1400px]">
                 <div className="text-center max-w-3xl mx-auto mb-16">
-                    <motion.h2
-                        initial={{ opacity: 0, y: 20 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true }}
-                        className="text-3xl md:text-5xl font-bold tracking-tight text-black dark:text-white mb-6 transition-colors duration-300"
-                    >
+                    <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-black dark:text-white mb-6 transition-colors duration-300">
                         Enterprise-Grade <span className="text-blue-600 dark:text-blue-500">AI Automations</span>
-                    </motion.h2>
-                    <motion.p
-                        initial={{ opacity: 0, y: 20 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true }}
-                        transition={{ delay: 0.1 }}
-                        className="text-lg text-gray-600 dark:text-gray-400 transition-colors duration-300"
-                    >
+                    </h2>
+                    <p className="text-lg text-gray-600 dark:text-gray-400 transition-colors duration-300">
                         We build robust, scalable AI voice systems that seamlessly integrate with your existing infrastructure to drive measurable ROI.
-                    </motion.p>
+                    </p>
                 </div>
 
                 <div className="relative pb-14">
                     <Swiper
-                        key={chunkSize}
-                        modules={[Pagination]}
+                        modules={[Pagination, Keyboard, A11y]}
                         spaceBetween={30}
                         slidesPerView={1}
+                        keyboard={{ enabled: true }}
                         pagination={{ clickable: true }}
+                        a11y={{
+                            enabled: true,
+                            prevSlideMessage: "Previous automation solutions",
+                            nextSlideMessage: "Next automation solutions",
+                            paginationBulletMessage: "Go to solutions page {{index}}",
+                        }}
                         className="w-full"
                     >
                         {slides.map((slideItems, slideIndex) => (
@@ -183,9 +148,9 @@ export default function Solutions({ initialServices }: { initialServices?: Servi
                                                 key={solution.id || index}
                                                 className="bg-white dark:bg-black border border-black/10 dark:border-white/10 rounded-3xl p-6 md:p-8 flex flex-col group hover:border-blue-500/50 hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 relative overflow-hidden"
                                             >
-                                                <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/5 rounded-bl-full pointer-events-none transition-transform group-hover:scale-150 duration-500" />
+                                                <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/5 rounded-bl-full pointer-events-none transition-transform group-hover:scale-150 duration-500" aria-hidden="true" />
 
-                                                <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-900/20 flex items-center justify-center text-blue-600 dark:text-blue-400 mb-6 group-hover:bg-blue-600 group-hover:text-white transition-colors duration-300">
+                                                <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-900/20 flex items-center justify-center text-blue-700 dark:text-blue-400 mb-6 group-hover:bg-blue-600 group-hover:text-white transition-colors duration-300">
                                                     <DynamicLucideIcon name={solution.icon_name} fallback="Cpu" className="h-7 w-7" />
                                                 </div>
 
@@ -199,9 +164,11 @@ export default function Solutions({ initialServices }: { initialServices?: Servi
 
                                                 <Link
                                                     href={href}
-                                                    className="inline-flex items-center text-sm font-bold text-blue-600 dark:text-blue-400 group-hover:text-blue-700 dark:group-hover:text-blue-300 transition-colors mt-auto"
+                                                    className="inline-flex items-center text-sm font-bold text-blue-700 dark:text-blue-400 group-hover:text-blue-800 dark:group-hover:text-blue-300 transition-colors mt-auto"
                                                 >
-                                                    Learn more <ArrowRight className="ml-2 h-4 w-4 group-hover:translate-x-1 transition-transform" />
+                                                    Learn more
+                                                    <span className="sr-only"> about {solution.title}</span>
+                                                    <ArrowRight className="ml-2 h-4 w-4 group-hover:translate-x-1 transition-transform" aria-hidden="true" />
                                                 </Link>
                                             </div>
                                         );

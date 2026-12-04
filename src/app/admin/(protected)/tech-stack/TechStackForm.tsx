@@ -15,10 +15,10 @@ import { createTechItem, updateTechItem } from './actions'
 
 const PRESET_CATEGORIES = [
   'Voice & Chat Infrastructure',
-  'Automation engines',
-  'Voice & Text generation',
-  'Core intelligence',
-  'Integrations',
+  'Automation Engines',
+  'Voice & Text Generation',
+  'Core Intelligence',
+  'CRM & Integrations',
 ]
 
 interface TechStackFormProps {
@@ -116,9 +116,12 @@ export function TechStackForm({ initialData }: TechStackFormProps) {
                   onChange={(e) => {
                     if (e.target.value === 'Other') {
                       setIsOtherCategory(true)
-                      form.setValue('category', '', { shouldValidate: true })
+                      form.setValue('category', '', { shouldValidate: true, shouldDirty: true })
                     } else {
-                      form.setValue('category', e.target.value, { shouldValidate: true })
+                      form.setValue('category', e.target.value, {
+                        shouldValidate: true,
+                        shouldDirty: true,
+                      })
                     }
                   }}
                 >
@@ -146,7 +149,10 @@ export function TechStackForm({ initialData }: TechStackFormProps) {
                     variant="outline"
                     onClick={() => {
                       setIsOtherCategory(false)
-                      form.setValue('category', PRESET_CATEGORIES[0], { shouldValidate: true })
+                      form.setValue('category', PRESET_CATEGORIES[0], {
+                        shouldValidate: true,
+                        shouldDirty: true,
+                      })
                     }}
                   >
                     Presets
@@ -179,7 +185,9 @@ export function TechStackForm({ initialData }: TechStackFormProps) {
               aspect="square"
               allowManualUrl
               value={form.watch('icon_url') || ''}
-              onChange={(url) => form.setValue('icon_url', url, { shouldValidate: true })}
+              onChange={(url) =>
+                form.setValue('icon_url', url, { shouldValidate: true, shouldDirty: true })
+              }
               error={form.formState.errors.icon_url?.message}
             />
           </div>
