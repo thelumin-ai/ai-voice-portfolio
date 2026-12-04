@@ -31,6 +31,7 @@ export function PlaygroundClient({
 }: PlaygroundClientProps) {
   const [selectedAgentId, setSelectedAgentId] = useState(initialAgents[0]?.id || '')
   const [showConsultPopup, setShowConsultPopup] = useState(false)
+  const [mobileDescExpanded, setMobileDescExpanded] = useState(false)
 
   const selectedAgent = useMemo(
     () => initialAgents.find((a) => a.id === selectedAgentId) || initialAgents[0],
@@ -90,8 +91,11 @@ export function PlaygroundClient({
           <select
             id="mobile-agent-select"
             value={selectedAgent?.id || ''}
-            onChange={(e) => setSelectedAgentId(e.target.value)}
-            className="w-full min-h-[44px] rounded-xl border border-black/15 dark:border-white/15 bg-gray-50 dark:bg-zinc-900 px-3.5 py-2.5 text-sm font-semibold text-gray-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+            onChange={(e) => {
+              setSelectedAgentId(e.target.value)
+              setMobileDescExpanded(false)
+            }}
+            className="w-full min-h-[44px] truncate rounded-xl border border-black/15 dark:border-white/15 bg-gray-50 dark:bg-zinc-900 px-3.5 py-2.5 text-sm font-semibold text-gray-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
             {initialAgents.map((agent) => (
               <option key={agent.id} value={agent.id}>
@@ -101,9 +105,24 @@ export function PlaygroundClient({
             ))}
           </select>
           {selectedAgent?.desc && (
-            <p className="mt-2 text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
-              {selectedAgent.desc}
-            </p>
+            <div className="mt-2">
+              <p
+                className={`text-xs text-gray-600 dark:text-gray-400 leading-relaxed ${
+                  mobileDescExpanded ? '' : 'line-clamp-2'
+                }`}
+              >
+                {selectedAgent.desc}
+              </p>
+              {selectedAgent.desc.length > 140 && (
+                <button
+                  type="button"
+                  onClick={() => setMobileDescExpanded((prev) => !prev)}
+                  className="mt-1 text-xs font-semibold text-blue-700 dark:text-blue-400 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded"
+                >
+                  {mobileDescExpanded ? 'Show less' : 'Read full brief'}
+                </button>
+              )}
+            </div>
           )}
         </div>
 
