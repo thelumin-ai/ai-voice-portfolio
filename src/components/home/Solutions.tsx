@@ -5,7 +5,11 @@ import Link from "next/link";
 import { ArrowRight, ChevronDown, ChevronUp } from "lucide-react";
 import { DynamicLucideIcon } from "@/components/DynamicLucideIcon";
 import { sanitizeHref } from "@/lib/url";
-import { DEFAULT_SERVICES_SEED } from "@/lib/content/defaults";
+import {
+    DEFAULT_SERVICES_SEED,
+    defaultSectionsContent,
+    type SectionHeadingContent,
+} from "@/lib/content/defaults";
 import type { ServiceRecord } from "@/lib/types";
 
 interface SolutionItem
@@ -56,9 +60,16 @@ const defaultSolutions: SolutionItem[] = DEFAULT_SERVICES_SEED.map((s) => ({
     href: s.link,
 }));
 
-export default function Solutions({ initialServices }: { initialServices?: ServiceRecord[] }) {
+export default function Solutions({
+    initialServices,
+    heading,
+}: {
+    initialServices?: ServiceRecord[];
+    heading?: SectionHeadingContent;
+}) {
     const [showAll, setShowAll] = useState(false);
 
+    const sectionHeading = { ...defaultSectionsContent.solutions, ...(heading || {}) };
     const solutions: SolutionItem[] =
         Array.isArray(initialServices) && initialServices.length > 0
             ? (initialServices as SolutionItem[])
@@ -75,10 +86,15 @@ export default function Solutions({ initialServices }: { initialServices?: Servi
             <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-[1400px]">
                 <div className="text-center max-w-3xl mx-auto mb-16">
                     <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-black dark:text-white mb-6 transition-colors duration-300">
-                        Enterprise-Grade <span className="text-blue-600 dark:text-blue-500">AI Automations</span>
+                        {sectionHeading.title_prefix}{" "}
+                        {sectionHeading.title_highlight && (
+                            <span className="text-blue-600 dark:text-blue-500">
+                                {sectionHeading.title_highlight}
+                            </span>
+                        )}
                     </h2>
                     <p className="text-lg text-gray-600 dark:text-gray-400 transition-colors duration-300">
-                        We build robust, scalable AI voice systems that seamlessly integrate with your existing infrastructure to drive measurable ROI.
+                        {sectionHeading.subtitle}
                     </p>
                 </div>
 

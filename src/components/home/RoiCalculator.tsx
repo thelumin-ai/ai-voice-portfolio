@@ -3,21 +3,24 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Zap, Users, Calculator, ArrowUpRight } from "lucide-react";
+import { defaultRoiContent, type RoiCalculatorContent } from "@/lib/content/defaults";
 import { trackEvent } from "@/lib/analytics";
 
-export default function RoiCalculator() {
-  const [calls, setCalls] = useState(250);
-  const [tasks, setTasks] = useState(100);
-  const [wage, setWage] = useState(25);
+export default function RoiCalculator({ content }: { content?: RoiCalculatorContent }) {
+  const cfg = { ...defaultRoiContent, ...(content || {}) };
+  const [calls, setCalls] = useState(cfg.default_calls);
+  const [tasks, setTasks] = useState(cfg.default_tasks);
+  const [wage, setWage] = useState(cfg.default_wage);
 
-  const workingDays = 22;
-  const callHours = (calls * 3) / 60;
-  const taskHours = (tasks * 5) / 60;
+  const workingDays = cfg.working_days || 22;
+  const callHours = (calls * (cfg.minutes_per_call || 3)) / 60;
+  const taskHours = (tasks * (cfg.minutes_per_task || 5)) / 60;
   const monthlyHumanHours = (callHours + taskHours) * workingDays;
-  const computedHumanCost = monthlyHumanHours * wage * 1.25;
+  const overheadMultiplier = 1 + (cfg.human_overhead_pct ?? 25) / 100;
+  const computedHumanCost = monthlyHumanHours * wage * overheadMultiplier;
 
-  const voiceCostPerDay = calls * 3 * 0.18;
-  const workflowCostPerDay = tasks * 0.02;
+  const voiceCostPerDay = calls * (cfg.minutes_per_call || 3) * (cfg.voice_cost_per_min ?? 0.18);
+  const workflowCostPerDay = tasks * (cfg.workflow_cost_per_run ?? 0.02);
   const computedAiCost = (voiceCostPerDay + workflowCostPerDay) * workingDays;
   const computedSavings = computedHumanCost - computedAiCost;
 
@@ -41,16 +44,18 @@ export default function RoiCalculator() {
         <div className="text-center max-w-3xl mx-auto mb-16">
           <span className="inline-flex items-center rounded-full bg-blue-600/10 dark:bg-blue-500/10 px-3 py-1 text-sm font-medium text-blue-700 dark:text-blue-400 ring-1 ring-inset ring-blue-600/20 dark:ring-blue-500/20 mb-4">
             <Calculator className="w-3.5 h-3.5 mr-2" aria-hidden="true" />
-            ROI &amp; Savings Calculator
+            {cfg.badge}
           </span>
           <h2 className="text-4xl md:text-5xl font-extrabold tracking-tight text-gray-950 dark:text-white mb-4">
-            Stop Overpaying for{" "}
-            <span className="bg-clip-text text-transparent bg-gradient-to-r from-blue-700 to-indigo-600 dark:from-white dark:to-blue-400">
-              Manual Operations
-            </span>
+            {cfg.title_prefix}{" "}
+            {cfg.title_highlight && (
+              <span className="bg-clip-text text-transparent bg-gradient-to-r from-blue-700 to-indigo-600 dark:from-white dark:to-blue-400">
+                {cfg.title_highlight}
+              </span>
+            )}
           </h2>
           <p className="text-lg text-gray-600 dark:text-gray-300">
-            See exactly how much you can save by replacing manual receptionists, data entry, and follow-ups with high-converting AI Voice Agents and automated CRM workflows.
+            {cfg.subtitle}
           </p>
         </div>
 
@@ -141,11 +146,11 @@ export default function RoiCalculator() {
             <div className="mt-8 pt-6 border-t border-black/10 dark:border-zinc-800 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs text-gray-600 dark:text-gray-400">
               <div className="flex items-center">
                 <Users className="w-4 h-4 mr-2 text-gray-500 dark:text-zinc-400 shrink-0" aria-hidden="true" />
-                Includes 25% human hiring overhead (taxes, software).
+                {cfg.overhead_note}
               </div>
               <div className="flex items-center">
                 <Zap className="w-4 h-4 mr-2 text-gray-500 dark:text-zinc-400 shrink-0" aria-hidden="true" />
-                Calculated at $0.18/voice-minute &amp; $0.02/make-n8n run.
+                {cfg.ai_cost_note}
               </div>
             </div>
           </div>
@@ -209,11 +214,11 @@ export default function RoiCalculator() {
                 }}
                 className="w-full inline-flex items-center justify-center rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-6 transition-all shadow-lg hover:shadow-blue-500/20 group"
               >
-                <span>Automate My Operations &amp; Save</span>
+                <span>{cfg.cta_label}</span>
                 <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" aria-hidden="true" />
               </Link>
               <p className="text-center text-xs text-gray-600 dark:text-gray-400 mt-3">
-                100% customized voice agent &amp; CRM systems tailored for your business.
+                {cfg.cta_footnote}
               </p>
             </div>
           </div>

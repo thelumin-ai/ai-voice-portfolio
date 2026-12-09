@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Github, Linkedin, Twitter, Rss } from 'lucide-react';
-import { getPublicSiteSettings } from '@/lib/data/public';
+import { getPublicSiteAndContent } from '@/lib/data/public';
+import { defaultChromeContent, type ChromeContent } from '@/lib/content/defaults';
 import { sanitizeHref } from '@/lib/url';
 import { resolveConsultationLink } from '@/lib/seo/site';
 
@@ -17,11 +18,15 @@ function getSpecificSocialUrl(raw?: string | null): string {
     }
 }
 
-export default async function Footer() {
-    let settings: Awaited<ReturnType<typeof getPublicSiteSettings>>['data'] | undefined;
+export default async function Footer({ chrome: chromeProp }: { chrome?: ChromeContent } = {}) {
+    let settings: Awaited<ReturnType<typeof getPublicSiteAndContent>>['settings'] | undefined;
+    let chrome: ChromeContent = chromeProp || defaultChromeContent;
     try {
-        const res = await getPublicSiteSettings();
-        settings = res?.data;
+        const bundle = await getPublicSiteAndContent();
+        settings = bundle?.settings;
+        if (!chromeProp && bundle?.chrome) {
+            chrome = bundle.chrome;
+        }
     } catch (error) {
         console.error('Failed to fetch settings in Footer:', error);
     }
@@ -36,6 +41,14 @@ export default async function Footer() {
 
     const consultationLink = resolveConsultationLink(settings);
     const isExternalConsult = consultationLink.startsWith('http');
+    const solutionsLinks = (chrome.footer_solutions_links || []).map((item) => ({
+        label: item.label,
+        href: sanitizeHref(item.href, '/use-cases'),
+    }));
+    const exploreLinks = (chrome.footer_explore_links || []).map((item) => ({
+        label: item.label,
+        href: sanitizeHref(item.href, '/'),
+    }));
 
     return (
         <footer className="border-t border-black/10 dark:border-white/10 bg-gray-50 dark:bg-black pt-12 pb-24 sm:pb-14 transition-colors duration-300">
@@ -58,7 +71,7 @@ export default async function Footer() {
                             )}
                         </Link>
                         <p className="text-gray-600 dark:text-gray-400 text-sm transition-colors duration-300">
-                            Designing intelligent voice systems that instantly call leads, qualify prospects, and schedule appointments automatically.
+                            {chrome.footer_tagline}
                         </p>
                         <div className="flex items-center gap-1 pt-1 -ml-2.5">
                             {twitterUrl && (
@@ -106,35 +119,56 @@ export default async function Footer() {
 
                     <div>
                         <h2 className="text-sm font-semibold tracking-wider text-black dark:text-white uppercase mb-4 transition-colors duration-300">
-                            Solutions
+                            {chrome.footer_solutions_heading || 'Solutions'}
                         </h2>
                         <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
-                            <li><Link href="/use-cases/customer-support" className="hover:text-blue-700 dark:hover:text-blue-400 transition-colors">Inbound Calling</Link></li>
-                            <li><Link href="/use-cases/sales" className="hover:text-blue-700 dark:hover:text-blue-400 transition-colors">Outbound Systems</Link></li>
-                            <li><Link href="/use-cases/real-estate" className="hover:text-blue-700 dark:hover:text-blue-400 transition-colors">Lead Qualification</Link></li>
-                            <li><Link href="/use-cases/scheduling" className="hover:text-blue-700 dark:hover:text-blue-400 transition-colors">Appointment Booking</Link></li>
+                            {solutionsLinks.map((link, idx) => {
+                                const isExt = link.href.startsWith('http');
+                                return (
+                                    <li key={`${link.href}-${idx}`}>
+                                        <Link
+                                            href={link.href}
+                                            target={isExt ? '_blank' : undefined}
+                                            rel={isExt ? 'noopener noreferrer' : undefined}
+                                            className="hover:text-blue-700 dark:hover:text-blue-400 transition-colors"
+                                        >
+                                            {link.label}
+                                        </Link>
+                                    </li>
+                                );
+                            })}
                         </ul>
                     </div>
 
                     <div>
                         <h2 className="text-sm font-semibold tracking-wider text-black dark:text-white uppercase mb-4 transition-colors duration-300">
-                            Explore
+                            {chrome.footer_explore_heading || 'Explore'}
                         </h2>
                         <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
-                            <li><Link href="/portfolio" className="hover:text-blue-700 dark:hover:text-blue-400 transition-colors">Portfolio</Link></li>
-                            <li><Link href="/playground" className="hover:text-blue-700 dark:hover:text-blue-400 transition-colors">Voice Playground</Link></li>
-                            <li><Link href="/use-cases" className="hover:text-blue-700 dark:hover:text-blue-400 transition-colors">Use Cases</Link></li>
-                            <li><Link href="/blog" className="hover:text-blue-700 dark:hover:text-blue-400 transition-colors">Blog &amp; Insights</Link></li>
-                            <li><Link href="/#about" className="hover:text-blue-700 dark:hover:text-blue-400 transition-colors">About</Link></li>
+                            {exploreLinks.map((link, idx) => {
+                                const isExt = link.href.startsWith('http');
+                                return (
+                                    <li key={`${link.href}-${idx}`}>
+                                        <Link
+                                            href={link.href}
+                                            target={isExt ? '_blank' : undefined}
+                                            rel={isExt ? 'noopener noreferrer' : undefined}
+                                            className="hover:text-blue-700 dark:hover:text-blue-400 transition-colors"
+                                        >
+                                            {link.label}
+                                        </Link>
+                                    </li>
+                                );
+                            })}
                         </ul>
                     </div>
 
                     <div>
                         <h2 className="text-sm font-semibold tracking-wider text-black dark:text-white uppercase mb-4 transition-colors duration-300">
-                            Start Here
+                            {chrome.footer_cta_heading || 'Start Here'}
                         </h2>
                         <p className="text-gray-600 dark:text-gray-400 text-sm mb-4 transition-colors duration-300">
-                            Ready to automate your calls?
+                            {chrome.footer_cta_subtext}
                         </p>
                         <Link
                             href={consultationLink}
@@ -142,7 +176,7 @@ export default async function Footer() {
                             rel={isExternalConsult ? "noopener noreferrer" : undefined}
                             className="inline-flex items-center justify-center rounded-md bg-black border border-black dark:bg-white/10 dark:border-white/20 px-4 py-2.5 text-sm font-medium text-white hover:bg-gray-800 dark:hover:bg-white/20 transition-all"
                         >
-                            Book a Consultation
+                            {chrome.footer_cta_label || 'Book a Consultation'}
                         </Link>
                     </div>
                 </div>

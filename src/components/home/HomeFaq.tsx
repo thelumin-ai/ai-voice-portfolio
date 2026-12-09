@@ -1,42 +1,21 @@
-export interface FaqItem {
-    question: string;
-    answer: string;
-}
+import {
+    defaultFaqContent,
+    type FaqContent,
+    type FaqItemContent,
+} from "@/lib/content/defaults";
 
-export const HOME_FAQ_ITEMS: FaqItem[] = [
-    {
-        question: "How realistic and fast are your AI voice agents?",
-        answer:
-            "Production deployments run on sub-500ms turn-taking pipelines using Vapi, Retell AI, or ElevenLabs Conversational AI with Deepgram streaming ASR and natural voice synthesis. Agents handle barge-in interruptions, filler pacing, and warm handoffs seamlessly.",
-    },
-    {
-        question: "Which CRMs, calendars, and phone systems can you integrate?",
-        answer:
-            "Every system connects natively via webhooks and APIs to GoHighLevel, HubSpot, Salesforce, Follow Up Boss, Google Calendar, Calendly, Cal.com, Shopify, and custom ERP/PostgreSQL backends—plus Twilio, Telnyx, or existing SIP trunks.",
-    },
-    {
-        question: "How long does it take to launch a production voice AI system?",
-        answer:
-            "A focused inbound receptionist or speed-to-lead outbound agent typically launches in 10 to 14 days, including conversation design, tool-calling integration, call stress-testing, and live call monitoring.",
-    },
-    {
-        question: "Can the AI transfer a live caller to my team mid-conversation?",
-        answer:
-            "Yes. Warm SIP transfers pass a concise caller summary and qualification score to your rep before bridging the line, with automatic fallback routing or voicemail capture if no human is available.",
-    },
-    {
-        question: "How are call data, recordings, and compliance handled?",
-        answer:
-            "Calls run over encrypted TLS/SRTP transport with configurable call-recording disclosures, PII redaction options, zero-retention LLM endpoints where required, and architecture patterns suitable for HIPAA-ready and SOC2-aligned environments.",
-    },
-    {
-        question: "What does an AI voice automation engagement typically cost?",
-        answer:
-            "One-time architecture and deployment projects typically range from $1,500 to $5,000+ depending on call flows, CRM integrations, and multi-language requirements. Ongoing carrier/LLM usage is billed directly through your own provider accounts with zero hidden markup.",
-    },
-];
+export type FaqItem = FaqItemContent;
+export const HOME_FAQ_ITEMS: FaqItem[] = defaultFaqContent.items;
 
-export default function HomeFaq() {
+export default function HomeFaq({ content }: { content?: FaqContent }) {
+    const cfg = {
+        ...defaultFaqContent,
+        ...(content || {}),
+        items: Array.isArray(content?.items) ? content.items : defaultFaqContent.items,
+    };
+
+    if (cfg.items.length === 0) return null;
+
     return (
         <section
             id="faq"
@@ -45,17 +24,22 @@ export default function HomeFaq() {
             <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-5xl">
                 <div className="text-center max-w-2xl mx-auto mb-14">
                     <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-black dark:text-white mb-4">
-                        Frequently Asked <span className="text-blue-600 dark:text-blue-500">Questions</span>
+                        {cfg.title_prefix}{" "}
+                        {cfg.title_highlight && (
+                            <span className="text-blue-600 dark:text-blue-500">
+                                {cfg.title_highlight}
+                            </span>
+                        )}
                     </h2>
                     <p className="text-lg text-gray-600 dark:text-gray-400">
-                        Straight engineering answers on latency, integrations, security, and rollout timelines.
+                        {cfg.subtitle}
                     </p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {HOME_FAQ_ITEMS.map((item, idx) => (
+                    {cfg.items.map((item, idx) => (
                         <details
-                            key={item.question}
+                            key={`${item.question}-${idx}`}
                             open={idx < 2}
                             className="group rounded-2xl border border-black/10 dark:border-white/10 bg-gray-50/70 dark:bg-zinc-900/60 p-6 transition-colors hover:border-blue-500/30"
                         >
@@ -68,7 +52,7 @@ export default function HomeFaq() {
                                     +
                                 </span>
                             </summary>
-                            <p className="mt-3 text-sm text-gray-600 dark:text-zinc-300 leading-relaxed">
+                            <p className="mt-3 text-sm text-gray-600 dark:text-zinc-300 leading-relaxed whitespace-pre-line">
                                 {item.answer}
                             </p>
                         </details>

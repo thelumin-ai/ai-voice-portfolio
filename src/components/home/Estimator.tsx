@@ -9,12 +9,13 @@ import {
     Zap,
     Clock,
     DollarSign,
-    Mic,
-    Bot,
-    GitBranch,
-    Phone,
     Calendar,
 } from "lucide-react";
+import { DynamicLucideIcon } from "@/components/DynamicLucideIcon";
+import {
+    defaultEstimatorContent,
+    type EstimatorContent,
+} from "@/lib/content/defaults";
 import { trackEvent } from "@/lib/analytics";
 
 const steps = [
@@ -24,31 +25,27 @@ const steps = [
     { id: 4, title: "Your Quote", desc: "Get your estimate" },
 ];
 
-const useCases = [
-    { id: "inbound", label: "Inbound AI Receptionist", icon: Phone, desc: "Answer calls 24/7, book appointments, handle FAQs", base: 1500 },
-    { id: "outbound", label: "Outbound Lead Calling", icon: Mic, desc: "Auto-call leads in <5s, qualify, and set meetings", base: 2400 },
-    { id: "support", label: "Customer Support AI", icon: Bot, desc: "Resolve Tier-1 tickets, escalate complex issues", base: 1800 },
-    { id: "automation", label: "Workflow Automation", icon: GitBranch, desc: "CRM sync, n8n/Make flows, custom API pipelines", base: 2000 },
-];
-
-const features = [
-    { id: "crm", label: "CRM Integration", desc: "Bi-directional sync with HubSpot, Salesforce, or GoHighLevel", cost: 450 },
-    { id: "calendar", label: "Calendar Booking", desc: "Real-time Calendly / Google Calendar slot booking", cost: 300 },
-    { id: "sms", label: "SMS & Email Follow-up", desc: "Automated post-call confirmations and nurture sequences", cost: 250 },
-    { id: "multilang", label: "Multi-Language", desc: "Support in Spanish, French, or additional languages", cost: 600 },
-    { id: "dashboard", label: "Analytics Dashboard", desc: "Live call metrics, transcripts, and conversion tracking", cost: 750 },
-    { id: "hotTransfer", label: "Live Warm Transfer", desc: "SIP warm-transfer qualified callers to your team with context", cost: 350 },
-];
-
-const timelines = [
-    { id: "rush", label: "Priority (1–2 weeks)", multiplier: 1.35, icon: Zap, color: "text-orange-700 dark:text-orange-400 border-orange-500/30 bg-orange-500/10" },
-    { id: "normal", label: "Standard (3–4 weeks)", multiplier: 1.0, icon: Clock, color: "text-blue-700 dark:text-blue-400 border-blue-500/30 bg-blue-500/10" },
-    { id: "flexible", label: "Flexible (5–8 weeks)", multiplier: 0.9, icon: DollarSign, color: "text-emerald-700 dark:text-emerald-400 border-emerald-500/30 bg-emerald-500/10" },
-];
-
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export default function Estimator() {
+export default function Estimator({ content }: { content?: EstimatorContent }) {
+    const cfg = {
+        ...defaultEstimatorContent,
+        ...(content || {}),
+        use_cases:
+            Array.isArray(content?.use_cases) && content.use_cases.length > 0
+                ? content.use_cases
+                : defaultEstimatorContent.use_cases,
+        features: Array.isArray(content?.features)
+            ? content.features
+            : defaultEstimatorContent.features,
+        timelines:
+            Array.isArray(content?.timelines) && content.timelines.length > 0
+                ? content.timelines
+                : defaultEstimatorContent.timelines,
+    };
+    const useCases = cfg.use_cases;
+    const features = cfg.features;
+    const timelines = cfg.timelines;
     const [step, setStep] = useState(1);
     const [selectedUseCase, setSelectedUseCase] = useState<string | null>(null);
     const [selectedFeatures, setSelectedFeatures] = useState<string[]>([]);
@@ -168,10 +165,13 @@ export default function Estimator() {
             <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-5xl">
                 <div className="text-center mb-12">
                     <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-black dark:text-white mb-4">
-                        Get Your <span className="text-blue-600 dark:text-blue-500">Project Estimate</span>
+                        {cfg.title_prefix}{" "}
+                        {cfg.title_highlight && (
+                            <span className="text-blue-600 dark:text-blue-500">{cfg.title_highlight}</span>
+                        )}
                     </h2>
                     <p className="text-lg text-gray-600 dark:text-gray-400">
-                        Answer 3 quick questions to get a transparent implementation ballpark for your AI voice architecture.
+                        {cfg.subtitle}
                     </p>
                 </div>
 
@@ -242,7 +242,6 @@ export default function Estimator() {
                             </p>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 {useCases.map((uc) => {
-                                    const Icon = uc.icon;
                                     const isSelected = selectedUseCase === uc.id;
                                     return (
                                         <button
@@ -263,7 +262,11 @@ export default function Estimator() {
                                                         : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-gray-300"
                                                 }`}
                                             >
-                                                <Icon className="w-5 h-5" aria-hidden="true" />
+                                                <DynamicLucideIcon
+                                                    name={uc.icon}
+                                                    fallback="PhoneCall"
+                                                    className="w-5 h-5"
+                                                />
                                             </div>
                                             <div className="font-bold text-black dark:text-white mb-1">
                                                 {uc.label}
@@ -340,7 +343,21 @@ export default function Estimator() {
                             </p>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                                 {timelines.map((t) => {
-                                    const Icon = t.icon;
+                                    const Icon =
+                                        t.multiplier > 1 ? Zap : t.multiplier < 1 ? DollarSign : Clock;
+                                    const color =
+                                        t.multiplier > 1
+                                            ? "text-orange-700 dark:text-orange-400 border-orange-500/30 bg-orange-500/10"
+                                            : t.multiplier < 1
+                                            ? "text-emerald-700 dark:text-emerald-400 border-emerald-500/30 bg-emerald-500/10"
+                                            : "text-blue-700 dark:text-blue-400 border-blue-500/30 bg-blue-500/10";
+                                    const noteText =
+                                        t.note ||
+                                        (t.multiplier > 1
+                                            ? `+${Math.round((t.multiplier - 1) * 100)}% priority sprint`
+                                            : t.multiplier < 1
+                                            ? `${Math.round((1 - t.multiplier) * 100)}% flexible savings`
+                                            : "");
                                     const isSelected = selectedTimeline === t.id;
                                     return (
                                         <button
@@ -355,21 +372,24 @@ export default function Estimator() {
                                             }`}
                                         >
                                             <div
-                                                className={`inline-flex items-center justify-center w-10 h-10 rounded-xl border mb-4 ${t.color}`}
+                                                className={`inline-flex items-center justify-center w-10 h-10 rounded-xl border mb-4 ${color}`}
                                             >
                                                 <Icon className="w-5 h-5" aria-hidden="true" />
                                             </div>
                                             <div className="font-bold text-black dark:text-white">
                                                 {t.label}
                                             </div>
-                                            {t.multiplier > 1 && (
-                                                <div className="text-xs text-orange-700 dark:text-orange-400 font-medium mt-1">
-                                                    +35% priority sprint
-                                                </div>
-                                            )}
-                                            {t.multiplier < 1 && (
-                                                <div className="text-xs text-emerald-700 dark:text-emerald-400 font-medium mt-1">
-                                                    10% flexible savings
+                                            {noteText && (
+                                                <div
+                                                    className={`text-xs font-medium mt-1 ${
+                                                        t.multiplier > 1
+                                                            ? "text-orange-700 dark:text-orange-400"
+                                                            : t.multiplier < 1
+                                                            ? "text-emerald-700 dark:text-emerald-400"
+                                                            : "text-blue-700 dark:text-blue-400"
+                                                    }`}
+                                                >
+                                                    {noteText}
                                                 </div>
                                             )}
                                         </button>
@@ -450,10 +470,10 @@ export default function Estimator() {
                                     noValidate
                                 >
                                     <h3 className="text-xl font-bold text-black dark:text-white mb-2">
-                                        Get your detailed architecture proposal
+                                        {cfg.proposal_heading}
                                     </h3>
                                     <p className="text-gray-600 dark:text-gray-400 text-sm mb-6">
-                                        I&apos;ll review your scope and send a tailored roadmap and exact quote within 24 hours.
+                                        {cfg.proposal_subtext}
                                     </p>
                                     {submitError && (
                                         <div
@@ -569,17 +589,16 @@ export default function Estimator() {
                                 <CheckCircle2 className="w-10 h-10 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
                             </div>
                             <h3 className="text-3xl font-bold text-black dark:text-white mb-3">
-                                You&apos;re all set!
+                                {cfg.success_heading}
                             </h3>
                             <p className="text-gray-600 dark:text-gray-400 mb-2">
                                 Your estimate has been received.
                             </p>
                             <p className="text-gray-600 dark:text-gray-400 mb-8">
-                                I&apos;ll review your requirements and send a detailed proposal to{" "}
+                                {cfg.success_subtext}{" "}
                                 <span className="text-blue-700 dark:text-blue-400 font-semibold">
-                                    {formData.email}
-                                </span>{" "}
-                                within 24 hours.
+                                    ({formData.email})
+                                </span>
                             </p>
                             <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-2xl p-6 max-w-sm mx-auto mb-6">
                                 <div className="text-3xl font-black text-blue-700 dark:text-blue-400 mb-1 tabular-nums">
@@ -651,7 +670,7 @@ export default function Estimator() {
                                             <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> Sending...
                                         </>
                                     ) : (
-                                        "Get My Proposal →"
+                                        cfg.submit_label || "Get My Proposal →"
                                     )}
                                 </button>
                             )}

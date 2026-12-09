@@ -7,7 +7,7 @@ import HowItWorks from "@/components/home/HowItWorks";
 import TechStack from "@/components/home/TechStack";
 import About from "@/components/home/About";
 import LatestInsights from "@/components/home/LatestInsights";
-import HomeFaq, { HOME_FAQ_ITEMS } from "@/components/home/HomeFaq";
+import HomeFaq from "@/components/home/HomeFaq";
 import {
   getPublicHiddenUseCaseSlugs,
   getPublicPortfolioProjects,
@@ -21,11 +21,7 @@ import {
   getPublicSiteAndContent,
 } from "@/lib/data/public";
 import type { PortfolioProject } from "@/lib/types";
-import {
-  defaultHeroContent,
-  defaultAboutContent,
-  defaultProblemContent,
-} from "@/lib/content/defaults";
+import { defaultSiteContentBundle } from "@/lib/content/defaults";
 import { mergePublishedUseCases } from "@/lib/useCasesData";
 import { serializeJsonLd } from "@/lib/seo/jsonLd";
 import { buildPageMetadata } from "@/lib/seo/metadata";
@@ -101,8 +97,22 @@ export default async function Home() {
           hero: siteAndContentRes.value.hero,
           about: siteAndContentRes.value.about,
           problem: siteAndContentRes.value.problem,
+          sections: siteAndContentRes.value.sections,
+          estimator: siteAndContentRes.value.estimator,
+          roi: siteAndContentRes.value.roi,
+          faq: siteAndContentRes.value.faq,
+          consultation: siteAndContentRes.value.consultation,
         }
-      : { hero: defaultHeroContent, about: defaultAboutContent, problem: defaultProblemContent };
+      : {
+          hero: defaultSiteContentBundle.hero,
+          about: defaultSiteContentBundle.about,
+          problem: defaultSiteContentBundle.problem,
+          sections: defaultSiteContentBundle.sections,
+          estimator: defaultSiteContentBundle.estimator,
+          roi: defaultSiteContentBundle.roi,
+          faq: defaultSiteContentBundle.faq,
+          consultation: defaultSiteContentBundle.consultation,
+        };
 
   const latestPosts =
     blogRes.status === 'fulfilled' ? (blogRes.value?.data || []).slice(0, 3) : [];
@@ -163,17 +173,21 @@ export default async function Home() {
         url: siteUrl,
         provider: { '@id': `${siteUrl}/#person` },
       },
-      {
-        '@type': 'FAQPage',
-        mainEntity: HOME_FAQ_ITEMS.map((faq) => ({
-          '@type': 'Question',
-          name: faq.question,
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: faq.answer,
-          },
-        })),
-      },
+      ...(contentSettings.faq.items.length > 0
+        ? [
+            {
+              '@type': 'FAQPage',
+              mainEntity: contentSettings.faq.items.map((faq) => ({
+                '@type': 'Question',
+                name: faq.question,
+                acceptedAnswer: {
+                  '@type': 'Answer',
+                  text: faq.answer,
+                },
+              })),
+            },
+          ]
+        : []),
     ],
   };
 
@@ -185,28 +199,42 @@ export default async function Home() {
       />
       <Hero consultationLink={consultationLink} content={contentSettings.hero} />
       <Problem content={contentSettings.problem} />
-      <Solutions initialServices={services} />
-      <UseCases initialUseCases={useCaseCards} />
+      <Solutions initialServices={services} heading={contentSettings.sections.solutions} />
+      <UseCases initialUseCases={useCaseCards} heading={contentSettings.sections.use_cases} />
       <Portfolio
         initialProjects={portfolioProjects}
         initialVapiPublicKey={settings?.vapi_public_key || ''}
+        heading={contentSettings.sections.portfolio}
       />
-      <Estimator />
-      <RoiCalculator />
-      <Testimonials initialTestimonials={testimonials} />
-      <HowItWorks initialSteps={processSteps} />
-      <TechStack initialTechStack={techStack} />
-      <LatestInsights posts={latestPosts} />
+      <Estimator content={contentSettings.estimator} />
+      <RoiCalculator content={contentSettings.roi} />
+      <Testimonials
+        initialTestimonials={testimonials}
+        heading={contentSettings.sections.testimonials}
+      />
+      <HowItWorks
+        initialSteps={processSteps}
+        heading={contentSettings.sections.how_it_works}
+      />
+      <TechStack
+        initialTechStack={techStack}
+        heading={contentSettings.sections.tech_stack}
+      />
+      <LatestInsights
+        posts={latestPosts}
+        heading={contentSettings.sections.latest_insights}
+      />
       <About
         profileImageUrl={settings?.profile_image_url}
         consultationLink={consultationLink}
         socialLinks={settings?.social_links}
         content={contentSettings.about}
       />
-      <HomeFaq />
+      <HomeFaq content={contentSettings.faq} />
       <Consultation
         consultationLink={consultationLink}
         secondaryExternalLink={secondaryExternalLink}
+        content={contentSettings.consultation}
       />
     </div>
   );

@@ -1,9 +1,16 @@
+export interface HeroProofMetric {
+  icon: string
+  value: string
+  label: string
+}
+
 export interface HeroContent {
   badge: string
   headline: string
   subtext: string
   cta_primary: string
   cta_secondary: string
+  proof_metrics: HeroProofMetric[]
 }
 
 export interface AboutContent {
@@ -22,6 +29,148 @@ export interface ProblemContent {
   solution_text: string
 }
 
+export interface SectionHeadingContent {
+  title_prefix: string
+  title_highlight: string
+  subtitle: string
+}
+
+export interface HomepageSectionsContent {
+  solutions: SectionHeadingContent
+  use_cases: SectionHeadingContent
+  portfolio: SectionHeadingContent
+  testimonials: SectionHeadingContent
+  how_it_works: SectionHeadingContent
+  tech_stack: SectionHeadingContent
+  latest_insights: SectionHeadingContent
+}
+
+export interface EstimatorUseCaseItem {
+  id: string
+  label: string
+  desc: string
+  base: number
+  icon: string
+}
+
+export interface EstimatorFeatureItem {
+  id: string
+  label: string
+  desc: string
+  cost: number
+}
+
+export interface EstimatorTimelineItem {
+  id: string
+  label: string
+  multiplier: number
+  note: string
+}
+
+export interface EstimatorContent {
+  title_prefix: string
+  title_highlight: string
+  subtitle: string
+  use_cases: EstimatorUseCaseItem[]
+  features: EstimatorFeatureItem[]
+  timelines: EstimatorTimelineItem[]
+  proposal_heading: string
+  proposal_subtext: string
+  submit_label: string
+  success_heading: string
+  success_subtext: string
+}
+
+export interface RoiCalculatorContent {
+  badge: string
+  title_prefix: string
+  title_highlight: string
+  subtitle: string
+  default_calls: number
+  default_tasks: number
+  default_wage: number
+  working_days: number
+  minutes_per_call: number
+  minutes_per_task: number
+  human_overhead_pct: number
+  voice_cost_per_min: number
+  workflow_cost_per_run: number
+  overhead_note: string
+  ai_cost_note: string
+  cta_label: string
+  cta_footnote: string
+}
+
+export interface FaqItemContent {
+  question: string
+  answer: string
+}
+
+export interface FaqContent {
+  title_prefix: string
+  title_highlight: string
+  subtitle: string
+  items: FaqItemContent[]
+}
+
+export interface ConsultationContent {
+  headline: string
+  subtext: string
+  submit_label: string
+  success_title: string
+  success_message: string
+  message_placeholder: string
+}
+
+export interface NavLinkItem {
+  label: string
+  href: string
+}
+
+export interface ChatbotQuickReply {
+  text: string
+  type: 'tech' | 'crm' | 'voice' | 'lead'
+}
+
+export interface ChromeContent {
+  navbar_cta_label: string
+  nav_links: NavLinkItem[]
+  footer_tagline: string
+  footer_solutions_heading: string
+  footer_solutions_links: NavLinkItem[]
+  footer_explore_heading: string
+  footer_explore_links: NavLinkItem[]
+  footer_cta_heading: string
+  footer_cta_subtext: string
+  footer_cta_label: string
+  chatbot_welcome_message: string
+  chatbot_quick_replies: ChatbotQuickReply[]
+}
+
+export interface SiteContentBundle {
+  hero: HeroContent
+  about: AboutContent
+  problem: ProblemContent
+  sections: HomepageSectionsContent
+  estimator: EstimatorContent
+  roi: RoiCalculatorContent
+  faq: FaqContent
+  consultation: ConsultationContent
+  chrome: ChromeContent
+}
+
+export const CONTENT_SETTING_KEYS = [
+  'hero_content',
+  'about_content',
+  'problem_content',
+  'sections_content',
+  'estimator_content',
+  'roi_content',
+  'faq_content',
+  'consultation_content',
+  'chrome_content',
+] as const
+
 export const defaultHeroContent: HeroContent = {
   badge: 'Next-Gen AI & Voice Automation',
   headline: 'AI Voice Agents & Chatbots That Call, Qualify, and Convert Leads Automatically',
@@ -29,6 +178,12 @@ export const defaultHeroContent: HeroContent = {
     'I design intelligent voice systems and omni-channel automations that instantly engage leads, qualify prospects, and scale your business automatically.',
   cta_primary: 'Try a Live AI Agent',
   cta_secondary: 'Book a Consultation',
+  proof_metrics: [
+    { icon: 'Clock', value: '< 500ms', label: 'Turn Latency' },
+    { icon: 'Radio', value: '3 Engines', label: 'Vapi · Retell · ElevenLabs' },
+    { icon: 'CalendarCheck', value: '24/7', label: 'Booking & CRM Sync' },
+    { icon: 'ShieldCheck', value: '14 Days', label: 'Typical Go-Live' },
+  ],
 }
 
 export const defaultAboutContent: AboutContent = {
@@ -55,6 +210,365 @@ export const defaultProblemContent: ProblemContent = {
   solution_title: 'The Solution: AI Voice & Chat Automations',
   solution_text:
     'Deploy systems that never sleep. Our AI agents respond to leads in seconds across voice and text, sound completely human, handle objections, and book qualified meetings directly to your calendar, 24/7/365.',
+}
+
+export const defaultSectionsContent: HomepageSectionsContent = {
+  solutions: {
+    title_prefix: 'Enterprise-Grade',
+    title_highlight: 'AI Automations',
+    subtitle:
+      'We build robust, scalable AI voice systems that seamlessly integrate with your existing infrastructure to drive measurable ROI.',
+  },
+  use_cases: {
+    title_prefix: 'Industry-Specific',
+    title_highlight: 'Deployments',
+    subtitle:
+      'See how different sectors utilize our AI voice agents to automate calls and dominate their markets.',
+  },
+  portfolio: {
+    title_prefix: "Systems I've",
+    title_highlight: 'Built',
+    subtitle: 'Real-world AI voice architectures driving measurable revenue for my clients.',
+  },
+  testimonials: {
+    title_prefix: 'Client',
+    title_highlight: 'Success Stories',
+    subtitle:
+      "Don't just take my word for it. Hear from the businesses that have transformed their operations with my AI voice systems.",
+  },
+  how_it_works: {
+    title_prefix: 'How We Build',
+    title_highlight: 'Your System',
+    subtitle:
+      'A battle-tested process to deploy enterprise AI voice automation in under 14 days.',
+  },
+  tech_stack: {
+    title_prefix: 'Powered by the',
+    title_highlight: 'Best Tools on Earth',
+    subtitle:
+      'We wire together industry-leading platforms to create robust, low-latency, and highly intelligent systems.',
+  },
+  latest_insights: {
+    title_prefix: 'Latest',
+    title_highlight: 'Engineering Insights',
+    subtitle:
+      'Deep dives into voice AI latency optimization, SIP telephony, and production workflow architectures.',
+  },
+}
+
+export const defaultEstimatorContent: EstimatorContent = {
+  title_prefix: 'Get Your',
+  title_highlight: 'Project Estimate',
+  subtitle:
+    'Answer 3 quick questions to get a transparent implementation ballpark for your AI voice architecture.',
+  use_cases: [
+    {
+      id: 'inbound',
+      label: 'Inbound AI Receptionist',
+      icon: 'PhoneCall',
+      desc: 'Answer calls 24/7, book appointments, handle FAQs',
+      base: 1500,
+    },
+    {
+      id: 'outbound',
+      label: 'Outbound Lead Calling',
+      icon: 'Mic',
+      desc: 'Auto-call leads in <5s, qualify, and set meetings',
+      base: 2400,
+    },
+    {
+      id: 'support',
+      label: 'Customer Support AI',
+      icon: 'Bot',
+      desc: 'Resolve Tier-1 tickets, escalate complex issues',
+      base: 1800,
+    },
+    {
+      id: 'automation',
+      label: 'Workflow Automation',
+      icon: 'GitBranch',
+      desc: 'CRM sync, n8n/Make flows, custom API pipelines',
+      base: 2000,
+    },
+  ],
+  features: [
+    {
+      id: 'crm',
+      label: 'CRM Integration',
+      desc: 'Bi-directional sync with HubSpot, Salesforce, or GoHighLevel',
+      cost: 450,
+    },
+    {
+      id: 'calendar',
+      label: 'Calendar Booking',
+      desc: 'Real-time Calendly / Google Calendar slot booking',
+      cost: 300,
+    },
+    {
+      id: 'sms',
+      label: 'SMS & Email Follow-up',
+      desc: 'Automated post-call confirmations and nurture sequences',
+      cost: 250,
+    },
+    {
+      id: 'multilang',
+      label: 'Multi-Language',
+      desc: 'Support in Spanish, French, or additional languages',
+      cost: 600,
+    },
+    {
+      id: 'dashboard',
+      label: 'Analytics Dashboard',
+      desc: 'Live call metrics, transcripts, and conversion tracking',
+      cost: 750,
+    },
+    {
+      id: 'hotTransfer',
+      label: 'Live Warm Transfer',
+      desc: 'SIP warm-transfer qualified callers to your team with context',
+      cost: 350,
+    },
+  ],
+  timelines: [
+    { id: 'rush', label: 'Priority (1–2 weeks)', multiplier: 1.35, note: '+35% priority sprint' },
+    { id: 'normal', label: 'Standard (3–4 weeks)', multiplier: 1.0, note: '' },
+    { id: 'flexible', label: 'Flexible (5–8 weeks)', multiplier: 0.9, note: '10% flexible savings' },
+  ],
+  proposal_heading: 'Get your detailed architecture proposal',
+  proposal_subtext:
+    "I'll review your scope and send a tailored roadmap and exact quote within 24 hours.",
+  submit_label: 'Get My Proposal →',
+  success_heading: "You're all set!",
+  success_subtext:
+    "I'll review your requirements and send a detailed proposal to your inbox within 24 hours.",
+}
+
+export const defaultRoiContent: RoiCalculatorContent = {
+  badge: 'ROI & Savings Calculator',
+  title_prefix: 'Stop Overpaying for',
+  title_highlight: 'Manual Operations',
+  subtitle:
+    'See exactly how much you can save by replacing manual receptionists, data entry, and follow-ups with high-converting AI Voice Agents and automated CRM workflows.',
+  default_calls: 250,
+  default_tasks: 100,
+  default_wage: 25,
+  working_days: 22,
+  minutes_per_call: 3,
+  minutes_per_task: 5,
+  human_overhead_pct: 25,
+  voice_cost_per_min: 0.18,
+  workflow_cost_per_run: 0.02,
+  overhead_note: 'Includes 25% human hiring overhead (taxes, software).',
+  ai_cost_note: 'Calculated at $0.18/voice-minute & $0.02/make-n8n run.',
+  cta_label: 'Automate My Operations & Save',
+  cta_footnote: '100% customized voice agent & CRM systems tailored for your business.',
+}
+
+export const defaultFaqContent: FaqContent = {
+  title_prefix: 'Frequently Asked',
+  title_highlight: 'Questions',
+  subtitle:
+    'Straight engineering answers on latency, integrations, security, and rollout timelines.',
+  items: [
+    {
+      question: 'How realistic and fast are your AI voice agents?',
+      answer:
+        'Production deployments run on sub-500ms turn-taking pipelines using Vapi, Retell AI, or ElevenLabs Conversational AI with Deepgram streaming ASR and natural voice synthesis. Agents handle barge-in interruptions, filler pacing, and warm handoffs seamlessly.',
+    },
+    {
+      question: 'Which CRMs, calendars, and phone systems can you integrate?',
+      answer:
+        'Every system connects natively via webhooks and APIs to GoHighLevel, HubSpot, Salesforce, Follow Up Boss, Google Calendar, Calendly, Cal.com, Shopify, and custom ERP/PostgreSQL backends—plus Twilio, Telnyx, or existing SIP trunks.',
+    },
+    {
+      question: 'How long does it take to launch a production voice AI system?',
+      answer:
+        'A focused inbound receptionist or speed-to-lead outbound agent typically launches in 10 to 14 days, including conversation design, tool-calling integration, call stress-testing, and live call monitoring.',
+    },
+    {
+      question: 'Can the AI transfer a live caller to my team mid-conversation?',
+      answer:
+        'Yes. Warm SIP transfers pass a concise caller summary and qualification score to your rep before bridging the line, with automatic fallback routing or voicemail capture if no human is available.',
+    },
+    {
+      question: 'How are call data, recordings, and compliance handled?',
+      answer:
+        'Calls run over encrypted TLS/SRTP transport with configurable call-recording disclosures, PII redaction options, zero-retention LLM endpoints where required, and architecture patterns suitable for HIPAA-ready and SOC2-aligned environments.',
+    },
+    {
+      question: 'What does an AI voice automation engagement typically cost?',
+      answer:
+        'One-time architecture and deployment projects typically range from $1,500 to $5,000+ depending on call flows, CRM integrations, and multi-language requirements. Ongoing carrier/LLM usage is billed directly through your own provider accounts with zero hidden markup.',
+    },
+  ],
+}
+
+export const defaultConsultationContent: ConsultationContent = {
+  headline: 'Stop Missing Revenue Opportunities',
+  subtext:
+    'Book a discovery call to map out exactly how AI voice agents and smart chatbots can instantly follow up, qualify leads, and pack your calendar.',
+  submit_label: 'Request Strategy Session',
+  success_title: 'Message Sent!',
+  success_message:
+    "Thanks for reaching out. I'll get back to you within 24 hours to schedule our strategy session.",
+  message_placeholder:
+    'Tell me about your current bottlenecks, call volume, or CRM stack...',
+}
+
+export const defaultChromeContent: ChromeContent = {
+  navbar_cta_label: 'Book Consultation',
+  nav_links: [
+    { href: '/', label: 'Home' },
+    { href: '/playground', label: 'Playground' },
+    { href: '/use-cases', label: 'Use Cases' },
+    { href: '/portfolio', label: 'Portfolio' },
+    { href: '/#solutions', label: 'Solutions' },
+    { href: '/#estimator', label: 'Estimator' },
+    { href: '/blog', label: 'Blog' },
+  ],
+  footer_tagline:
+    'Designing intelligent voice systems that instantly call leads, qualify prospects, and schedule appointments automatically.',
+  footer_solutions_heading: 'Solutions',
+  footer_solutions_links: [
+    { href: '/use-cases/customer-support', label: 'Inbound Calling' },
+    { href: '/use-cases/sales', label: 'Outbound Systems' },
+    { href: '/use-cases/real-estate', label: 'Lead Qualification' },
+    { href: '/use-cases/scheduling', label: 'Appointment Booking' },
+  ],
+  footer_explore_heading: 'Explore',
+  footer_explore_links: [
+    { href: '/portfolio', label: 'Portfolio' },
+    { href: '/playground', label: 'Voice Playground' },
+    { href: '/use-cases', label: 'Use Cases' },
+    { href: '/blog', label: 'Blog & Insights' },
+    { href: '/#about', label: 'About' },
+  ],
+  footer_cta_heading: 'Start Here',
+  footer_cta_subtext: 'Ready to automate your calls?',
+  footer_cta_label: 'Book a Consultation',
+  chatbot_welcome_message:
+    "Hi there! I'm your AI Automation Assistant.\n\nAsk me anything about AI Voice Agents (ElevenLabs, Vapi, Retell), n8n/Make.com workflows, CRM integrations, timelines, or pricing—or try live agents in /playground.",
+  chatbot_quick_replies: [
+    { text: 'How do voice agents sync with n8n & Make?', type: 'tech' },
+    { text: 'Can you integrate with GoHighLevel or HubSpot?', type: 'crm' },
+    { text: 'Compare ElevenLabs, Vapi & Retell for my use case', type: 'voice' },
+    { text: 'Book an automation audit', type: 'lead' },
+  ],
+}
+
+export function mergeHeroContent(raw?: unknown): HeroContent {
+  if (!raw || typeof raw !== 'object') return defaultHeroContent
+  const partial = raw as Partial<HeroContent>
+  const metrics =
+    Array.isArray(partial.proof_metrics) && partial.proof_metrics.length > 0
+      ? partial.proof_metrics.map((m) => ({
+          icon: typeof m?.icon === 'string' && m.icon.trim() ? m.icon.trim() : 'Sparkles',
+          value: typeof m?.value === 'string' ? m.value : '',
+          label: typeof m?.label === 'string' ? m.label : '',
+        }))
+      : defaultHeroContent.proof_metrics
+  return {
+    ...defaultHeroContent,
+    ...partial,
+    proof_metrics: metrics,
+  }
+}
+
+export function mergeSectionsContent(raw?: unknown): HomepageSectionsContent {
+  if (!raw || typeof raw !== 'object') return defaultSectionsContent
+  const partial = raw as Partial<HomepageSectionsContent>
+  return {
+    solutions: { ...defaultSectionsContent.solutions, ...(partial.solutions || {}) },
+    use_cases: { ...defaultSectionsContent.use_cases, ...(partial.use_cases || {}) },
+    portfolio: { ...defaultSectionsContent.portfolio, ...(partial.portfolio || {}) },
+    testimonials: { ...defaultSectionsContent.testimonials, ...(partial.testimonials || {}) },
+    how_it_works: { ...defaultSectionsContent.how_it_works, ...(partial.how_it_works || {}) },
+    tech_stack: { ...defaultSectionsContent.tech_stack, ...(partial.tech_stack || {}) },
+    latest_insights: {
+      ...defaultSectionsContent.latest_insights,
+      ...(partial.latest_insights || {}),
+    },
+  }
+}
+
+export function mergeEstimatorContent(raw?: unknown): EstimatorContent {
+  if (!raw || typeof raw !== 'object') return defaultEstimatorContent
+  const partial = raw as Partial<EstimatorContent>
+  return {
+    ...defaultEstimatorContent,
+    ...partial,
+    use_cases:
+      Array.isArray(partial.use_cases) && partial.use_cases.length > 0
+        ? partial.use_cases
+        : defaultEstimatorContent.use_cases,
+    features: Array.isArray(partial.features)
+      ? partial.features
+      : defaultEstimatorContent.features,
+    timelines:
+      Array.isArray(partial.timelines) && partial.timelines.length > 0
+        ? partial.timelines
+        : defaultEstimatorContent.timelines,
+  }
+}
+
+export function mergeRoiContent(raw?: unknown): RoiCalculatorContent {
+  if (!raw || typeof raw !== 'object') return defaultRoiContent
+  return {
+    ...defaultRoiContent,
+    ...(raw as Partial<RoiCalculatorContent>),
+  }
+}
+
+export function mergeFaqContent(raw?: unknown): FaqContent {
+  if (!raw || typeof raw !== 'object') return defaultFaqContent
+  const partial = raw as Partial<FaqContent>
+  return {
+    ...defaultFaqContent,
+    ...partial,
+    items: Array.isArray(partial.items) ? partial.items : defaultFaqContent.items,
+  }
+}
+
+export function mergeConsultationContent(raw?: unknown): ConsultationContent {
+  if (!raw || typeof raw !== 'object') return defaultConsultationContent
+  return {
+    ...defaultConsultationContent,
+    ...(raw as Partial<ConsultationContent>),
+  }
+}
+
+export function mergeChromeContent(raw?: unknown): ChromeContent {
+  if (!raw || typeof raw !== 'object') return defaultChromeContent
+  const partial = raw as Partial<ChromeContent>
+  return {
+    ...defaultChromeContent,
+    ...partial,
+    nav_links:
+      Array.isArray(partial.nav_links) && partial.nav_links.length > 0
+        ? partial.nav_links
+        : defaultChromeContent.nav_links,
+    footer_solutions_links: Array.isArray(partial.footer_solutions_links)
+      ? partial.footer_solutions_links
+      : defaultChromeContent.footer_solutions_links,
+    footer_explore_links: Array.isArray(partial.footer_explore_links)
+      ? partial.footer_explore_links
+      : defaultChromeContent.footer_explore_links,
+    chatbot_quick_replies: Array.isArray(partial.chatbot_quick_replies)
+      ? partial.chatbot_quick_replies
+      : defaultChromeContent.chatbot_quick_replies,
+  }
+}
+
+export const defaultSiteContentBundle: SiteContentBundle = {
+  hero: defaultHeroContent,
+  about: defaultAboutContent,
+  problem: defaultProblemContent,
+  sections: defaultSectionsContent,
+  estimator: defaultEstimatorContent,
+  roi: defaultRoiContent,
+  faq: defaultFaqContent,
+  consultation: defaultConsultationContent,
+  chrome: defaultChromeContent,
 }
 
 export const DEFAULT_SERVICES_SEED = [

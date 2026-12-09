@@ -6,18 +6,18 @@ import { getAdminContentSettings } from './actions'
 export const dynamic = 'force-dynamic'
 
 export default async function ContentPage() {
-  const { hero, about, problem, error } = await getAdminContentSettings()
+  const { error, ...initialContent } = await getAdminContentSettings()
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="max-w-5xl mx-auto space-y-6">
       <AdminPageHeader
         title="Content Editor"
-        description="Customize the Hero, About, and Problem copy shown on your homepage."
+        description="Edit every homepage section—Hero, Proof Metrics, Problem, Section Headings, Project Estimator, ROI Calculator, About, FAQ, Consultation copy, plus global Navbar, Footer, and Chatbot settings."
       />
 
       {error && <AdminErrorBanner title="Failed to load content settings" message={error} />}
 
-      <ContentForm initialHero={hero} initialAbout={about} initialProblem={problem} />
+      <ContentForm initialContent={initialContent} />
     </div>
   )
 }

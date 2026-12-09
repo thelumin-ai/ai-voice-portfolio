@@ -8,12 +8,26 @@ import { sanitizeRichHtml } from '@/lib/sanitizeHtml'
 import { buildPortfolioSlug } from '@/lib/slug'
 import { CACHE_TAGS } from '@/lib/data/cacheTags'
 import {
-  defaultHeroContent,
+  CONTENT_SETTING_KEYS,
   defaultAboutContent,
   defaultProblemContent,
-  type HeroContent,
+  defaultSiteContentBundle,
+  mergeChromeContent,
+  mergeConsultationContent,
+  mergeEstimatorContent,
+  mergeFaqContent,
+  mergeHeroContent,
+  mergeRoiContent,
+  mergeSectionsContent,
   type AboutContent,
+  type ChromeContent,
+  type ConsultationContent,
+  type EstimatorContent,
+  type FaqContent,
+  type HeroContent,
+  type HomepageSectionsContent,
   type ProblemContent,
+  type RoiCalculatorContent,
 } from '@/lib/content/defaults'
 import type {
   BlogPostRecord,
@@ -41,16 +55,20 @@ const PUBLIC_SETTING_AND_CONTENT_KEYS = [
   'consultation_link_fiverr',
   'consultation_link_calendly',
   'vapi_public_key',
-  'hero_content',
-  'about_content',
-  'problem_content',
+  ...CONTENT_SETTING_KEYS,
 ] as const
 
-interface SiteAndContentBundle {
+export interface SiteAndContentBundle {
   settings: SiteSettingsRecord
   hero: HeroContent
   about: AboutContent
   problem: ProblemContent
+  sections: HomepageSectionsContent
+  estimator: EstimatorContent
+  roi: RoiCalculatorContent
+  faq: FaqContent
+  consultation: ConsultationContent
+  chrome: ChromeContent
 }
 
 const fetchSiteAndContentBundleCached = unstable_cache(
@@ -70,13 +88,15 @@ const fetchSiteAndContentBundleCached = unstable_cache(
         consultation_link_calendly: '',
         vapi_public_key: '',
       },
-      hero: defaultHeroContent,
-      about: defaultAboutContent,
-      problem: defaultProblemContent,
+      ...defaultSiteContentBundle,
     }
 
     try {
-      const supabase = createPublicClient()
+      // Strictly limited to PUBLIC_SETTING_AND_CONTENT_KEYS (never queries private API keys).
+      // Uses service-role client when available so newly added public content keys render even before RLS SQL is re-applied.
+      const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY
+        ? createServerSupabaseAdminClient()
+        : createPublicClient()
       const { data, error } = await supabase
         .from('site_settings')
         .select('setting_key, setting_value')
@@ -88,9 +108,15 @@ const fetchSiteAndContentBundleCached = unstable_cache(
         ...defaults.settings,
         social_links: { twitter: '', linkedin: '', github: '' },
       }
-      let hero = defaultHeroContent
+      let hero = defaultSiteContentBundle.hero
       let about = defaultAboutContent
       let problem = defaultProblemContent
+      let sections = defaultSiteContentBundle.sections
+      let estimator = defaultSiteContentBundle.estimator
+      let roi = defaultSiteContentBundle.roi
+      let faq = defaultSiteContentBundle.faq
+      let consultation = defaultSiteContentBundle.consultation
+      let chrome = defaultSiteContentBundle.chrome
 
       for (const row of data) {
         const val = row.setting_value
@@ -142,9 +168,7 @@ const fetchSiteAndContentBundleCached = unstable_cache(
             settings.vapi_public_key = String(val || '')
             break
           case 'hero_content':
-            if (val && typeof val === 'object') {
-              hero = { ...defaultHeroContent, ...(val as Partial<HeroContent>) }
-            }
+            hero = mergeHeroContent(val)
             break
           case 'about_content':
             if (val && typeof val === 'object') {
@@ -156,10 +180,28 @@ const fetchSiteAndContentBundleCached = unstable_cache(
               problem = { ...defaultProblemContent, ...(val as Partial<ProblemContent>) }
             }
             break
+          case 'sections_content':
+            sections = mergeSectionsContent(val)
+            break
+          case 'estimator_content':
+            estimator = mergeEstimatorContent(val)
+            break
+          case 'roi_content':
+            roi = mergeRoiContent(val)
+            break
+          case 'faq_content':
+            faq = mergeFaqContent(val)
+            break
+          case 'consultation_content':
+            consultation = mergeConsultationContent(val)
+            break
+          case 'chrome_content':
+            chrome = mergeChromeContent(val)
+            break
         }
       }
 
-      return { settings, hero, about, problem }
+      return { settings, hero, about, problem, sections, estimator, roi, faq, consultation, chrome }
     } catch {
       return defaults
     }
@@ -177,7 +219,17 @@ export const getPublicSiteSettings = cache(async (): Promise<{ data: SiteSetting
 
 export const getPublicContentSettings = cache(async () => {
   const bundle = await getPublicSiteAndContent()
-  return { hero: bundle.hero, about: bundle.about, problem: bundle.problem }
+  return {
+    hero: bundle.hero,
+    about: bundle.about,
+    problem: bundle.problem,
+    sections: bundle.sections,
+    estimator: bundle.estimator,
+    roi: bundle.roi,
+    faq: bundle.faq,
+    consultation: bundle.consultation,
+    chrome: bundle.chrome,
+  }
 })
 
 const fetchSeoByPathCached = unstable_cache(

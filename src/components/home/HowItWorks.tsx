@@ -1,7 +1,11 @@
 import { SafeImage } from "@/components/SafeImage";
 import { DynamicLucideIcon } from "@/components/DynamicLucideIcon";
 import { isSafeHttpUrl } from "@/lib/url";
-import { DEFAULT_PROCESS_STEPS_SEED } from "@/lib/content/defaults";
+import {
+    DEFAULT_PROCESS_STEPS_SEED,
+    defaultSectionsContent,
+    type SectionHeadingContent,
+} from "@/lib/content/defaults";
 import type { ProcessStepRecord } from "@/lib/types";
 
 const DEFAULT_ICONS = ["MessageSquare", "Headphones", "Cpu", "Zap", "Rocket"];
@@ -20,7 +24,14 @@ function isSafeImageSrc(val?: string | null): boolean {
     return isSafeHttpUrl(trimmed) || (trimmed.startsWith("/") && !trimmed.startsWith("//"));
 }
 
-export default function HowItWorks({ initialSteps }: { initialSteps?: ProcessStepRecord[] }) {
+export default function HowItWorks({
+    initialSteps,
+    heading,
+}: {
+    initialSteps?: ProcessStepRecord[];
+    heading?: SectionHeadingContent;
+}) {
+    const sectionHeading = { ...defaultSectionsContent.how_it_works, ...(heading || {}) };
     const processSteps =
         Array.isArray(initialSteps) && initialSteps.length > 0 ? initialSteps : defaultSteps;
 
@@ -32,10 +43,15 @@ export default function HowItWorks({ initialSteps }: { initialSteps?: ProcessSte
             <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10 max-w-[1400px]">
                 <div className="text-center max-w-3xl mx-auto mb-20">
                     <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-black dark:text-white mb-6 transition-colors duration-300">
-                        How We Build <span className="text-blue-600 dark:text-blue-500">Your System</span>
+                        {sectionHeading.title_prefix}{" "}
+                        {sectionHeading.title_highlight && (
+                            <span className="text-blue-600 dark:text-blue-500">
+                                {sectionHeading.title_highlight}
+                            </span>
+                        )}
                     </h2>
                     <p className="text-lg text-gray-600 dark:text-gray-400 transition-colors duration-300">
-                        A battle-tested {processSteps.length}-step process to deploy enterprise AI voice automation in under 14 days.
+                        {sectionHeading.subtitle}
                     </p>
                 </div>
 

@@ -1,110 +1,171 @@
 'use client'
 
 import { useCallback, useState, useTransition } from 'react'
-import { AlertTriangle, Plus, RotateCcw, Type, User, X } from 'lucide-react'
+import {
+  AlertTriangle,
+  Calculator,
+  Calendar,
+  DollarSign,
+  Heading,
+  HelpCircle,
+  LayoutTemplate,
+  Plus,
+  RotateCcw,
+  Trash2,
+  Type,
+  User,
+  X,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AdminConfirmDialog } from '@/components/admin/AdminStates'
 import { AdminStickyFormBar } from '@/components/admin/AdminStickyFormBar'
 import { useAdminToast } from '@/components/admin/AdminToast'
+import { CURATED_ICON_CHOICES } from '@/lib/icons'
 import {
-  type AboutContent,
-  type HeroContent,
-  type ProblemContent,
   defaultAboutContent,
+  defaultChromeContent,
+  defaultConsultationContent,
+  defaultEstimatorContent,
+  defaultFaqContent,
   defaultHeroContent,
   defaultProblemContent,
+  defaultRoiContent,
+  defaultSectionsContent,
+  type SiteContentBundle,
 } from '@/lib/content/defaults'
 import {
   updateAboutContent,
+  updateChromeContent,
+  updateConsultationContent,
+  updateEstimatorContent,
+  updateFaqContent,
   updateHeroContent,
   updateProblemContent,
+  updateRoiContent,
+  updateSectionsContent,
 } from './actions'
+import { SectionsTab } from './tabs/SectionsTab'
+import { EstimatorTab } from './tabs/EstimatorTab'
+import { RoiTab } from './tabs/RoiTab'
+import { FaqTab } from './tabs/FaqTab'
+import { ConsultationTab } from './tabs/ConsultationTab'
+import { ChromeTab } from './tabs/ChromeTab'
 
 const tabs = [
-  { id: 'hero', label: 'Hero Section', icon: Type },
-  { id: 'about', label: 'About Section', icon: User },
-  { id: 'problem', label: 'Problem Section', icon: AlertTriangle },
+  { id: 'hero', label: 'Hero & Metrics', icon: Type },
+  { id: 'problem', label: 'Problem', icon: AlertTriangle },
+  { id: 'sections', label: 'Section Headings', icon: Heading },
+  { id: 'estimator', label: 'Estimator', icon: DollarSign },
+  { id: 'roi', label: 'ROI Calculator', icon: Calculator },
+  { id: 'about', label: 'About', icon: User },
+  { id: 'faq', label: 'FAQ', icon: HelpCircle },
+  { id: 'consultation', label: 'Consultation', icon: Calendar },
+  { id: 'chrome', label: 'Nav, Footer & Chat', icon: LayoutTemplate },
 ] as const
 
 type TabId = (typeof tabs)[number]['id']
 
 interface ContentFormProps {
-  initialHero: HeroContent
-  initialAbout: AboutContent
-  initialProblem: ProblemContent
+  initialContent: SiteContentBundle
 }
 
-export default function ContentForm({
-  initialHero,
-  initialAbout,
-  initialProblem,
-}: ContentFormProps) {
+export default function ContentForm({ initialContent }: ContentFormProps) {
   const [activeTab, setActiveTab] = useState<TabId>('hero')
   const [resetConfirmTab, setResetConfirmTab] = useState<TabId | null>(null)
   const [isPending, startTransition] = useTransition()
   const toast = useAdminToast()
 
-  const [hero, setHero] = useState<HeroContent>(initialHero)
-  const [savedHero, setSavedHero] = useState<HeroContent>(initialHero)
-  const [about, setAbout] = useState<AboutContent>(initialAbout)
-  const [savedAbout, setSavedAbout] = useState<AboutContent>(initialAbout)
+  const [draft, setDraft] = useState<SiteContentBundle>(initialContent)
+  const [saved, setSaved] = useState<SiteContentBundle>(initialContent)
   const [newSkill, setNewSkill] = useState('')
-  const [problem, setProblem] = useState<ProblemContent>(initialProblem)
-  const [savedProblem, setSavedProblem] = useState<ProblemContent>(initialProblem)
 
   const dirtyMap: Record<TabId, boolean> = {
-    hero: JSON.stringify(hero) !== JSON.stringify(savedHero),
-    about: JSON.stringify(about) !== JSON.stringify(savedAbout),
-    problem: JSON.stringify(problem) !== JSON.stringify(savedProblem),
+    hero: JSON.stringify(draft.hero) !== JSON.stringify(saved.hero),
+    problem: JSON.stringify(draft.problem) !== JSON.stringify(saved.problem),
+    sections: JSON.stringify(draft.sections) !== JSON.stringify(saved.sections),
+    estimator: JSON.stringify(draft.estimator) !== JSON.stringify(saved.estimator),
+    roi: JSON.stringify(draft.roi) !== JSON.stringify(saved.roi),
+    about: JSON.stringify(draft.about) !== JSON.stringify(saved.about),
+    faq: JSON.stringify(draft.faq) !== JSON.stringify(saved.faq),
+    consultation: JSON.stringify(draft.consultation) !== JSON.stringify(saved.consultation),
+    chrome: JSON.stringify(draft.chrome) !== JSON.stringify(saved.chrome),
   }
 
   const handleSave = useCallback(
     (section: TabId) => {
       startTransition(async () => {
-        let result
+        let result: { error?: string; success?: boolean } | undefined
         switch (section) {
           case 'hero':
-            result = await updateHeroContent(hero)
-            break
-          case 'about':
-            result = await updateAboutContent(about)
+            result = await updateHeroContent(draft.hero)
             break
           case 'problem':
-            result = await updateProblemContent(problem)
+            result = await updateProblemContent(draft.problem)
+            break
+          case 'sections':
+            result = await updateSectionsContent(draft.sections)
+            break
+          case 'estimator':
+            result = await updateEstimatorContent(draft.estimator)
+            break
+          case 'roi':
+            result = await updateRoiContent(draft.roi)
+            break
+          case 'about':
+            result = await updateAboutContent(draft.about)
+            break
+          case 'faq':
+            result = await updateFaqContent(draft.faq)
+            break
+          case 'consultation':
+            result = await updateConsultationContent(draft.consultation)
+            break
+          case 'chrome':
+            result = await updateChromeContent(draft.chrome)
             break
         }
+
         if (result?.error) {
           toast.error(result.error)
         } else {
-          if (section === 'hero') setSavedHero(hero)
-          if (section === 'about') setSavedAbout(about)
-          if (section === 'problem') setSavedProblem(problem)
+          setSaved((prev) => ({ ...prev, [section]: draft[section] }))
           const label = tabs.find((t) => t.id === section)?.label || 'Content'
           toast.success(`${label} saved`)
         }
       })
     },
-    [hero, about, problem, toast]
+    [draft, toast]
   )
 
-  const anyDirty = dirtyMap.hero || dirtyMap.about || dirtyMap.problem
+  const anyDirty = Object.values(dirtyMap).some(Boolean)
   const activeTabLabel = tabs.find((t) => t.id === activeTab)?.label || 'Section'
 
   const handleConfirmReset = () => {
     if (!resetConfirmTab) return
-    if (resetConfirmTab === 'hero') setHero(defaultHeroContent)
-    if (resetConfirmTab === 'about') setAbout(defaultAboutContent)
-    if (resetConfirmTab === 'problem') setProblem(defaultProblemContent)
+    const defaultsByTab: SiteContentBundle = {
+      hero: defaultHeroContent,
+      problem: defaultProblemContent,
+      sections: defaultSectionsContent,
+      estimator: defaultEstimatorContent,
+      roi: defaultRoiContent,
+      about: defaultAboutContent,
+      faq: defaultFaqContent,
+      consultation: defaultConsultationContent,
+      chrome: defaultChromeContent,
+    }
+    setDraft((prev) => ({ ...prev, [resetConfirmTab]: defaultsByTab[resetConfirmTab] }))
     setResetConfirmTab(null)
     toast.info('Section reset to defaults — click Save to apply.')
   }
+
+  const { hero, about, problem } = draft
 
   return (
     <div className="space-y-6 pb-8">
       {/* Tab Bar */}
       <div
         role="tablist"
-        aria-label="Homepage sections"
+        aria-label="Homepage and site sections"
         className="adm-surface p-1.5 flex flex-wrap gap-1.5"
       >
         {tabs.map((tab) => {
@@ -120,13 +181,13 @@ export default function ContentForm({
               aria-selected={active}
               aria-controls={`content-panel-${tab.id}`}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex-1 min-w-[140px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+              className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors ${
                 active
                   ? 'bg-adm-accent text-adm-accent-fg shadow-sm'
                   : 'text-adm-muted hover:text-adm-text hover:bg-adm-surface-2'
               }`}
             >
-              <Icon className="w-4 h-4" />
+              <Icon className="w-3.5 h-3.5 shrink-0" />
               <span>{tab.label}</span>
               {tabDirty && (
                 <span
@@ -150,339 +211,552 @@ export default function ContentForm({
         aria-labelledby={`content-tab-${activeTab}`}
         className="transition-opacity duration-150"
       >
-          {activeTab === 'hero' && (
-            <div className="adm-surface adm-card-pad space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-adm-border pb-3">
-                <h2 className="text-base font-semibold text-adm-text">Hero Section Content</h2>
-                <span className="adm-hint">Above-the-fold headline &amp; calls to action</span>
-              </div>
+        {activeTab === 'hero' && (
+          <div className="adm-surface adm-card-pad space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-adm-border pb-3">
+              <h2 className="text-base font-semibold text-adm-text">Hero Section &amp; Proof Metrics</h2>
+              <span className="adm-hint">Above-the-fold headline, CTAs &amp; proof bar</span>
+            </div>
 
+            <div className="space-y-1.5">
+              <label htmlFor="hero-badge" className="adm-label">
+                Badge Text
+              </label>
+              <input
+                id="hero-badge"
+                value={hero.badge}
+                onChange={(e) => setDraft({ ...draft, hero: { ...hero, badge: e.target.value } })}
+                className="adm-input"
+                placeholder={defaultHeroContent.badge}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="hero-headline" className="adm-label">
+                Headline
+              </label>
+              <textarea
+                id="hero-headline"
+                value={hero.headline}
+                onChange={(e) => setDraft({ ...draft, hero: { ...hero, headline: e.target.value } })}
+                className="adm-input"
+                rows={3}
+                placeholder={defaultHeroContent.headline}
+              />
+              <p className="adm-hint">Main H1 headline displayed on the landing page.</p>
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="hero-subtext" className="adm-label">
+                Subtext
+              </label>
+              <textarea
+                id="hero-subtext"
+                value={hero.subtext}
+                onChange={(e) => setDraft({ ...draft, hero: { ...hero, subtext: e.target.value } })}
+                className="adm-input"
+                rows={3}
+                placeholder={defaultHeroContent.subtext}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <label htmlFor="hero-badge" className="adm-label">
-                  Badge Text
+                <label htmlFor="hero-cta-primary" className="adm-label">
+                  Primary CTA Label
                 </label>
                 <input
-                  id="hero-badge"
-                  value={hero.badge}
-                  onChange={(e) => setHero({ ...hero, badge: e.target.value })}
+                  id="hero-cta-primary"
+                  value={hero.cta_primary}
+                  onChange={(e) =>
+                    setDraft({ ...draft, hero: { ...hero, cta_primary: e.target.value } })
+                  }
                   className="adm-input"
-                  placeholder={defaultHeroContent.badge}
+                  placeholder={defaultHeroContent.cta_primary}
                 />
+                <p className="adm-hint">Links to /playground</p>
               </div>
-
               <div className="space-y-1.5">
-                <label htmlFor="hero-headline" className="adm-label">
-                  Headline
+                <label htmlFor="hero-cta-secondary" className="adm-label">
+                  Secondary CTA Label
                 </label>
-                <textarea
-                  id="hero-headline"
-                  value={hero.headline}
-                  onChange={(e) => setHero({ ...hero, headline: e.target.value })}
+                <input
+                  id="hero-cta-secondary"
+                  value={hero.cta_secondary}
+                  onChange={(e) =>
+                    setDraft({ ...draft, hero: { ...hero, cta_secondary: e.target.value } })
+                  }
                   className="adm-input"
-                  rows={3}
-                  placeholder={defaultHeroContent.headline}
+                  placeholder={defaultHeroContent.cta_secondary}
                 />
-                <p className="adm-hint">Main H1 headline displayed on the landing page.</p>
+                <p className="adm-hint">Links to your active consultation provider</p>
               </div>
-
-              <div className="space-y-1.5">
-                <label htmlFor="hero-subtext" className="adm-label">
-                  Subtext
-                </label>
-                <textarea
-                  id="hero-subtext"
-                  value={hero.subtext}
-                  onChange={(e) => setHero({ ...hero, subtext: e.target.value })}
-                  className="adm-input"
-                  rows={3}
-                  placeholder={defaultHeroContent.subtext}
-                />
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label htmlFor="hero-cta-primary" className="adm-label">
-                    Primary CTA Label
-                  </label>
-                  <input
-                    id="hero-cta-primary"
-                    value={hero.cta_primary}
-                    onChange={(e) => setHero({ ...hero, cta_primary: e.target.value })}
-                    className="adm-input"
-                    placeholder={defaultHeroContent.cta_primary}
-                  />
-                  <p className="adm-hint">Links to /playground</p>
-                </div>
-                <div className="space-y-1.5">
-                  <label htmlFor="hero-cta-secondary" className="adm-label">
-                    Secondary CTA Label
-                  </label>
-                  <input
-                    id="hero-cta-secondary"
-                    value={hero.cta_secondary}
-                    onChange={(e) => setHero({ ...hero, cta_secondary: e.target.value })}
-                    className="adm-input"
-                    placeholder={defaultHeroContent.cta_secondary}
-                  />
-                  <p className="adm-hint">Links to your active consultation provider</p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setResetConfirmTab('hero')}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-adm-muted hover:text-adm-text transition-colors"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Reset Hero to defaults
-              </button>
             </div>
-          )}
 
-          {activeTab === 'about' && (
-            <div className="adm-surface adm-card-pad space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-adm-border pb-3">
-                <h2 className="text-base font-semibold text-adm-text">About Section Content</h2>
-                <span className="adm-hint">Personal profile &amp; capabilities</span>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label htmlFor="about-name" className="adm-label">
-                    Full Name
-                  </label>
-                  <input
-                    id="about-name"
-                    value={about.name}
-                    onChange={(e) => setAbout({ ...about, name: e.target.value })}
-                    className="adm-input"
-                    placeholder={defaultAboutContent.name}
-                  />
+            {/* Proof Metrics Strip */}
+            <div className="space-y-3 pt-4 border-t border-adm-border">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-adm-text">
+                    Above-the-Fold Proof Metrics ({hero.proof_metrics.length})
+                  </h3>
+                  <p className="adm-hint">
+                    The 4 stat badges shown directly underneath the hero CTA buttons.
+                  </p>
                 </div>
-                <div className="space-y-1.5">
-                  <label htmlFor="about-title" className="adm-label">
-                    Professional Title
-                  </label>
-                  <input
-                    id="about-title"
-                    value={about.title}
-                    onChange={(e) => setAbout({ ...about, title: e.target.value })}
-                    className="adm-input"
-                    placeholder={defaultAboutContent.title}
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2.5">
-                <span className="adm-label">Bio Paragraphs</span>
-                <div className="space-y-3">
-                  {about.bio.map((para, i) => (
-                    <div key={i} className="flex gap-2">
-                      <textarea
-                        value={para}
-                        onChange={(e) => {
-                          const updated = [...about.bio]
-                          updated[i] = e.target.value
-                          setAbout({ ...about, bio: updated })
-                        }}
-                        className="adm-input flex-1"
-                        rows={3}
-                        placeholder={`Paragraph ${i + 1}`}
-                      />
-                      {about.bio.length > 1 && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          aria-label={`Remove paragraph ${i + 1}`}
-                          onClick={() =>
-                            setAbout({ ...about, bio: about.bio.filter((_, idx) => idx !== i) })
-                          }
-                          className="text-adm-danger-text hover:bg-adm-danger-bg hover:border-adm-danger-border shrink-0"
-                        >
-                          <X className="w-4 h-4" />
-                        </Button>
-                      )}
-                    </div>
-                  ))}
+                {hero.proof_metrics.length < 6 && (
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => setAbout({ ...about, bio: [...about.bio, ''] })}
+                    onClick={() =>
+                      setDraft({
+                        ...draft,
+                        hero: {
+                          ...hero,
+                          proof_metrics: [
+                            ...hero.proof_metrics,
+                            { icon: 'Sparkles', value: '99.9%', label: 'Uptime SLA' },
+                          ],
+                        },
+                      })
+                    }
                   >
                     <Plus className="w-3.5 h-3.5 mr-1.5" />
-                    Add paragraph
+                    Add Metric
                   </Button>
-                </div>
+                )}
               </div>
 
               <div className="space-y-2.5">
-                <span className="adm-label">Skills &amp; Expertise</span>
-                <div className="flex flex-wrap gap-2">
-                  {about.skills.map((skill, i) => (
-                    <span
-                      key={i}
-                      className="inline-flex items-center gap-1.5 bg-adm-surface-2 border border-adm-border text-adm-text px-3 py-1 rounded-lg text-sm"
-                    >
-                      <span>{skill}</span>
-                      <button
-                        type="button"
-                        aria-label={`Remove ${skill}`}
-                        onClick={() =>
-                          setAbout({
-                            ...about,
-                            skills: about.skills.filter((_, idx) => idx !== i),
+                {hero.proof_metrics.map((metric, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-xl border border-adm-border bg-adm-surface-2/40 p-3 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end"
+                  >
+                    <div className="sm:col-span-3 space-y-1">
+                      <label className="adm-label">Icon</label>
+                      <select
+                        value={metric.icon}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            hero: {
+                              ...hero,
+                              proof_metrics: hero.proof_metrics.map((m, i) =>
+                                i === idx ? { ...m, icon: e.target.value } : m
+                              ),
+                            },
                           })
                         }
-                        className="text-adm-muted hover:text-adm-danger-text transition-colors"
+                        className="adm-input"
                       >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-                <div className="flex gap-2">
-                  <input
-                    value={newSkill}
-                    onChange={(e) => setNewSkill(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && newSkill.trim()) {
-                        e.preventDefault()
-                        setAbout({ ...about, skills: [...about.skills, newSkill.trim()] })
-                        setNewSkill('')
-                      }
-                    }}
-                    className="adm-input flex-1"
-                    placeholder="Type a skill and press Enter..."
-                  />
-                  <Button
-                    type="button"
-                    onClick={() => {
-                      if (newSkill.trim()) {
-                        setAbout({ ...about, skills: [...about.skills, newSkill.trim()] })
-                        setNewSkill('')
-                      }
-                    }}
-                    className="shrink-0"
-                  >
-                    <Plus className="w-4 h-4 mr-1.5" />
-                    Add
-                  </Button>
-                </div>
+                        {CURATED_ICON_CHOICES.map((c) => (
+                          <option key={c.name} value={c.name}>
+                            {c.label} ({c.name})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="sm:col-span-3 space-y-1">
+                      <label className="adm-label">Metric Value</label>
+                      <input
+                        value={metric.value}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            hero: {
+                              ...hero,
+                              proof_metrics: hero.proof_metrics.map((m, i) =>
+                                i === idx ? { ...m, value: e.target.value } : m
+                              ),
+                            },
+                          })
+                        }
+                        className="adm-input"
+                        placeholder="< 500ms"
+                      />
+                    </div>
+                    <div className="sm:col-span-5 space-y-1">
+                      <label className="adm-label">Caption Label</label>
+                      <input
+                        value={metric.label}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            hero: {
+                              ...hero,
+                              proof_metrics: hero.proof_metrics.map((m, i) =>
+                                i === idx ? { ...m, label: e.target.value } : m
+                              ),
+                            },
+                          })
+                        }
+                        className="adm-input"
+                        placeholder="Turn Latency"
+                      />
+                    </div>
+                    <div className="sm:col-span-1 flex justify-end">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        aria-label={`Remove metric ${metric.label || idx + 1}`}
+                        onClick={() =>
+                          setDraft({
+                            ...draft,
+                            hero: {
+                              ...hero,
+                              proof_metrics: hero.proof_metrics.filter((_, i) => i !== idx),
+                            },
+                          })
+                        }
+                        className="text-adm-danger-text hover:bg-adm-danger-bg hover:border-adm-danger-border"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
               </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label htmlFor="about-cta" className="adm-label">
-                    CTA Button Text
-                  </label>
-                  <input
-                    id="about-cta"
-                    value={about.cta_text}
-                    onChange={(e) => setAbout({ ...about, cta_text: e.target.value })}
-                    className="adm-input"
-                    placeholder={defaultAboutContent.cta_text}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label htmlFor="about-linkedin" className="adm-label">
-                    LinkedIn Button Text
-                  </label>
-                  <input
-                    id="about-linkedin"
-                    value={about.linkedin_text}
-                    onChange={(e) => setAbout({ ...about, linkedin_text: e.target.value })}
-                    className="adm-input"
-                    placeholder={defaultAboutContent.linkedin_text}
-                  />
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setResetConfirmTab('about')}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-adm-muted hover:text-adm-text transition-colors"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Reset About to defaults
-              </button>
             </div>
-          )}
 
-          {activeTab === 'problem' && (
-            <div className="adm-surface adm-card-pad space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-adm-border pb-3">
-                <h2 className="text-base font-semibold text-adm-text">Problem Section Content</h2>
-                <span className="adm-hint">Value proposition &amp; pain points</span>
-              </div>
+            <button
+              type="button"
+              onClick={() => setResetConfirmTab('hero')}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-adm-muted hover:text-adm-text transition-colors"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Reset Hero to defaults
+            </button>
+          </div>
+        )}
 
+        {activeTab === 'problem' && (
+          <div className="adm-surface adm-card-pad space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-adm-border pb-3">
+              <h2 className="text-base font-semibold text-adm-text">Problem Section Content</h2>
+              <span className="adm-hint">Value proposition &amp; pain points</span>
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="problem-headline" className="adm-label">
+                Headline
+              </label>
+              <textarea
+                id="problem-headline"
+                value={problem.headline}
+                onChange={(e) =>
+                  setDraft({ ...draft, problem: { ...problem, headline: e.target.value } })
+                }
+                className="adm-input"
+                rows={2}
+                placeholder={defaultProblemContent.headline}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="problem-desc" className="adm-label">
+                Description
+              </label>
+              <textarea
+                id="problem-desc"
+                value={problem.description}
+                onChange={(e) =>
+                  setDraft({ ...draft, problem: { ...problem, description: e.target.value } })
+                }
+                className="adm-input"
+                rows={3}
+                placeholder={defaultProblemContent.description}
+              />
+              <p className="adm-hint">Supports basic &lt;strong&gt; emphasis tags.</p>
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="problem-solution-title" className="adm-label">
+                Solution Title
+              </label>
+              <input
+                id="problem-solution-title"
+                value={problem.solution_title}
+                onChange={(e) =>
+                  setDraft({ ...draft, problem: { ...problem, solution_title: e.target.value } })
+                }
+                className="adm-input"
+                placeholder={defaultProblemContent.solution_title}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="problem-solution-text" className="adm-label">
+                Solution Description
+              </label>
+              <textarea
+                id="problem-solution-text"
+                value={problem.solution_text}
+                onChange={(e) =>
+                  setDraft({ ...draft, problem: { ...problem, solution_text: e.target.value } })
+                }
+                className="adm-input"
+                rows={3}
+                placeholder={defaultProblemContent.solution_text}
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setResetConfirmTab('problem')}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-adm-muted hover:text-adm-text transition-colors"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Reset Problem section to defaults
+            </button>
+          </div>
+        )}
+
+        {activeTab === 'sections' && (
+          <SectionsTab
+            value={draft.sections}
+            onChange={(sections) => setDraft({ ...draft, sections })}
+            onRequestReset={() => setResetConfirmTab('sections')}
+          />
+        )}
+
+        {activeTab === 'estimator' && (
+          <EstimatorTab
+            value={draft.estimator}
+            onChange={(estimator) => setDraft({ ...draft, estimator })}
+            onRequestReset={() => setResetConfirmTab('estimator')}
+          />
+        )}
+
+        {activeTab === 'roi' && (
+          <RoiTab
+            value={draft.roi}
+            onChange={(roi) => setDraft({ ...draft, roi })}
+            onRequestReset={() => setResetConfirmTab('roi')}
+          />
+        )}
+
+        {activeTab === 'about' && (
+          <div className="adm-surface adm-card-pad space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-adm-border pb-3">
+              <h2 className="text-base font-semibold text-adm-text">About Section Content</h2>
+              <span className="adm-hint">Personal profile &amp; capabilities</span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <label htmlFor="problem-headline" className="adm-label">
-                  Headline
-                </label>
-                <textarea
-                  id="problem-headline"
-                  value={problem.headline}
-                  onChange={(e) => setProblem({ ...problem, headline: e.target.value })}
-                  className="adm-input"
-                  rows={2}
-                  placeholder={defaultProblemContent.headline}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label htmlFor="problem-desc" className="adm-label">
-                  Description
-                </label>
-                <textarea
-                  id="problem-desc"
-                  value={problem.description}
-                  onChange={(e) => setProblem({ ...problem, description: e.target.value })}
-                  className="adm-input"
-                  rows={3}
-                  placeholder={defaultProblemContent.description}
-                />
-                <p className="adm-hint">Supports basic &lt;strong&gt; emphasis tags.</p>
-              </div>
-
-              <div className="space-y-1.5">
-                <label htmlFor="problem-solution-title" className="adm-label">
-                  Solution Title
+                <label htmlFor="about-name" className="adm-label">
+                  Full Name
                 </label>
                 <input
-                  id="problem-solution-title"
-                  value={problem.solution_title}
-                  onChange={(e) => setProblem({ ...problem, solution_title: e.target.value })}
+                  id="about-name"
+                  value={about.name}
+                  onChange={(e) =>
+                    setDraft({ ...draft, about: { ...about, name: e.target.value } })
+                  }
                   className="adm-input"
-                  placeholder={defaultProblemContent.solution_title}
+                  placeholder={defaultAboutContent.name}
                 />
               </div>
-
               <div className="space-y-1.5">
-                <label htmlFor="problem-solution-text" className="adm-label">
-                  Solution Description
+                <label htmlFor="about-title" className="adm-label">
+                  Professional Title
                 </label>
-                <textarea
-                  id="problem-solution-text"
-                  value={problem.solution_text}
-                  onChange={(e) => setProblem({ ...problem, solution_text: e.target.value })}
+                <input
+                  id="about-title"
+                  value={about.title}
+                  onChange={(e) =>
+                    setDraft({ ...draft, about: { ...about, title: e.target.value } })
+                  }
                   className="adm-input"
-                  rows={3}
-                  placeholder={defaultProblemContent.solution_text}
+                  placeholder={defaultAboutContent.title}
                 />
               </div>
-
-              <button
-                type="button"
-                onClick={() => setResetConfirmTab('problem')}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-adm-muted hover:text-adm-text transition-colors"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Reset Problem section to defaults
-              </button>
             </div>
-          )}
+
+            <div className="space-y-2.5">
+              <span className="adm-label">Bio Paragraphs</span>
+              <div className="space-y-3">
+                {about.bio.map((para, i) => (
+                  <div key={i} className="flex gap-2">
+                    <textarea
+                      value={para}
+                      onChange={(e) => {
+                        const updated = [...about.bio]
+                        updated[i] = e.target.value
+                        setDraft({ ...draft, about: { ...about, bio: updated } })
+                      }}
+                      className="adm-input flex-1"
+                      rows={3}
+                      placeholder={`Paragraph ${i + 1}`}
+                    />
+                    {about.bio.length > 1 && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        aria-label={`Remove paragraph ${i + 1}`}
+                        onClick={() =>
+                          setDraft({
+                            ...draft,
+                            about: {
+                              ...about,
+                              bio: about.bio.filter((_, idx) => idx !== i),
+                            },
+                          })
+                        }
+                        className="text-adm-danger-text hover:bg-adm-danger-bg hover:border-adm-danger-border shrink-0"
+                      >
+                        <X className="w-4 h-4" />
+                      </Button>
+                    )}
+                  </div>
+                ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setDraft({ ...draft, about: { ...about, bio: [...about.bio, ''] } })
+                  }
+                >
+                  <Plus className="w-3.5 h-3.5 mr-1.5" />
+                  Add paragraph
+                </Button>
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <span className="adm-label">Skills &amp; Expertise</span>
+              <div className="flex flex-wrap gap-2">
+                {about.skills.map((skill, i) => (
+                  <span
+                    key={i}
+                    className="inline-flex items-center gap-1.5 bg-adm-surface-2 border border-adm-border text-adm-text px-3 py-1 rounded-lg text-sm"
+                  >
+                    <span>{skill}</span>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${skill}`}
+                      onClick={() =>
+                        setDraft({
+                          ...draft,
+                          about: {
+                            ...about,
+                            skills: about.skills.filter((_, idx) => idx !== i),
+                          },
+                        })
+                      }
+                      className="text-adm-muted hover:text-adm-danger-text transition-colors"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <input
+                  value={newSkill}
+                  onChange={(e) => setNewSkill(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && newSkill.trim()) {
+                      e.preventDefault()
+                      setDraft({
+                        ...draft,
+                        about: { ...about, skills: [...about.skills, newSkill.trim()] },
+                      })
+                      setNewSkill('')
+                    }
+                  }}
+                  className="adm-input flex-1"
+                  placeholder="Type a skill and press Enter..."
+                />
+                <Button
+                  type="button"
+                  onClick={() => {
+                    if (newSkill.trim()) {
+                      setDraft({
+                        ...draft,
+                        about: { ...about, skills: [...about.skills, newSkill.trim()] },
+                      })
+                      setNewSkill('')
+                    }
+                  }}
+                  className="shrink-0"
+                >
+                  <Plus className="w-4 h-4 mr-1.5" />
+                  Add
+                </Button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label htmlFor="about-cta" className="adm-label">
+                  CTA Button Text
+                </label>
+                <input
+                  id="about-cta"
+                  value={about.cta_text}
+                  onChange={(e) =>
+                    setDraft({ ...draft, about: { ...about, cta_text: e.target.value } })
+                  }
+                  className="adm-input"
+                  placeholder={defaultAboutContent.cta_text}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="about-linkedin" className="adm-label">
+                  LinkedIn Button Text
+                </label>
+                <input
+                  id="about-linkedin"
+                  value={about.linkedin_text}
+                  onChange={(e) =>
+                    setDraft({ ...draft, about: { ...about, linkedin_text: e.target.value } })
+                  }
+                  className="adm-input"
+                  placeholder={defaultAboutContent.linkedin_text}
+                />
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setResetConfirmTab('about')}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-adm-muted hover:text-adm-text transition-colors"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Reset About to defaults
+            </button>
+          </div>
+        )}
+
+        {activeTab === 'faq' && (
+          <FaqTab
+            value={draft.faq}
+            onChange={(faq) => setDraft({ ...draft, faq })}
+            onRequestReset={() => setResetConfirmTab('faq')}
+          />
+        )}
+
+        {activeTab === 'consultation' && (
+          <ConsultationTab
+            value={draft.consultation}
+            onChange={(consultation) => setDraft({ ...draft, consultation })}
+            onRequestReset={() => setResetConfirmTab('consultation')}
+          />
+        )}
+
+        {activeTab === 'chrome' && (
+          <ChromeTab
+            value={draft.chrome}
+            onChange={(chrome) => setDraft({ ...draft, chrome })}
+            onRequestReset={() => setResetConfirmTab('chrome')}
+          />
+        )}
       </div>
 
       {/* Shared Sticky Save Bar with Cmd/Ctrl+S & Unsaved Changes Guard */}

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, Calendar } from "lucide-react";
 import { SafeImage } from "@/components/SafeImage";
 import { isSafeHttpUrl } from "@/lib/url";
+import { defaultSectionsContent, type SectionHeadingContent } from "@/lib/content/defaults";
 import type { BlogPostRecord } from "@/lib/types";
 
 function stripPreview(text?: string | null): string {
@@ -33,9 +34,12 @@ function isSafeImage(src?: string | null): boolean {
 
 export default function LatestInsights({
     posts = [],
+    heading,
 }: {
     posts?: Partial<BlogPostRecord>[];
+    heading?: SectionHeadingContent;
 }) {
+    const sectionHeading = { ...defaultSectionsContent.latest_insights, ...(heading || {}) };
     const visible = (posts || [])
         .filter((p) => Boolean(p.slug && p.title))
         .slice(0, 3);
@@ -51,10 +55,15 @@ export default function LatestInsights({
                 <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
                     <div className="max-w-2xl">
                         <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-black dark:text-white mb-4">
-                            Latest <span className="text-blue-600 dark:text-blue-500">Engineering Insights</span>
+                            {sectionHeading.title_prefix}{" "}
+                            {sectionHeading.title_highlight && (
+                                <span className="text-blue-600 dark:text-blue-500">
+                                    {sectionHeading.title_highlight}
+                                </span>
+                            )}
                         </h2>
                         <p className="text-lg text-gray-600 dark:text-gray-400">
-                            Deep dives into voice AI latency optimization, SIP telephony, and production workflow architectures.
+                            {sectionHeading.subtitle}
                         </p>
                     </div>
                     <Link

@@ -13,6 +13,7 @@ import { buildPortfolioSlug } from "@/lib/slug";
 import { trackEvent } from "@/lib/analytics";
 import type { PortfolioMediaFile, PortfolioMetric, PortfolioProject } from "@/lib/types";
 import type { VoicePlatformHint } from "@/lib/voiceAgentUrl";
+import { defaultSectionsContent, type SectionHeadingContent } from "@/lib/content/defaults";
 import {
     Dialog,
     DialogContent,
@@ -171,11 +172,14 @@ export default function Portfolio({
     showAll = false,
     initialProjects,
     initialVapiPublicKey = "",
+    heading,
 }: {
     showAll?: boolean;
     initialProjects?: PortfolioProject[];
     initialVapiPublicKey?: string;
+    heading?: SectionHeadingContent;
 }) {
+    const sectionHeading = { ...defaultSectionsContent.portfolio, ...(heading || {}) };
     const allItems = useMemo(
         () =>
             mapDisplayProjects(
@@ -239,13 +243,18 @@ export default function Portfolio({
                         </h1>
                     ) : (
                         <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-black dark:text-white mb-6 transition-colors duration-300">
-                            Systems I&apos;ve <span className="text-blue-600 dark:text-blue-500">Built</span>
+                            {sectionHeading.title_prefix}{" "}
+                            {sectionHeading.title_highlight && (
+                                <span className="text-blue-600 dark:text-blue-500">
+                                    {sectionHeading.title_highlight}
+                                </span>
+                            )}
                         </h2>
                     )}
                     <p className="text-lg text-gray-600 dark:text-gray-400 transition-colors duration-300">
                         {showAll
                             ? `${filteredItems.length} of ${allItems.length} ${allItems.length === 1 ? "project" : "projects"} — open any card for a live preview or jump straight to the dedicated case study.`
-                            : "Real-world AI voice architectures driving measurable revenue for my clients."}
+                            : sectionHeading.subtitle}
                     </p>
                     {!showAll && (
                         <div className="mt-6">

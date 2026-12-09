@@ -6,13 +6,34 @@ import { z } from 'zod'
 import { CACHE_TAGS, invalidatePublicTags } from '@/lib/data/cacheTags'
 import { recordAdminAuditLog } from '@/lib/server/logger'
 import {
-  HeroContent,
-  AboutContent,
-  ProblemContent,
-  defaultHeroContent,
+  CONTENT_SETTING_KEYS,
+  defaultSiteContentBundle,
+  mergeChromeContent,
+  mergeConsultationContent,
+  mergeEstimatorContent,
+  mergeFaqContent,
+  mergeHeroContent,
+  mergeRoiContent,
+  mergeSectionsContent,
   defaultAboutContent,
   defaultProblemContent,
+  type AboutContent,
+  type ChromeContent,
+  type ConsultationContent,
+  type EstimatorContent,
+  type FaqContent,
+  type HeroContent,
+  type HomepageSectionsContent,
+  type ProblemContent,
+  type RoiCalculatorContent,
+  type SiteContentBundle,
 } from '@/lib/content/defaults'
+
+const heroProofMetricSchema = z.object({
+  icon: z.string().trim().min(1).max(60),
+  value: z.string().trim().min(1, 'Metric value is required').max(60),
+  label: z.string().trim().min(1, 'Metric label is required').max(120),
+})
 
 const heroContentSchema = z.object({
   badge: z.string().trim().max(120),
@@ -20,6 +41,7 @@ const heroContentSchema = z.object({
   subtext: z.string().trim().max(1000),
   cta_primary: z.string().trim().max(80),
   cta_secondary: z.string().trim().max(80),
+  proof_metrics: z.array(heroProofMetricSchema).max(6).default([]),
 })
 
 const aboutContentSchema = z.object({
@@ -38,18 +60,206 @@ const problemContentSchema = z.object({
   solution_text: z.string().trim().max(2000),
 })
 
-export async function getAdminContentSettings(): Promise<{
-  hero: HeroContent
-  about: AboutContent
-  problem: ProblemContent
-  error?: string
-}> {
+const sectionHeadingSchema = z.object({
+  title_prefix: z.string().trim().max(120),
+  title_highlight: z.string().trim().max(120),
+  subtitle: z.string().trim().max(600),
+})
+
+const sectionsContentSchema = z.object({
+  solutions: sectionHeadingSchema,
+  use_cases: sectionHeadingSchema,
+  portfolio: sectionHeadingSchema,
+  testimonials: sectionHeadingSchema,
+  how_it_works: sectionHeadingSchema,
+  tech_stack: sectionHeadingSchema,
+  latest_insights: sectionHeadingSchema,
+})
+
+const estimatorContentSchema = z.object({
+  title_prefix: z.string().trim().max(120),
+  title_highlight: z.string().trim().max(120),
+  subtitle: z.string().trim().max(500),
+  use_cases: z
+    .array(
+      z.object({
+        id: z.string().trim().min(1).max(60),
+        label: z.string().trim().min(1, 'Use case label is required').max(120),
+        desc: z.string().trim().max(300),
+        base: z.coerce.number().min(0).max(1_000_000),
+        icon: z.string().trim().max(60),
+      })
+    )
+    .min(1, 'At least one estimator use case is required')
+    .max(12),
+  features: z
+    .array(
+      z.object({
+        id: z.string().trim().min(1).max(60),
+        label: z.string().trim().min(1, 'Feature label is required').max(120),
+        desc: z.string().trim().max(300),
+        cost: z.coerce.number().min(0).max(500_000),
+      })
+    )
+    .max(20),
+  timelines: z
+    .array(
+      z.object({
+        id: z.string().trim().min(1).max(60),
+        label: z.string().trim().min(1, 'Timeline label is required').max(120),
+        multiplier: z.coerce.number().min(0.25).max(5),
+        note: z.string().trim().max(120),
+      })
+    )
+    .min(1, 'At least one timeline option is required')
+    .max(6),
+  proposal_heading: z.string().trim().max(200),
+  proposal_subtext: z.string().trim().max(500),
+  submit_label: z.string().trim().max(80),
+  success_heading: z.string().trim().max(120),
+  success_subtext: z.string().trim().max(500),
+})
+
+const roiContentSchema = z.object({
+  badge: z.string().trim().max(120),
+  title_prefix: z.string().trim().max(120),
+  title_highlight: z.string().trim().max(120),
+  subtitle: z.string().trim().max(600),
+  default_calls: z.coerce.number().min(10).max(1000),
+  default_tasks: z.coerce.number().min(5).max(500),
+  default_wage: z.coerce.number().min(12).max(50),
+  working_days: z.coerce.number().min(1).max(31),
+  minutes_per_call: z.coerce.number().min(0.5).max(60),
+  minutes_per_task: z.coerce.number().min(0.5).max(120),
+  human_overhead_pct: z.coerce.number().min(0).max(200),
+  voice_cost_per_min: z.coerce.number().min(0).max(10),
+  workflow_cost_per_run: z.coerce.number().min(0).max(10),
+  overhead_note: z.string().trim().max(240),
+  ai_cost_note: z.string().trim().max(240),
+  cta_label: z.string().trim().max(120),
+  cta_footnote: z.string().trim().max(300),
+})
+
+const faqContentSchema = z.object({
+  title_prefix: z.string().trim().max(120),
+  title_highlight: z.string().trim().max(120),
+  subtitle: z.string().trim().max(500),
+  items: z
+    .array(
+      z.object({
+        question: z.string().trim().min(1, 'Question is required').max(300),
+        answer: z.string().trim().min(1, 'Answer is required').max(2000),
+      })
+    )
+    .max(25),
+})
+
+const consultationContentSchema = z.object({
+  headline: z.string().trim().min(1, 'Headline is required').max(240),
+  subtext: z.string().trim().max(800),
+  submit_label: z.string().trim().min(1, 'Button label is required').max(80),
+  success_title: z.string().trim().max(120),
+  success_message: z.string().trim().max(500),
+  message_placeholder: z.string().trim().max(300),
+})
+
+const safeNavHrefSchema = z
+  .string()
+  .trim()
+  .min(1, 'Link URL is required')
+  .max(300)
+  .refine(
+    (val) =>
+      val.startsWith('/') ||
+      val.startsWith('#') ||
+      /^https?:\/\//i.test(val) ||
+      /^mailto:/i.test(val),
+    'Link must start with /, #, https://, or mailto:'
+  )
+
+const navLinkSchema = z.object({
+  label: z.string().trim().min(1, 'Link label is required').max(80),
+  href: safeNavHrefSchema,
+})
+
+const chromeContentSchema = z.object({
+  navbar_cta_label: z.string().trim().min(1, 'Navbar CTA label is required').max(60),
+  nav_links: z.array(navLinkSchema).min(1, 'At least one nav link is required').max(10),
+  footer_tagline: z.string().trim().max(400),
+  footer_solutions_heading: z.string().trim().max(80),
+  footer_solutions_links: z.array(navLinkSchema).max(10),
+  footer_explore_heading: z.string().trim().max(80),
+  footer_explore_links: z.array(navLinkSchema).max(10),
+  footer_cta_heading: z.string().trim().max(80),
+  footer_cta_subtext: z.string().trim().max(240),
+  footer_cta_label: z.string().trim().max(80),
+  chatbot_welcome_message: z.string().trim().min(1, 'Welcome message is required').max(1000),
+  chatbot_quick_replies: z
+    .array(
+      z.object({
+        text: z.string().trim().min(1, 'Quick reply text is required').max(140),
+        type: z.enum(['tech', 'crm', 'voice', 'lead']),
+      })
+    )
+    .max(8),
+})
+
+async function saveContentKey<T>(
+  settingKey: (typeof CONTENT_SETTING_KEYS)[number],
+  auditAction: string,
+  schema: z.ZodType<T>,
+  content: T,
+  revalidateGlobalLayout = false
+) {
+  const auth = await requireAdmin()
+  if (auth.error || !auth.supabase) {
+    return { error: 'Unauthorized' }
+  }
+
+  const parsed = schema.safeParse(content)
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message || `Invalid ${settingKey}` }
+  }
+
+  const { error } = await auth.supabase.from('site_settings').upsert(
+    {
+      setting_key: settingKey,
+      setting_value: parsed.data,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'setting_key' }
+  )
+
+  if (error) {
+    console.error(`Error updating ${settingKey}:`, error)
+    return { error: `Failed to save ${settingKey.replace(/_/g, ' ')}` }
+  }
+
+  await recordAdminAuditLog({
+    actorId: auth.user?.id,
+    actorEmail: auth.user?.email,
+    action: auditAction,
+    resourceType: 'site_settings',
+    resourceId: settingKey,
+  })
+
+  invalidatePublicTags(CACHE_TAGS.content)
+  if (revalidateGlobalLayout) {
+    revalidatePath('/', 'layout')
+  } else {
+    revalidatePath('/')
+  }
+  revalidatePath('/admin/content')
+  return { success: true }
+}
+
+export async function getAdminContentSettings(): Promise<
+  SiteContentBundle & { error?: string }
+> {
   const auth = await requireAdmin()
   if (auth.error || !auth.supabase) {
     return {
-      hero: defaultHeroContent,
-      about: defaultAboutContent,
-      problem: defaultProblemContent,
+      ...defaultSiteContentBundle,
       error: 'Unauthorized',
     }
   }
@@ -57,156 +267,118 @@ export async function getAdminContentSettings(): Promise<{
   const { data, error } = await auth.supabase
     .from('site_settings')
     .select('setting_key, setting_value')
-    .in('setting_key', ['hero_content', 'about_content', 'problem_content'])
+    .in('setting_key', [...CONTENT_SETTING_KEYS])
 
   if (error) {
     console.error('Error fetching admin content settings:', error)
     return {
-      hero: defaultHeroContent,
-      about: defaultAboutContent,
-      problem: defaultProblemContent,
+      ...defaultSiteContentBundle,
       error: 'Failed to fetch content settings',
     }
   }
 
-  let hero = defaultHeroContent
-  let about = defaultAboutContent
-  let problem = defaultProblemContent
+  const result: SiteContentBundle = {
+    hero: defaultSiteContentBundle.hero,
+    about: defaultAboutContent,
+    problem: defaultProblemContent,
+    sections: defaultSiteContentBundle.sections,
+    estimator: defaultSiteContentBundle.estimator,
+    roi: defaultSiteContentBundle.roi,
+    faq: defaultSiteContentBundle.faq,
+    consultation: defaultSiteContentBundle.consultation,
+    chrome: defaultSiteContentBundle.chrome,
+  }
 
   data?.forEach((row) => {
-    if (row.setting_key === 'hero_content' && row.setting_value) {
-      hero = { ...defaultHeroContent, ...row.setting_value }
-    }
-    if (row.setting_key === 'about_content' && row.setting_value) {
-      about = { ...defaultAboutContent, ...row.setting_value }
-    }
-    if (row.setting_key === 'problem_content' && row.setting_value) {
-      problem = { ...defaultProblemContent, ...row.setting_value }
+    const val = row.setting_value
+    if (!val || typeof val !== 'object') return
+    switch (row.setting_key) {
+      case 'hero_content':
+        result.hero = mergeHeroContent(val)
+        break
+      case 'about_content':
+        result.about = { ...defaultAboutContent, ...(val as Partial<AboutContent>) }
+        break
+      case 'problem_content':
+        result.problem = { ...defaultProblemContent, ...(val as Partial<ProblemContent>) }
+        break
+      case 'sections_content':
+        result.sections = mergeSectionsContent(val)
+        break
+      case 'estimator_content':
+        result.estimator = mergeEstimatorContent(val)
+        break
+      case 'roi_content':
+        result.roi = mergeRoiContent(val)
+        break
+      case 'faq_content':
+        result.faq = mergeFaqContent(val)
+        break
+      case 'consultation_content':
+        result.consultation = mergeConsultationContent(val)
+        break
+      case 'chrome_content':
+        result.chrome = mergeChromeContent(val)
+        break
     }
   })
 
-  return { hero, about, problem }
+  return result
 }
 
 export async function updateHeroContent(content: HeroContent) {
-  const auth = await requireAdmin()
-  if (auth.error || !auth.supabase) {
-    return { error: 'Unauthorized' }
-  }
-
-  const parsed = heroContentSchema.safeParse(content)
-  if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message || 'Invalid hero content' }
-  }
-
-  const { error } = await auth.supabase
-    .from('site_settings')
-    .upsert(
-      {
-        setting_key: 'hero_content',
-        setting_value: parsed.data,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'setting_key' }
-    )
-
-  if (error) {
-    console.error('Error updating hero content:', error)
-    return { error: 'Failed to update hero content' }
-  }
-
-  await recordAdminAuditLog({
-    actorId: auth.user?.id,
-    actorEmail: auth.user?.email,
-    action: 'content.update_hero',
-    resourceType: 'site_settings',
-    resourceId: 'hero_content',
-  })
-
-  invalidatePublicTags(CACHE_TAGS.content)
-  revalidatePath('/')
-  revalidatePath('/admin/content')
-  return { success: true }
+  return saveContentKey('hero_content', 'content.update_hero', heroContentSchema, content)
 }
 
 export async function updateAboutContent(content: AboutContent) {
-  const auth = await requireAdmin()
-  if (auth.error || !auth.supabase) {
-    return { error: 'Unauthorized' }
-  }
-
-  const parsed = aboutContentSchema.safeParse(content)
-  if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message || 'Invalid about content' }
-  }
-
-  const { error } = await auth.supabase
-    .from('site_settings')
-    .upsert(
-      {
-        setting_key: 'about_content',
-        setting_value: parsed.data,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'setting_key' }
-    )
-
-  if (error) {
-    console.error('Error updating about content:', error)
-    return { error: 'Failed to update about content' }
-  }
-
-  await recordAdminAuditLog({
-    actorId: auth.user?.id,
-    actorEmail: auth.user?.email,
-    action: 'content.update_about',
-    resourceType: 'site_settings',
-    resourceId: 'about_content',
-  })
-
-  invalidatePublicTags(CACHE_TAGS.content)
-  revalidatePath('/')
-  revalidatePath('/admin/content')
-  return { success: true }
+  return saveContentKey('about_content', 'content.update_about', aboutContentSchema, content)
 }
 
 export async function updateProblemContent(content: ProblemContent) {
-  const auth = await requireAdmin()
-  if (auth.error || !auth.supabase) {
-    return { error: 'Unauthorized' }
-  }
+  return saveContentKey('problem_content', 'content.update_problem', problemContentSchema, content)
+}
 
-  const parsed = problemContentSchema.safeParse(content)
-  if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message || 'Invalid problem content' }
-  }
+export async function updateSectionsContent(content: HomepageSectionsContent) {
+  return saveContentKey(
+    'sections_content',
+    'content.update_sections',
+    sectionsContentSchema,
+    content
+  )
+}
 
-  const { error } = await auth.supabase
-    .from('site_settings')
-    .upsert(
-      {
-        setting_key: 'problem_content',
-        setting_value: parsed.data,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'setting_key' }
-    )
+export async function updateEstimatorContent(content: EstimatorContent) {
+  return saveContentKey(
+    'estimator_content',
+    'content.update_estimator',
+    estimatorContentSchema,
+    content
+  )
+}
 
-  if (error) {
-    console.error('Error updating problem content:', error)
-    return { error: 'Failed to update problem content' }
-  }
+export async function updateRoiContent(content: RoiCalculatorContent) {
+  return saveContentKey('roi_content', 'content.update_roi', roiContentSchema, content)
+}
 
-  await recordAdminAuditLog({
-    actorId: auth.user?.id,
-    actorEmail: auth.user?.email,
-    action: 'content.update_problem',
-    resourceType: 'site_settings',
-    resourceId: 'problem_content',
-  })
+export async function updateFaqContent(content: FaqContent) {
+  return saveContentKey('faq_content', 'content.update_faq', faqContentSchema, content)
+}
 
-  invalidatePublicTags(CACHE_TAGS.content)
-  revalidatePath('/')
-  revalidatePath('/admin/content')
-  return { success: true }
+export async function updateConsultationContent(content: ConsultationContent) {
+  return saveContentKey(
+    'consultation_content',
+    'content.update_consultation',
+    consultationContentSchema,
+    content
+  )
+}
+
+export async function updateChromeContent(content: ChromeContent) {
+  return saveContentKey(
+    'chrome_content',
+    'content.update_chrome',
+    chromeContentSchema,
+    content,
+    true
+  )
 }

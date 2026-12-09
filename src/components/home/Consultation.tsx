@@ -4,6 +4,10 @@ import { Calendar, ArrowRight, Sparkles, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { sanitizeHref } from "@/lib/url";
 import { trackEvent } from "@/lib/analytics";
+import {
+    defaultConsultationContent,
+    type ConsultationContent,
+} from "@/lib/content/defaults";
 
 interface SecondaryExternalLink {
     label: string;
@@ -13,10 +17,13 @@ interface SecondaryExternalLink {
 export default function Consultation({
     consultationLink,
     secondaryExternalLink,
+    content,
 }: {
     consultationLink?: string;
     secondaryExternalLink?: SecondaryExternalLink | null;
+    content?: ConsultationContent;
 }) {
+    const cfg = { ...defaultConsultationContent, ...(content || {}) };
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitStatus, setSubmitStatus] = useState<"idle" | "success" | "error">("idle");
     const [errorMessage, setErrorMessage] = useState<string>("");
@@ -133,19 +140,21 @@ export default function Consultation({
                         </div>
 
                         <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-white mb-6">
-                            Stop Missing Revenue Opportunities
+                            {cfg.headline}
                         </h2>
 
                         <p className="text-lg sm:text-xl text-blue-100 mb-10 max-w-2xl mx-auto">
-                            Book a discovery call to map out exactly how AI voice agents and smart chatbots can instantly follow up, qualify leads, and pack your calendar.
+                            {cfg.subtext}
                         </p>
 
                         <div className="bg-black/50 p-4 sm:p-6 rounded-xl border border-white/10 mt-8 text-left max-w-xl mx-auto">
                             {submitStatus === "success" ? (
                                 <div role="status" aria-live="polite" className="text-center p-6 bg-emerald-500/10 border border-emerald-500/25 rounded-lg space-y-4">
-                                    <h3 className="text-xl font-bold text-emerald-300">Message Sent!</h3>
+                                    <h3 className="text-xl font-bold text-emerald-300">
+                                        {cfg.success_title}
+                                    </h3>
                                     <p className="text-emerald-100 text-sm">
-                                        Thanks for reaching out. I&apos;ll get back to you within 24 hours to schedule our strategy session.
+                                        {cfg.success_message}
                                     </p>
                                     <button
                                         type="button"
@@ -263,7 +272,7 @@ export default function Consultation({
                                             value={messageText}
                                             onChange={(e) => setMessageText(e.target.value)}
                                             className="w-full px-3 py-2 bg-white/5 border border-white/20 rounded-md text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-blue-400"
-                                            placeholder="Tell me about your current bottlenecks, call volume, or CRM stack..."
+                                            placeholder={cfg.message_placeholder}
                                         />
                                     </div>
 
@@ -273,7 +282,7 @@ export default function Consultation({
                                             disabled={isSubmitting}
                                             className="w-full min-h-[52px] inline-flex items-center justify-center rounded-lg bg-blue-600 px-6 py-3 font-bold text-white shadow-[0_0_40px_-10px_rgba(59,130,246,0.6)] hover:bg-blue-500 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
                                         >
-                                            {isSubmitting ? "Sending..." : "Request Strategy Session"}
+                                            {isSubmitting ? "Sending..." : cfg.submit_label}
                                         </button>
                                         {resolvedExternal && (
                                             <a

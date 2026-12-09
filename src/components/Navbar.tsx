@@ -6,13 +6,18 @@ import { usePathname } from 'next/navigation';
 import { Menu, X } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 import { sanitizeHref } from '@/lib/url';
+import { defaultChromeContent, type NavLinkItem } from '@/lib/content/defaults';
 
 export default function Navbar({
   consultationLink = "/#consultation",
   brandName = "Abimbola.AI",
+  navLinks: customNavLinks,
+  ctaLabel = defaultChromeContent.navbar_cta_label,
 }: {
   consultationLink?: string;
   brandName?: string;
+  navLinks?: NavLinkItem[];
+  ctaLabel?: string;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const pathname = usePathname();
@@ -20,6 +25,7 @@ export default function Navbar({
   const toggleMenu = () => setIsOpen((prev) => !prev);
   const safeConsultationLink = sanitizeHref(consultationLink, "/#consultation");
   const isExternalConsult = safeConsultationLink.startsWith("http");
+  const resolvedCtaLabel = (ctaLabel || "").trim() || defaultChromeContent.navbar_cta_label;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -30,15 +36,14 @@ export default function Navbar({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen]);
 
-  const navLinks = [
-    { href: "/", label: "Home" },
-    { href: "/playground", label: "Playground" },
-    { href: "/use-cases", label: "Use Cases" },
-    { href: "/portfolio", label: "Portfolio" },
-    { href: "/#solutions", label: "Solutions" },
-    { href: "/#estimator", label: "Estimator" },
-    { href: "/blog", label: "Blog" },
-  ];
+  const navLinks = (
+    Array.isArray(customNavLinks) && customNavLinks.length > 0
+      ? customNavLinks
+      : defaultChromeContent.nav_links
+  ).map((link) => ({
+    label: link.label,
+    href: sanitizeHref(link.href, "/"),
+  }));
 
   const isActiveLink = (href: string) => {
     if (href === '/') return pathname === '/';
@@ -71,12 +76,15 @@ export default function Navbar({
           {/* Desktop Navigation */}
           <div className="hidden lg:block min-w-0">
             <div className="ml-4 flex items-center gap-4 xl:gap-6">
-              {navLinks.map((link) => {
+              {navLinks.map((link, idx) => {
                 const active = isActiveLink(link.href);
+                const isExternal = link.href.startsWith("http");
                 return (
                   <Link
-                    key={link.href}
+                    key={`${link.href}-${idx}`}
                     href={link.href}
+                    target={isExternal ? "_blank" : undefined}
+                    rel={isExternal ? "noopener noreferrer" : undefined}
                     aria-current={active ? 'page' : undefined}
                     className={`transition-colors duration-200 text-sm font-medium whitespace-nowrap ${
                       active
@@ -99,7 +107,7 @@ export default function Navbar({
               rel={isExternalConsult ? "noopener noreferrer" : undefined}
               className="inline-flex items-center justify-center rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all duration-200 whitespace-nowrap shrink-0"
             >
-              Book Consultation
+              {resolvedCtaLabel}
             </Link>
           </div>
 
@@ -131,12 +139,15 @@ export default function Navbar({
           className="lg:hidden overflow-hidden border-t border-black/10 dark:border-white/10"
         >
           <div className="px-2 pt-2 pb-3 space-y-1 sm:px-3 bg-white dark:bg-black">
-            {navLinks.map((link) => {
+            {navLinks.map((link, idx) => {
               const active = isActiveLink(link.href);
+              const isExternal = link.href.startsWith("http");
               return (
                 <Link
-                  key={link.href}
+                  key={`${link.href}-${idx}`}
                   href={link.href}
+                  target={isExternal ? "_blank" : undefined}
+                  rel={isExternal ? "noopener noreferrer" : undefined}
                   onClick={() => setIsOpen(false)}
                   aria-current={active ? 'page' : undefined}
                   className={`block px-3 py-2.5 rounded-md text-base font-medium ${
@@ -157,7 +168,7 @@ export default function Navbar({
                 onClick={() => setIsOpen(false)}
                 className="w-full flex items-center justify-center px-4 py-3 border border-transparent text-base font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700"
               >
-                Book Consultation
+                {resolvedCtaLabel}
               </Link>
             </div>
           </div>

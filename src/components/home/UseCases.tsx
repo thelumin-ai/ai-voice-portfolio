@@ -6,6 +6,7 @@ import { ArrowRight, ChevronDown, ChevronUp } from "lucide-react";
 import { SafeImage } from "@/components/SafeImage";
 import { DynamicLucideIcon } from "@/components/DynamicLucideIcon";
 import { isSafeHttpUrl } from "@/lib/url";
+import { defaultSectionsContent, type SectionHeadingContent } from "@/lib/content/defaults";
 
 export interface UseCaseCardDto {
     industry_slug: string;
@@ -26,11 +27,18 @@ function resolveCoverUrl(url?: string | null): string {
     return FALLBACK_COVER;
 }
 
-export default function UseCases({ initialUseCases = [] }: { initialUseCases?: UseCaseCardDto[] }) {
+export default function UseCases({
+    initialUseCases = [],
+    heading,
+}: {
+    initialUseCases?: UseCaseCardDto[];
+    heading?: SectionHeadingContent;
+}) {
     const [expanded, setExpanded] = useState(false);
 
     if (initialUseCases.length === 0) return null;
 
+    const sectionHeading = { ...defaultSectionsContent.use_cases, ...(heading || {}) };
     const visibleItems = expanded ? initialUseCases : initialUseCases.slice(0, 6);
     const remaining = Math.max(0, initialUseCases.length - 6);
 
@@ -43,11 +51,18 @@ export default function UseCases({ initialUseCases = [] }: { initialUseCases?: U
                 <div className="flex flex-col md:flex-row md:items-end justify-between mb-14 gap-6">
                     <div className="max-w-2xl">
                         <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-black dark:text-white mb-6 transition-colors duration-300">
-                            Industry-Specific <br />
-                            <span className="text-gray-600 dark:text-gray-400">Deployments</span>
+                            {sectionHeading.title_prefix}{" "}
+                            {sectionHeading.title_highlight && (
+                                <>
+                                    <br />
+                                    <span className="text-gray-600 dark:text-gray-400">
+                                        {sectionHeading.title_highlight}
+                                    </span>
+                                </>
+                            )}
                         </h2>
                         <p className="text-lg text-gray-600 dark:text-gray-400 transition-colors duration-300">
-                            See how different sectors utilize our AI voice agents to automate calls and dominate their markets.
+                            {sectionHeading.subtitle}
                         </p>
                     </div>
                     <div>

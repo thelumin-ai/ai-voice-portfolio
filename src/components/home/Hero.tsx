@@ -1,19 +1,13 @@
 import Link from "next/link";
-import { Mic, Clock, Radio, CalendarCheck, ShieldCheck } from "lucide-react";
-import type { HeroContent } from "@/lib/content/defaults";
+import { Mic } from "lucide-react";
+import { DynamicLucideIcon } from "@/components/DynamicLucideIcon";
+import { defaultHeroContent, type HeroContent } from "@/lib/content/defaults";
 import { sanitizeHref } from "@/lib/url";
 
 interface HeroProps {
     consultationLink?: string;
     content?: HeroContent;
 }
-
-const PROOF_METRICS = [
-    { icon: Clock, value: "< 500ms", label: "Turn Latency" },
-    { icon: Radio, value: "3 Engines", label: "Vapi · Retell · ElevenLabs" },
-    { icon: CalendarCheck, value: "24/7", label: "Booking & CRM Sync" },
-    { icon: ShieldCheck, value: "14 Days", label: "Typical Go-Live" },
-] as const;
 
 export default function Hero({
     consultationLink = "/#consultation",
@@ -29,6 +23,10 @@ export default function Hero({
         "I design intelligent voice systems and omni-channel automations that instantly engage leads, qualify prospects, and scale your business automatically.";
     const ctaPrimary = content?.cta_primary || "Try a Live AI Agent";
     const ctaSecondary = content?.cta_secondary || "Book a Consultation";
+    const proofMetrics =
+        Array.isArray(content?.proof_metrics) && content.proof_metrics.length > 0
+            ? content.proof_metrics
+            : defaultHeroContent.proof_metrics;
     const safeConsultationLink = sanitizeHref(consultationLink, "/#consultation");
     const isExternalConsult = safeConsultationLink.startsWith("http");
 
@@ -78,22 +76,25 @@ export default function Hero({
                     </div>
 
                     {/* Above-the-fold Engineering Proof Strip */}
-                    <div className="mt-14 pt-8 border-t border-black/5 dark:border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6 max-w-3xl mx-auto">
-                        {PROOF_METRICS.map((item) => {
-                            const Icon = item.icon;
-                            return (
-                                <div key={item.label} className="flex flex-col items-center text-center">
+                    {proofMetrics.length > 0 && (
+                        <div className="mt-14 pt-8 border-t border-black/5 dark:border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6 max-w-3xl mx-auto">
+                            {proofMetrics.map((item, idx) => (
+                                <div key={`${item.label}-${idx}`} className="flex flex-col items-center text-center">
                                     <div className="inline-flex items-center gap-1.5 text-lg sm:text-xl font-extrabold text-gray-950 dark:text-white">
-                                        <Icon className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" aria-hidden="true" />
+                                        <DynamicLucideIcon
+                                            name={item.icon}
+                                            fallback="Sparkles"
+                                            className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0"
+                                        />
                                         <span>{item.value}</span>
                                     </div>
                                     <span className="text-xs font-medium text-gray-600 dark:text-zinc-400 mt-0.5">
                                         {item.label}
                                     </span>
                                 </div>
-                            );
-                        })}
-                    </div>
+                            ))}
+                        </div>
+                    )}
                 </div>
             </div>
         </section>

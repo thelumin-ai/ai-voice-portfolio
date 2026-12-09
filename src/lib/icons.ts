@@ -36,6 +36,9 @@ export const CURATED_ICON_CHOICES: IconChoice[] = [
 
   // Workflow, CRM & Analytics
   { name: 'Calendar', label: 'Scheduling', category: 'workflow', keywords: ['calendar', 'booking', 'appointment', 'schedule'] },
+  { name: 'CalendarCheck', label: 'Booked Calendar', category: 'workflow', keywords: ['booked', 'confirmed', 'calendar', 'appointment'] },
+  { name: 'Clock', label: 'Latency / Speed', category: 'workflow', keywords: ['clock', 'time', 'latency', 'fast', '24/7'] },
+  { name: 'GitBranch', label: 'Workflow Branch', category: 'workflow', keywords: ['git', 'branch', 'flow', 'automation', 'pipeline'] },
   { name: 'Database', label: 'CRM & ERP', category: 'workflow', keywords: ['crm', 'erp', 'database', 'sync'] },
   { name: 'BarChart', label: 'Analytics', category: 'workflow', keywords: ['dashboard', 'analytics', 'chart', 'metrics'] },
   { name: 'Workflow', label: 'Automation', category: 'workflow', keywords: ['workflow', 'pipeline', 'n8n', 'make'] },

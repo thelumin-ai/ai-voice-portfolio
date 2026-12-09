@@ -9,7 +9,11 @@ import { A11y, Autoplay, Keyboard, Pagination } from "swiper/modules";
 import "swiper/css";
 import "swiper/css/pagination";
 import { sanitizeHref, isSafeHttpUrl } from "@/lib/url";
-import { DEFAULT_TESTIMONIALS_SEED } from "@/lib/content/defaults";
+import {
+    DEFAULT_TESTIMONIALS_SEED,
+    defaultSectionsContent,
+    type SectionHeadingContent,
+} from "@/lib/content/defaults";
 import type { TestimonialRecord } from "@/lib/types";
 
 const defaultTestimonials: TestimonialRecord[] = DEFAULT_TESTIMONIALS_SEED.map((t) => ({
@@ -68,7 +72,14 @@ function chunkArray<T>(arr: T[], size: number): T[][] {
     return result;
 }
 
-export default function Testimonials({ initialTestimonials }: { initialTestimonials?: TestimonialRecord[] }) {
+export default function Testimonials({
+    initialTestimonials,
+    heading,
+}: {
+    initialTestimonials?: TestimonialRecord[];
+    heading?: SectionHeadingContent;
+}) {
+    const sectionHeading = { ...defaultSectionsContent.testimonials, ...(heading || {}) };
     const swiperRef = useRef<SwiperInstance | null>(null);
     const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
     const [isPaused, setIsPaused] = useState(false);
@@ -171,10 +182,15 @@ export default function Testimonials({ initialTestimonials }: { initialTestimoni
             <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-[1400px]">
                 <div className="text-center max-w-3xl mx-auto mb-12">
                     <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-black dark:text-white mb-6 transition-colors duration-300">
-                        Client <span className="text-blue-600 dark:text-blue-500">Success Stories</span>
+                        {sectionHeading.title_prefix}{" "}
+                        {sectionHeading.title_highlight && (
+                            <span className="text-blue-600 dark:text-blue-500">
+                                {sectionHeading.title_highlight}
+                            </span>
+                        )}
                     </h2>
                     <p className="text-lg text-gray-600 dark:text-gray-400 transition-colors duration-300">
-                        Don&apos;t just take my word for it. Hear from the businesses that have transformed their operations with my AI voice systems.
+                        {sectionHeading.subtitle}
                     </p>
                 </div>
 

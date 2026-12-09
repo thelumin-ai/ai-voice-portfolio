@@ -1,7 +1,8 @@
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import dynamic from "next/dynamic";
-import { getPublicSiteSettings } from "@/lib/data/public";
+import { getPublicSiteAndContent } from "@/lib/data/public";
+import { defaultChromeContent, type ChromeContent } from "@/lib/content/defaults";
 import { resolveConsultationLink } from "@/lib/seo/site";
 import type { SiteSettingsRecord } from "@/lib/types";
 
@@ -13,9 +14,11 @@ interface MarketingLayoutProps {
 
 export default async function MarketingLayout({ children }: MarketingLayoutProps) {
   let settings: SiteSettingsRecord | null = null;
+  let chrome: ChromeContent = defaultChromeContent;
   try {
-    const res = await getPublicSiteSettings();
-    settings = (res?.data as SiteSettingsRecord | undefined) ?? null;
+    const bundle = await getPublicSiteAndContent();
+    settings = bundle?.settings ?? null;
+    chrome = bundle?.chrome ?? defaultChromeContent;
   } catch (error) {
     console.error("Failed to load site settings for marketing layout:", error);
   }
@@ -31,12 +34,20 @@ export default async function MarketingLayout({ children }: MarketingLayoutProps
       >
         Skip to main content
       </a>
-      <Navbar consultationLink={consultationLink} brandName={brandName} />
+      <Navbar
+        consultationLink={consultationLink}
+        brandName={brandName}
+        navLinks={chrome.nav_links}
+        ctaLabel={chrome.navbar_cta_label}
+      />
       <main id="main-content" tabIndex={-1} className="flex-grow focus:outline-none">
         {children}
       </main>
-      <Footer />
-      <FloatingChatbot />
+      <Footer chrome={chrome} />
+      <FloatingChatbot
+        welcomeMessage={chrome.chatbot_welcome_message}
+        quickReplies={chrome.chatbot_quick_replies}
+      />
     </>
   );
 }

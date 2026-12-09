@@ -14,6 +14,10 @@ import {
   Calendar,
 } from "lucide-react";
 import { trackEvent } from "@/lib/analytics";
+import {
+  defaultChromeContent,
+  type ChatbotQuickReply,
+} from "@/lib/content/defaults";
 
 interface Message {
   id: string;
@@ -51,13 +55,19 @@ function renderMessageWithLinks(text: string, onNavigate: () => void) {
   });
 }
 
-export default function FloatingChatbot() {
+export default function FloatingChatbot({
+  welcomeMessage,
+  quickReplies: customQuickReplies,
+}: {
+  welcomeMessage?: string;
+  quickReplies?: ChatbotQuickReply[];
+} = {}) {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
     {
       id: "welcome-1",
       sender: "bot",
-      text: "Hi there! I'm your AI Automation Assistant.\n\nAsk me anything about AI Voice Agents (ElevenLabs, Vapi, Retell), n8n/Make.com workflows, CRM integrations, timelines, or pricing—or try live agents in /playground.",
+      text: (welcomeMessage || "").trim() || defaultChromeContent.chatbot_welcome_message,
       timestamp: new Date(),
     },
   ]);
@@ -91,12 +101,10 @@ export default function FloatingChatbot() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isOpen]);
 
-  const quickReplies = [
-    { text: "How do voice agents sync with n8n & Make?", type: "tech" },
-    { text: "Can you integrate with GoHighLevel or HubSpot?", type: "crm" },
-    { text: "Compare ElevenLabs, Vapi & Retell for my use case", type: "voice" },
-    { text: "Book an automation audit", type: "lead" },
-  ];
+  const quickReplies =
+    Array.isArray(customQuickReplies) && customQuickReplies.length > 0
+      ? customQuickReplies
+      : defaultChromeContent.chatbot_quick_replies;
 
   const appendBotMessage = (text: string) => {
     setMessages((prev) => [

@@ -1,6 +1,10 @@
 import { SafeImage } from "@/components/SafeImage";
 import { isSafeHttpUrl } from "@/lib/url";
-import { DEFAULT_TECH_STACK_SEED } from "@/lib/content/defaults";
+import {
+    DEFAULT_TECH_STACK_SEED,
+    defaultSectionsContent,
+    type SectionHeadingContent,
+} from "@/lib/content/defaults";
 import type { TechStackRecord } from "@/lib/types";
 
 interface TechTool {
@@ -40,7 +44,14 @@ function isSafeImage(src?: string | null): boolean {
     return isSafeHttpUrl(trimmed) || (trimmed.startsWith("/") && !trimmed.startsWith("//"));
 }
 
-export default function TechStack({ initialTechStack }: { initialTechStack?: TechStackRecord[] }) {
+export default function TechStack({
+    initialTechStack,
+    heading,
+}: {
+    initialTechStack?: TechStackRecord[];
+    heading?: SectionHeadingContent;
+}) {
+    const sectionHeading = { ...defaultSectionsContent.tech_stack, ...(heading || {}) };
     const groupedTech = groupTechStack(initialTechStack);
 
     return (
@@ -51,11 +62,18 @@ export default function TechStack({ initialTechStack }: { initialTechStack?: Tec
             <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10 max-w-[1400px]">
                 <div className="text-center max-w-3xl mx-auto mb-16">
                     <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-black dark:text-white mb-6 transition-colors duration-300">
-                        Powered by the <br />{" "}
-                        <span className="text-blue-600 dark:text-blue-500">Best Tools on Earth</span>
+                        {sectionHeading.title_prefix}{" "}
+                        {sectionHeading.title_highlight && (
+                            <>
+                                <br />
+                                <span className="text-blue-600 dark:text-blue-500">
+                                    {sectionHeading.title_highlight}
+                                </span>
+                            </>
+                        )}
                     </h2>
                     <p className="text-lg text-gray-600 dark:text-gray-400 transition-colors duration-300">
-                        We wire together industry-leading platforms to create robust, low-latency, and highly intelligent systems.
+                        {sectionHeading.subtitle}
                     </p>
                 </div>
 
