@@ -3,15 +3,15 @@
 import React, { useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Edit2, Eye, GripVertical, Trash2 } from 'lucide-react'
+import { Copy, Edit2, Eye, GripVertical, Loader2, Trash2 } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
-import { AdminConfirmDialog, AdminStatusBadge } from '@/components/admin/AdminStates'
+import { AdminConfirmDialog, AdminStatusToggle } from '@/components/admin/AdminStates'
 import { useAdminToast } from '@/components/admin/AdminToast'
 import { isSafeHttpUrl } from '@/lib/url'
 import type { PortfolioMediaFile, PortfolioMetric } from '@/lib/types'
-import { deletePortfolioProject } from './actions'
+import { deletePortfolioProject, duplicatePortfolioProject, setPortfolioProjectStatus } from './actions'
 
 export interface PortfolioItem {
   id: string
@@ -46,6 +46,13 @@ export function SortableItem({ id, item, onPreview, reorderDisabled = false }: P
   const toast = useAdminToast()
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [isDuplicating, setIsDuplicating] = useState(false)
+  const [status, setStatus] = useState(item.status)
+  const [prevStatus, setPrevStatus] = useState(item.status)
+  if (prevStatus !== item.status) {
+    setPrevStatus(item.status)
+    setStatus(item.status)
+  }
 
   const {
     attributes,
@@ -70,6 +77,32 @@ export function SortableItem({ id, item, onPreview, reorderDisabled = false }: P
 
   const desc = item.short_description || ''
   const previewDesc = desc.length > 400 ? `${desc.slice(0, 400)}...` : desc
+
+  const handleToggleStatus = async (nextStatus: 'published' | 'draft') => {
+    const res = await setPortfolioProjectStatus(id, nextStatus)
+    if (res?.error) {
+      toast.error(res.error)
+      return
+    }
+    setStatus(nextStatus)
+    toast.success(`"${displayTitle}" set to ${nextStatus}`)
+    router.refresh()
+  }
+
+  const handleDuplicate = async () => {
+    setIsDuplicating(true)
+    try {
+      const res = await duplicatePortfolioProject(id)
+      if (res?.error) {
+        toast.error(res.error)
+      } else {
+        toast.success(`Duplicated "${displayTitle}" as Draft`)
+        router.refresh()
+      }
+    } finally {
+      setIsDuplicating(false)
+    }
+  }
 
   const handleDelete = async () => {
     setIsDeleting(true)
@@ -137,7 +170,11 @@ export function SortableItem({ id, item, onPreview, reorderDisabled = false }: P
                   {displayTitle}
                 </Link>
               </div>
-              <AdminStatusBadge status={item.status} />
+              <AdminStatusToggle
+                status={status}
+                itemLabel={displayTitle}
+                onToggle={handleToggleStatus}
+              />
             </div>
 
             {desc && (
@@ -173,6 +210,20 @@ export function SortableItem({ id, item, onPreview, reorderDisabled = false }: P
                 className="p-2 rounded-lg border border-adm-border bg-adm-surface text-adm-muted hover:text-adm-text hover:bg-adm-surface-2 transition-colors"
               >
                 <Eye className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                disabled={isDuplicating}
+                onClick={handleDuplicate}
+                aria-label={`Duplicate ${displayTitle}`}
+                title="Duplicate as draft"
+                className="p-2 rounded-lg border border-adm-border bg-adm-surface text-adm-muted hover:text-adm-text hover:bg-adm-surface-2 transition-colors disabled:opacity-50"
+              >
+                {isDuplicating ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Copy className="h-4 w-4" />
+                )}
               </button>
               <Link
                 href={`/admin/portfolio/${id}`}

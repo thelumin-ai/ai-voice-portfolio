@@ -14,7 +14,7 @@ export default async function EditSeoPage({ params }: { params: Promise<{ id: st
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="space-y-6">
       <AdminPageHeader
         title="Edit Route SEO"
         description={`Updating meta tags for "${setting.page_path || '/'}"`}

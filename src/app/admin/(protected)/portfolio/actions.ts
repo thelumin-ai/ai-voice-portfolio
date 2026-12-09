@@ -8,6 +8,7 @@ import { sanitizeRichHtml } from '@/lib/sanitizeHtml'
 import { encryptSecret } from '@/lib/server/crypto'
 import { buildPortfolioSlug } from '@/lib/slug'
 import { reorderAdminTableItems } from '@/lib/server/reorder'
+import { updateAdminRowStatus } from '@/lib/server/adminMutations'
 import { CACHE_TAGS, invalidatePublicTags } from '@/lib/data/cacheTags'
 import { recordAdminAuditLog } from '@/lib/server/logger'
 import type { PortfolioMediaFile, PortfolioProject } from '@/lib/types'
@@ -328,4 +329,75 @@ export async function reorderPortfolioProjects(items: { id: string; display_orde
     revalidatePaths: ['/admin/portfolio', '/portfolio', '/'],
     tags: [CACHE_TAGS.portfolio],
   })
+}
+
+export async function setPortfolioProjectStatus(
+  id: string,
+  status: 'published' | 'draft' | 'archived'
+) {
+  return updateAdminRowStatus({
+    table: 'portfolio_projects',
+    id,
+    status,
+    revalidatePaths: ['/admin/portfolio', '/portfolio', '/', '/sitemap.xml'],
+    tags: [CACHE_TAGS.portfolio],
+  })
+}
+
+export async function duplicatePortfolioProject(id: string) {
+  const auth = await requireAdmin()
+  if (auth.error || !auth.supabase) return { error: 'Unauthorized' }
+
+  const { data: src, error: fetchError } = await auth.supabase
+    .from('portfolio_projects')
+    .select('*')
+    .eq('id', id)
+    .single()
+
+  if (fetchError || !src) return { error: 'Project not found' }
+
+  const suffix = Date.now().toString(36).slice(-4)
+  const copyTitle = `${src.title || 'Project'} (Copy)`
+  const copySlug = buildPortfolioSlug({ title: `${copyTitle}-${suffix}` })
+  const basePayload = {
+    title: copyTitle,
+    industry_tag: src.industry_tag || '',
+    short_description: src.short_description || '',
+    case_study_body: src.case_study_body || '',
+    metrics: src.metrics || [],
+    integrations: src.integrations || [],
+    media_files: src.media_files || [],
+    project_type: src.project_type || 'webrtc',
+    media_url: src.media_url || '',
+    cover_image_url: src.cover_image_url || '',
+    voice_platform: src.voice_platform || 'vapi',
+    api_key: src.api_key || '',
+    status: 'draft',
+    is_featured: false,
+    display_order: (typeof src.display_order === 'number' ? src.display_order : 0) + 1,
+  }
+
+  let insertRes = await auth.supabase
+    .from('portfolio_projects')
+    .insert([{ ...basePayload, slug: copySlug }])
+    .select('*')
+    .single()
+
+  if (insertRes.error && /column .*slug.* does not exist/i.test(insertRes.error.message || '')) {
+    insertRes = await auth.supabase
+      .from('portfolio_projects')
+      .insert([basePayload])
+      .select('*')
+      .single()
+  }
+
+  if (insertRes.error || !insertRes.data) {
+    return { error: 'Failed to duplicate portfolio project' }
+  }
+
+  invalidatePublicTags(CACHE_TAGS.portfolio)
+  revalidatePath('/admin/portfolio')
+  revalidatePath('/portfolio')
+  revalidatePath('/')
+  return { success: true, data: redactAdminPortfolioRow(insertRes.data as Record<string, unknown>) }
 }

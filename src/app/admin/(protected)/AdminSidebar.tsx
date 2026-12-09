@@ -350,7 +350,7 @@ export function AdminSidebar({
         {filteredGroups.map((group, groupIdx) => (
           <div key={group.label}>
             {!collapsed ? (
-              <p className="px-2.5 mb-1 text-[11px] font-medium text-adm-subtle">
+              <p className="px-2.5 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-adm-subtle/90">
                 {group.label}
               </p>
             ) : (
@@ -395,16 +395,22 @@ export function AdminSidebar({
                         )
                       }
                       onBlur={() => handleRailTooltip(null)}
-                      className={`relative flex items-center transition-colors ${
+                      className={`relative flex items-center transition-all ${
                         collapsed
                           ? 'h-9 w-9 mx-auto justify-center rounded-xl'
                           : 'px-2.5 py-2 rounded-lg text-[13px] font-medium justify-between'
                       } ${
                         isActive
                           ? 'bg-adm-accent-soft text-adm-accent font-semibold'
-                          : 'text-adm-muted hover:bg-adm-surface-2 hover:text-adm-text'
+                          : 'text-adm-muted hover:bg-adm-surface-2/80 hover:text-adm-text'
                       }`}
                     >
+                      {isActive && !collapsed && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-adm-accent"
+                        />
+                      )}
                       <span className="flex items-center min-w-0">
                         <Icon
                           className={`h-[18px] w-[18px] shrink-0 ${

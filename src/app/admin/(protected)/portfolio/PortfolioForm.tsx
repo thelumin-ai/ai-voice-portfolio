@@ -6,7 +6,7 @@ import Image from 'next/image'
 import { useForm, useFieldArray, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
-import { Bot, Loader2, Plus, Sparkles, Trash2, UploadCloud } from 'lucide-react'
+import { Bot, ExternalLink, Loader2, Plus, Sparkles, Star, Trash2, UploadCloud } from 'lucide-react'
 import { portfolioSchema, PortfolioFormValues } from '@/lib/validations/portfolio'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -305,6 +305,7 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
     }
   }
 
+  const titleVal = useWatch({ control: form.control, name: 'title' }) || ''
   const shortDescVal = useWatch({ control: form.control, name: 'short_description' }) || ''
   const descLength = shortDescVal.length
   const projectType = useWatch({ control: form.control, name: 'project_type' })
@@ -315,7 +316,14 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
   const caseStudyBodyVal = useWatch({ control: form.control, name: 'case_study_body' }) || ''
   const watchedMediaFiles = useWatch({ control: form.control, name: 'media_files' }) || []
   const watchedIntegrations = useWatch({ control: form.control, name: 'integrations' }) || []
+  const watchedMetrics = useWatch({ control: form.control, name: 'metrics' }) || []
   const slugVal = useWatch({ control: form.control, name: 'slug' }) || ''
+  const statusVal = useWatch({ control: form.control, name: 'status' }) || 'published'
+  const isFeaturedVal = Boolean(useWatch({ control: form.control, name: 'is_featured' }))
+  const hasSafeCover =
+    Boolean(coverImageUrlVal) &&
+    (isSafeHttpUrl(coverImageUrlVal) ||
+      (coverImageUrlVal.startsWith('/') && !coverImageUrlVal.startsWith('//')))
 
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pb-16">
@@ -328,6 +336,8 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
         </div>
       )}
 
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="lg:col-span-8 space-y-6">
       <Card>
         <CardContent className="p-6 space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -557,114 +567,7 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
               </div>
             )}
 
-            <div className="space-y-1.5">
-              <label htmlFor="pf-status" className="adm-label">
-                Status
-              </label>
-              <select
-                id="pf-status"
-                {...form.register('status')}
-                className="adm-input"
-              >
-                <option value="published">Published</option>
-                <option value="draft">Draft</option>
-                <option value="archived">Archived</option>
-              </select>
-            </div>
-
-            <div className="flex items-center gap-2.5 pt-2 md:pt-7">
-              <input
-                type="checkbox"
-                id="is_featured"
-                {...form.register('is_featured')}
-                className="adm-checkbox"
-              />
-              <label htmlFor="is_featured" className="adm-label cursor-pointer">
-                Feature on Home Page
-              </label>
-            </div>
           </div>
-        </CardContent>
-      </Card>
-
-      {/* Required Cover Image */}
-      <Card
-        className={
-          form.formState.errors.cover_image_url ? 'border-adm-danger-border' : ''
-        }
-      >
-        <CardContent className="p-6 space-y-4">
-          {showImageAi && (
-            <div className="p-4 bg-adm-accent-soft border border-adm-accent/30 rounded-xl space-y-3">
-              <h4 className="text-sm font-semibold text-adm-text flex items-center gap-2">
-                <Bot className="w-4 h-4 text-adm-accent" />
-                Generate Cover Image with AI
-              </h4>
-              <textarea
-                value={imageAiPrompt}
-                onChange={(e) => setImageAiPrompt(e.target.value)}
-                placeholder="e.g. Minimalist 3D visualization of voice waves over dark architectural glass"
-                className="adm-input"
-                rows={2}
-              />
-              <div className="flex justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setShowImageAi(false)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={handleGenerateCoverImage}
-                  disabled={isGeneratingImage}
-                >
-                  {isGeneratingImage ? (
-                    <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Generating...
-                    </>
-                  ) : (
-                    'Generate Image'
-                  )}
-                </Button>
-              </div>
-            </div>
-          )}
-
-          <AdminImageUpload
-            label="Portfolio Cover Image / Graphic"
-            hint="Required. PNG, JPG, WebP, GIF, or AVIF up to 5 MB."
-            required
-            folder="covers"
-            prefix="cover"
-            aspect="video"
-            value={coverImageUrlVal}
-            onChange={(url) => {
-              setAiCoverError(null)
-              form.setValue('cover_image_url', url, { shouldValidate: true, shouldDirty: true })
-            }}
-            error={
-              form.formState.errors.cover_image_url?.message
-                ? String(form.formState.errors.cover_image_url.message)
-                : aiCoverError || undefined
-            }
-            extraActions={
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setShowImageAi(!showImageAi)}
-              >
-                <Sparkles className="w-4 h-4 mr-2 text-adm-accent" />
-                AI Generate
-              </Button>
-            }
-          />
-          <input type="hidden" {...form.register('cover_image_url')} />
         </CardContent>
       </Card>
 
@@ -886,6 +789,214 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
           </div>
         </CardContent>
       </Card>
+      </div>
+
+      {/* Right Rail: Publishing, Cover Image & Live Card Preview */}
+      <aside className="lg:col-span-4 space-y-5 lg:sticky lg:top-20">
+        <Card>
+          <CardContent className="p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-adm-border">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-adm-subtle">
+                Publishing
+              </h3>
+              {initialData?.id && statusVal === 'published' && slugVal && (
+                <a
+                  href={`/portfolio/${slugVal}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-adm-accent hover:underline"
+                >
+                  View live
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="pf-status" className="adm-label">
+                Status
+              </label>
+              <select
+                id="pf-status"
+                {...form.register('status')}
+                className="adm-input"
+              >
+                <option value="published">Published</option>
+                <option value="draft">Draft</option>
+                <option value="archived">Archived</option>
+              </select>
+            </div>
+
+            <label
+              htmlFor="is_featured"
+              className="flex items-center gap-2.5 rounded-xl border border-adm-border bg-adm-surface-2/60 p-3 cursor-pointer hover:border-adm-accent/40 transition-colors"
+            >
+              <input
+                type="checkbox"
+                id="is_featured"
+                {...form.register('is_featured')}
+                className="adm-checkbox"
+              />
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-adm-text">Feature on Home Page</p>
+                <p className="text-[11px] text-adm-muted">Highlight this project in the main grid</p>
+              </div>
+            </label>
+          </CardContent>
+        </Card>
+
+        <Card
+          className={
+            form.formState.errors.cover_image_url ? 'border-adm-danger-border' : ''
+          }
+        >
+          <CardContent className="p-5 space-y-4">
+            {showImageAi && (
+              <div className="p-3.5 bg-adm-accent-soft border border-adm-accent/30 rounded-xl space-y-3">
+                <h4 className="text-sm font-semibold text-adm-text flex items-center gap-2">
+                  <Bot className="w-4 h-4 text-adm-accent" />
+                  Generate Cover Image with AI
+                </h4>
+                <textarea
+                  value={imageAiPrompt}
+                  onChange={(e) => setImageAiPrompt(e.target.value)}
+                  placeholder="e.g. Minimalist 3D visualization of voice waves over dark architectural glass"
+                  className="adm-input"
+                  rows={2}
+                />
+                <div className="flex justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setShowImageAi(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={handleGenerateCoverImage}
+                    disabled={isGeneratingImage}
+                  >
+                    {isGeneratingImage ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Generating...
+                      </>
+                    ) : (
+                      'Generate Image'
+                    )}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            <AdminImageUpload
+              label="Portfolio Cover Image"
+              hint="Required. PNG, JPG, WebP, GIF, or AVIF up to 5 MB."
+              required
+              folder="covers"
+              prefix="cover"
+              aspect="video"
+              value={coverImageUrlVal}
+              onChange={(url) => {
+                setAiCoverError(null)
+                form.setValue('cover_image_url', url, { shouldValidate: true, shouldDirty: true })
+              }}
+              error={
+                form.formState.errors.cover_image_url?.message
+                  ? String(form.formState.errors.cover_image_url.message)
+                  : aiCoverError || undefined
+              }
+              extraActions={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowImageAi(!showImageAi)}
+                >
+                  <Sparkles className="w-4 h-4 mr-2 text-adm-accent" />
+                  AI Generate
+                </Button>
+              }
+            />
+            <input type="hidden" {...form.register('cover_image_url')} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-adm-subtle">
+                Live Card Preview
+              </span>
+              <span className="text-[11px] font-mono text-adm-subtle capitalize">
+                {projectType === 'webrtc' ? voicePlatform : projectType}
+              </span>
+            </div>
+
+            <div className="rounded-xl border border-adm-border bg-adm-surface-2/60 overflow-hidden">
+              <div className="relative aspect-video bg-adm-surface border-b border-adm-border flex items-center justify-center overflow-hidden">
+                {hasSafeCover ? (
+                  <Image
+                    src={coverImageUrlVal}
+                    alt={titleVal || 'Portfolio cover preview'}
+                    fill
+                    unoptimized
+                    className="object-cover"
+                  />
+                ) : (
+                  <span className="text-[11px] text-adm-subtle">Cover image required</span>
+                )}
+                <div className="absolute top-2 left-2 flex items-center gap-1.5">
+                  {industryTagVal && (
+                    <span className="rounded-full bg-black/70 backdrop-blur-sm text-white text-[10px] font-semibold px-2 py-0.5">
+                      {industryTagVal}
+                    </span>
+                  )}
+                  {isFeaturedVal && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/90 text-black text-[10px] font-bold px-2 py-0.5">
+                      <Star className="w-2.5 h-2.5 fill-current" />
+                      Featured
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="p-3.5 space-y-2.5">
+                <h4 className="text-sm font-semibold text-adm-text line-clamp-2 leading-snug">
+                  {titleVal.trim() || 'Untitled Portfolio Project'}
+                </h4>
+                <p className="text-xs text-adm-muted line-clamp-2 leading-relaxed">
+                  {shortDescVal.trim() ||
+                    'Your project description preview will appear here as you type.'}
+                </p>
+                {watchedMetrics.filter((m) => m?.label || m?.value).length > 0 && (
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    {watchedMetrics
+                      .filter((m) => m?.label || m?.value)
+                      .slice(0, 2)
+                      .map((m, idx) => (
+                        <div
+                          key={idx}
+                          className="rounded-lg border border-adm-border bg-adm-surface px-2.5 py-1.5"
+                        >
+                          <p className="text-xs font-bold text-adm-accent truncate adm-num">
+                            {m.value || '—'}
+                          </p>
+                          <p className="text-[10px] text-adm-subtle truncate">
+                            {m.label || 'Metric'}
+                          </p>
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </aside>
+      </div>
 
       <AdminStickyFormBar
         isSubmitting={isSubmitting}

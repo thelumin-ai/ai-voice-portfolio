@@ -3,14 +3,14 @@
 import React, { useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { GripVertical, Edit, Trash2 } from 'lucide-react'
+import { Copy, Edit, GripVertical, Loader2, Trash2 } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { PlaygroundIcon } from '@/components/PlaygroundIcon'
-import { AdminConfirmDialog, AdminStatusBadge } from '@/components/admin/AdminStates'
+import { AdminConfirmDialog, AdminStatusToggle } from '@/components/admin/AdminStates'
 import { useAdminToast } from '@/components/admin/AdminToast'
-import { deletePlaygroundApp } from './actions'
+import { deletePlaygroundApp, duplicatePlaygroundApp, setPlaygroundAppStatus } from './actions'
 
 export interface PlaygroundItem {
   id: string
@@ -35,6 +35,13 @@ export function SortableItem({
   const toast = useAdminToast()
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [isDuplicating, setIsDuplicating] = useState(false)
+  const [status, setStatus] = useState(item.status)
+  const [prevStatus, setPrevStatus] = useState(item.status)
+  if (prevStatus !== item.status) {
+    setPrevStatus(item.status)
+    setStatus(item.status)
+  }
 
   const {
     attributes,
@@ -53,6 +60,32 @@ export function SortableItem({
   }
 
   const displayTitle = item.title?.trim() || 'Untitled Demo'
+
+  const handleToggleStatus = async (nextStatus: 'published' | 'draft') => {
+    const res = await setPlaygroundAppStatus(id, nextStatus)
+    if (res?.error) {
+      toast.error(res.error)
+      return
+    }
+    setStatus(nextStatus)
+    toast.success(`"${displayTitle}" set to ${nextStatus}`)
+    router.refresh()
+  }
+
+  const handleDuplicate = async () => {
+    setIsDuplicating(true)
+    try {
+      const res = await duplicatePlaygroundApp(id)
+      if (res?.error) {
+        toast.error(res.error)
+      } else {
+        toast.success(`Duplicated "${displayTitle}" as Draft`)
+        router.refresh()
+      }
+    } finally {
+      setIsDuplicating(false)
+    }
+  }
 
   const handleDelete = async () => {
     setIsDeleting(true)
@@ -124,11 +157,30 @@ export function SortableItem({
           </div>
 
           <div className="flex items-center justify-between sm:justify-end gap-3 border-t sm:border-t-0 border-adm-border pt-3 sm:pt-0 shrink-0">
-            <AdminStatusBadge status={item.status} />
+            <AdminStatusToggle
+              status={status}
+              itemLabel={displayTitle}
+              onToggle={handleToggleStatus}
+            />
 
             <div className="flex items-center gap-1.5">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                disabled={isDuplicating}
+                aria-label={`Duplicate ${displayTitle}`}
+                title="Duplicate as draft"
+                onClick={handleDuplicate}
+              >
+                {isDuplicating ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Copy className="h-4 w-4" />
+                )}
+              </Button>
               <Button variant="outline" size="icon" asChild>
-                <Link href={`/admin/playground/${id}`} aria-label={`Edit ${displayTitle}`}>
+                <Link href={`/admin/playground/${id}`} aria-label={`Edit ${displayTitle}`} title="Edit">
                   <Edit className="h-4 w-4" />
                 </Link>
               </Button>

@@ -5,6 +5,7 @@ import { requireAdmin } from '@/lib/auth/admin'
 import { deleteStorageFileByUrl } from '@/lib/storage'
 import { RICH_USE_CASES } from '@/lib/useCasesData'
 import { reorderAdminTableItems } from '@/lib/server/reorder'
+import { updateAdminRowStatus } from '@/lib/server/adminMutations'
 import { CACHE_TAGS, invalidatePublicTags } from '@/lib/data/cacheTags'
 import { revalidatePath } from 'next/cache'
 
@@ -204,4 +205,29 @@ export async function seedDefaultUseCases() {
   revalidatePath('/')
   revalidatePath('/sitemap.xml')
   return { success: true }
+}
+
+export async function setUseCaseStatus(id: string, status: 'published' | 'draft' | 'archived') {
+  const auth = await requireAdmin()
+  if (auth.error || !auth.supabase) return { error: 'Unauthorized' }
+
+  const { data: current } = await auth.supabase
+    .from('use_cases')
+    .select('industry_slug')
+    .eq('id', id)
+    .maybeSingle()
+
+  return updateAdminRowStatus({
+    table: 'use_cases',
+    id,
+    status,
+    revalidatePaths: [
+      '/admin/use-cases',
+      '/use-cases',
+      '/',
+      ...(current?.industry_slug ? [`/use-cases/${current.industry_slug}`] : []),
+      '/sitemap.xml',
+    ],
+    tags: [CACHE_TAGS.useCases],
+  })
 }

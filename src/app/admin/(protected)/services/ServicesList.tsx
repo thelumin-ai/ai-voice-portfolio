@@ -20,16 +20,18 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Briefcase, GripVertical, Pencil, Plus, RotateCcw, Search, Trash2 } from 'lucide-react'
+import { Briefcase, Copy, GripVertical, Loader2, Pencil, Plus, RotateCcw, Search, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DynamicLucideIcon } from '@/components/DynamicLucideIcon'
 import {
   AdminConfirmDialog,
   AdminEmptyState,
-  AdminStatusBadge,
+  AdminStatusFilterTabs,
+  AdminStatusToggle,
+  type StatusFilterValue,
 } from '@/components/admin/AdminStates'
 import { useAdminToast } from '@/components/admin/AdminToast'
-import { deleteService, updateServiceOrder } from './actions'
+import { deleteService, duplicateService, setServiceStatus, updateServiceOrder } from './actions'
 
 export interface ServiceListItem {
   id: string
@@ -44,10 +46,16 @@ export interface ServiceListItem {
 function SortableServiceRow({
   item,
   reorderDisabled,
+  duplicatingId,
+  onToggleStatus,
+  onDuplicate,
   onRequestDelete,
 }: {
   item: ServiceListItem
   reorderDisabled: boolean
+  duplicatingId: string | null
+  onToggleStatus: (item: ServiceListItem, nextStatus: 'published' | 'draft') => Promise<void>
+  onDuplicate: (item: ServiceListItem) => Promise<void>
   onRequestDelete: (item: ServiceListItem) => void
 }) {
   const {
@@ -121,11 +129,30 @@ function SortableServiceRow({
         </div>
 
         <div className="flex items-center justify-between sm:justify-end gap-3 border-t sm:border-t-0 border-adm-border pt-3 sm:pt-0 shrink-0">
-          <AdminStatusBadge status={item.status} />
+          <AdminStatusToggle
+            status={item.status}
+            itemLabel={titleLabel}
+            onToggle={(nextStatus) => onToggleStatus(item, nextStatus)}
+          />
 
           <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              disabled={duplicatingId === item.id}
+              aria-label={`Duplicate ${titleLabel}`}
+              title="Duplicate as draft"
+              onClick={() => onDuplicate(item)}
+            >
+              {duplicatingId === item.id ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Copy className="w-4 h-4" />
+              )}
+            </Button>
             <Button variant="outline" size="icon" asChild>
-              <Link href={`/admin/services/${item.id}`} aria-label={`Edit ${titleLabel}`}>
+              <Link href={`/admin/services/${item.id}`} aria-label={`Edit ${titleLabel}`} title="Edit">
                 <Pencil className="w-4 h-4" />
               </Link>
             </Button>
@@ -134,6 +161,7 @@ function SortableServiceRow({
               variant="outline"
               size="icon"
               aria-label={`Delete ${titleLabel}`}
+              title="Delete"
               onClick={() => onRequestDelete(item)}
               className="text-adm-danger-text hover:bg-adm-danger-bg hover:border-adm-danger-border"
             >
@@ -159,9 +187,10 @@ export function ServicesList({
   const [prevInitial, setPrevInitial] = useState<ServiceListItem[]>(initialItems)
   const [isUpdating, setIsUpdating] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
-  const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft' | 'archived'>('all')
+  const [statusFilter, setStatusFilter] = useState<StatusFilterValue>('all')
   const [deleteTarget, setDeleteTarget] = useState<ServiceListItem | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null)
 
   if (prevInitial !== initialItems) {
     setPrevInitial(initialItems)
@@ -268,10 +297,51 @@ export function ServicesList({
     )
   }
 
+  const handleToggleStatus = async (item: ServiceListItem, nextStatus: 'published' | 'draft') => {
+    const res = await setServiceStatus(item.id, nextStatus)
+    if (res?.error) {
+      toast.error(res.error)
+      return
+    }
+    setItems((prev) => prev.map((s) => (s.id === item.id ? { ...s, status: nextStatus } : s)))
+    toast.success(`"${item.title || 'Service'}" set to ${nextStatus}`)
+    router.refresh()
+  }
+
+  const handleDuplicate = async (item: ServiceListItem) => {
+    setDuplicatingId(item.id)
+    try {
+      const res = await duplicateService(item.id)
+      if (res?.error) {
+        toast.error(res.error)
+      } else {
+        if (res.data) {
+          setItems((prev) => [...prev, res.data as ServiceListItem])
+        }
+        toast.success(`Duplicated "${item.title || 'Service'}" as Draft`)
+        router.refresh()
+      }
+    } finally {
+      setDuplicatingId(null)
+    }
+  }
+
+  const statusCounts = items.reduce(
+    (acc, item) => {
+      acc.all += 1
+      const st = (item.status || 'draft').toLowerCase()
+      if (st === 'published') acc.published += 1
+      else if (st === 'archived') acc.archived += 1
+      else acc.draft += 1
+      return acc
+    },
+    { all: 0, published: 0, draft: 0, archived: 0 }
+  )
+
   return (
     <div className="space-y-4">
       <div className="space-y-2">
-        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+        <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
           <div className="relative flex-1 min-w-0">
             <Search className="w-4 h-4 text-adm-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -283,19 +353,11 @@ export function ServicesList({
               className="adm-input pl-9"
             />
           </div>
-          <select
+          <AdminStatusFilterTabs
             value={statusFilter}
-            onChange={(e) =>
-              setStatusFilter(e.target.value as 'all' | 'published' | 'draft' | 'archived')
-            }
-            aria-label="Filter services by status"
-            className="adm-input sm:w-48 shrink-0"
-          >
-            <option value="all">All Statuses ({items.length})</option>
-            <option value="published">Published</option>
-            <option value="draft">Draft</option>
-            <option value="archived">Archived</option>
-          </select>
+            onChange={setStatusFilter}
+            counts={statusCounts}
+          />
         </div>
         {isFiltered && (
           <p className="text-xs text-adm-warn-text">
@@ -336,6 +398,9 @@ export function ServicesList({
                   key={item.id}
                   item={item}
                   reorderDisabled={isFiltered}
+                  duplicatingId={duplicatingId}
+                  onToggleStatus={handleToggleStatus}
+                  onDuplicate={handleDuplicate}
                   onRequestDelete={(target) => setDeleteTarget(target)}
                 />
               ))}

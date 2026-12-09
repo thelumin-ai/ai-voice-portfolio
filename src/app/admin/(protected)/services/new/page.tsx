@@ -3,7 +3,7 @@ import { ServiceForm } from '../ServiceForm'
 
 export default function NewServicePage() {
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="space-y-6">
       <AdminPageHeader
         title="Add Service"
         description="Create a new service card for the public homepage."

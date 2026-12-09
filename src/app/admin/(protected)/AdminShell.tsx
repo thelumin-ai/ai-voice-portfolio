@@ -1,25 +1,42 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import dynamic from 'next/dynamic'
 import { usePathname } from 'next/navigation'
 import Link from 'next/link'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import {
   AlertTriangle,
+  Briefcase,
+  ChevronDown,
   ChevronRight,
   ExternalLink,
+  FileEdit,
+  FileText,
+  FolderOpen,
+  Globe,
+  Layers,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  MessageSquare,
   Moon,
   Palette,
   PanelLeft,
+  PlayCircle,
+  Plus,
   Search,
+  Settings,
+  ShieldCheck,
   Sun,
+  Users,
 } from 'lucide-react'
 import type { AdminBranding } from '@/lib/types'
 import { AdminPreferencesProvider, useAdminPreferences } from '@/components/admin/AdminPreferencesContext'
 import { AdminToastProvider } from '@/components/admin/AdminToast'
 import { Dialog, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from '@/components/ui/dialog'
 import { AdminSidebar } from './AdminSidebar'
+import { logout } from '../login/actions'
 
 const AdminAppearanceDrawer = dynamic(
   () =>
@@ -156,6 +173,16 @@ function getRouteContext(pathname: string): {
   return { meta, subLabel: meta.editLabel || 'Edit' }
 }
 
+const QUICK_CREATE_ITEMS = [
+  { label: 'Portfolio Project', desc: 'Case study & voice demo', href: '/admin/portfolio/new', icon: FolderOpen },
+  { label: 'Blog Article', desc: 'Markdown or AI News Studio', href: '/admin/blog/new', icon: FileText },
+  { label: 'Playground Agent', desc: 'Vapi, Retell, or ElevenLabs', href: '/admin/playground/new', icon: PlayCircle },
+  { label: 'Service Offering', desc: 'Homepage solution card', href: '/admin/services/new', icon: Briefcase },
+  { label: 'Use Case Page', desc: 'Industry vertical deployment', href: '/admin/use-cases/new', icon: Layers },
+  { label: 'Client Testimonial', desc: 'Review & star rating', href: '/admin/testimonials/new', icon: MessageSquare },
+  { label: 'SEO Route Rule', desc: 'Meta title, tags & OG image', href: '/admin/seo/new', icon: Globe },
+]
+
 function AdminShellInner({
   userEmail,
   branding,
@@ -167,6 +194,10 @@ function AdminShellInner({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [appearanceOpen, setAppearanceOpen] = useState(false)
   const [commandOpen, setCommandOpen] = useState(false)
+  const [createMenuOpen, setCreateMenuOpen] = useState(false)
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false)
+  const createMenuRef = useRef<HTMLDivElement>(null)
+  const profileMenuRef = useRef<HTMLDivElement>(null)
   const pathname = usePathname()
   const [prevPathname, setPrevPathname] = useState(pathname)
   const { preferences, toggleMode, toggleSidebarCollapsed } = useAdminPreferences()
@@ -174,7 +205,35 @@ function AdminShellInner({
   if (prevPathname !== pathname) {
     setPrevPathname(pathname)
     setMobileMenuOpen(false)
+    setCreateMenuOpen(false)
+    setProfileMenuOpen(false)
   }
+
+  // Close top-bar popovers on outside click or Escape
+  useEffect(() => {
+    if (!createMenuOpen && !profileMenuOpen) return
+    const onPointerDown = (e: MouseEvent) => {
+      const target = e.target as Node
+      if (createMenuOpen && createMenuRef.current && !createMenuRef.current.contains(target)) {
+        setCreateMenuOpen(false)
+      }
+      if (profileMenuOpen && profileMenuRef.current && !profileMenuRef.current.contains(target)) {
+        setProfileMenuOpen(false)
+      }
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setCreateMenuOpen(false)
+        setProfileMenuOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [createMenuOpen, profileMenuOpen])
 
   // Global keyboard shortcuts: Cmd/Ctrl+K opens Command Palette, Cmd/Ctrl+B toggles sidebar
   useEffect(() => {
@@ -350,14 +409,64 @@ function AdminShellInner({
               </kbd>
             </button>
 
-            {/* Contextual Live Page Link (available on mobile as icon too) */}
+            {/* Quick + New Dropdown */}
+            <div ref={createMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setCreateMenuOpen((o) => !o)
+                  setProfileMenuOpen(false)
+                }}
+                aria-expanded={createMenuOpen}
+                aria-haspopup="menu"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-adm-accent hover:bg-adm-accent-hover text-adm-accent-fg px-2.5 py-1.5 text-xs font-semibold shadow-xs transition-colors"
+              >
+                <Plus className="h-3.5 w-3.5 shrink-0" />
+                <span className="hidden sm:inline">New</span>
+                <ChevronDown className="h-3 w-3 opacity-80 hidden sm:inline" />
+              </button>
+
+              {createMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Quick create"
+                  className="adm-popover absolute right-0 mt-2 w-64 p-1.5 z-50"
+                >
+                  <div className="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-adm-subtle">
+                    Quick Create
+                  </div>
+                  {QUICK_CREATE_ITEMS.map((item) => {
+                    const Icon = item.icon
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        role="menuitem"
+                        onClick={() => setCreateMenuOpen(false)}
+                        className="flex items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-adm-surface-2"
+                      >
+                        <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-adm-accent-soft text-adm-accent">
+                          <Icon className="h-3.5 w-3.5" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-adm-text">{item.label}</div>
+                          <div className="text-[11px] text-adm-subtle truncate">{item.desc}</div>
+                        </div>
+                      </Link>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Contextual Live Page Link */}
             <Link
               href={meta.liveHref}
               target="_blank"
               rel="noopener noreferrer"
               title={`${meta.liveLabel} (opens in new tab)`}
               aria-label={meta.liveLabel}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-adm-border bg-adm-surface-2/60 p-2 md:px-2.5 md:py-1.5 text-xs font-medium text-adm-muted transition-colors hover:text-adm-text hover:bg-adm-surface-2"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-adm-border bg-adm-surface-2/60 p-2 md:px-2.5 md:py-1.5 text-xs font-medium text-adm-muted transition-colors hover:text-adm-text hover:bg-adm-surface-2"
             >
               <span className="hidden md:inline">{meta.liveLabel}</span>
               <ExternalLink className="h-3.5 w-3.5 shrink-0" />
@@ -377,25 +486,100 @@ function AdminShellInner({
               )}
             </button>
 
-            <button
-              type="button"
-              onClick={() => setAppearanceOpen(true)}
-              aria-label="Customize appearance"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-adm-border bg-adm-surface-2/60 px-2.5 py-1.5 text-xs font-medium text-adm-text transition-colors hover:border-adm-accent/50 hover:bg-adm-surface-2"
-            >
-              <Palette className="h-3.5 w-3.5 text-adm-accent" />
-              <span className="hidden sm:inline">Customize</span>
-            </button>
-
-            <div className="flex items-center gap-2 pl-1 sm:pl-2 border-l border-adm-border">
-              <div className="w-7 h-7 rounded-full bg-adm-accent-soft border border-adm-accent/30 flex items-center justify-center shrink-0">
-                <span className="text-xs font-bold text-adm-accent">
-                  {userEmail ? userEmail.charAt(0).toUpperCase() : 'A'}
+            {/* Interactive Account & Workspace Menu */}
+            <div ref={profileMenuRef} className="relative pl-1 sm:pl-2 border-l border-adm-border">
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileMenuOpen((o) => !o)
+                  setCreateMenuOpen(false)
+                }}
+                aria-expanded={profileMenuOpen}
+                aria-haspopup="menu"
+                aria-label="Account and workspace menu"
+                className="flex items-center gap-2 rounded-lg px-1.5 py-1 transition-colors hover:bg-adm-surface-2"
+              >
+                <div className="w-7 h-7 rounded-full bg-adm-accent-soft border border-adm-accent/30 flex items-center justify-center shrink-0">
+                  <span className="text-xs font-bold text-adm-accent">
+                    {userEmail ? userEmail.charAt(0).toUpperCase() : 'A'}
+                  </span>
+                </div>
+                <span className="text-xs font-medium text-adm-muted hidden xl:block truncate max-w-[160px]">
+                  {userEmail}
                 </span>
-              </div>
-              <span className="text-xs font-medium text-adm-muted hidden xl:block truncate max-w-[180px]">
-                {userEmail}
-              </span>
+                <ChevronDown className="h-3.5 w-3.5 text-adm-subtle hidden sm:block" />
+              </button>
+
+              {profileMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Account menu"
+                  className="adm-popover absolute right-0 mt-2 w-64 p-1.5 z-50"
+                >
+                  <div className="px-2.5 py-2 border-b border-adm-border mb-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-adm-text truncate">
+                        {branding.brandName}
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-adm-success-bg border border-adm-success-border px-1.5 py-0.5 text-[10px] font-semibold text-adm-success-text shrink-0">
+                        <ShieldCheck className="h-2.5 w-2.5" />
+                        Admin
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-adm-subtle truncate mt-0.5">{userEmail}</p>
+                  </div>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setProfileMenuOpen(false)
+                      setAppearanceOpen(true)
+                    }}
+                    className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-adm-text hover:bg-adm-surface-2 transition-colors"
+                  >
+                    <Palette className="h-3.5 w-3.5 text-adm-accent" />
+                    <span>Customize Appearance</span>
+                  </button>
+
+                  <Link
+                    href="/admin/settings"
+                    role="menuitem"
+                    onClick={() => setProfileMenuOpen(false)}
+                    className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-adm-text hover:bg-adm-surface-2 transition-colors"
+                  >
+                    <Settings className="h-3.5 w-3.5 text-adm-muted" />
+                    <span>Site Settings &amp; Keys</span>
+                  </Link>
+
+                  <Link
+                    href={meta.liveHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    role="menuitem"
+                    onClick={() => setProfileMenuOpen(false)}
+                    className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-adm-text hover:bg-adm-surface-2 transition-colors"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5 text-adm-muted" />
+                    <span>{meta.liveLabel}</span>
+                  </Link>
+
+                  <div className="my-1 border-t border-adm-border" />
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={async () => {
+                      setProfileMenuOpen(false)
+                      await logout()
+                    }}
+                    className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-adm-danger-text hover:bg-adm-danger-bg transition-colors"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    <span>Sign out</span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </header>
@@ -404,10 +588,10 @@ function AdminShellInner({
         <main
           id="admin-main-content"
           tabIndex={-1}
-          className="flex-1 overflow-y-auto custom-scrollbar focus:outline-none"
+          className="flex-1 overflow-y-auto custom-scrollbar focus:outline-none pb-20 md:pb-6"
           style={{ padding: 'var(--adm-pad)' }}
         >
-          <div className="max-w-6xl mx-auto space-y-5">
+          <div className="max-w-6xl mx-auto space-y-6 pb-14 md:pb-4">
             {missingJwtAdminRole && (
               <div
                 role="alert"
@@ -439,6 +623,48 @@ WHERE lower(email) = '${(userEmail || 'your-admin-email@example.com').toLowerCas
             {children}
           </div>
         </main>
+
+        {/* Mobile Bottom Quick-Bar (< 768px) */}
+        <nav
+          aria-label="Mobile quick navigation"
+          className="md:hidden fixed bottom-0 inset-x-0 z-30 h-14 border-t border-adm-border bg-adm-surface/95 backdrop-blur-md grid grid-cols-5 px-1"
+        >
+          {[
+            { href: '/admin/dashboard', label: 'Home', icon: LayoutDashboard },
+            { href: '/admin/content', label: 'Content', icon: FileEdit },
+            { href: '/admin/lead-tracker', label: 'Leads', icon: Users, badge: newLeadsCount },
+            { href: '/admin/playground', label: 'Agents', icon: PlayCircle },
+          ].map((item) => {
+            const Icon = item.icon
+            const active = pathname === item.href || pathname.startsWith(`${item.href}/`)
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? 'page' : undefined}
+                className={`relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors ${
+                  active ? 'text-adm-accent font-semibold' : 'text-adm-muted'
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                <span>{item.label}</span>
+                {item.badge && item.badge > 0 ? (
+                  <span className="absolute top-1.5 right-3 min-w-[16px] h-4 px-1 rounded-full bg-adm-accent text-adm-accent-fg text-[9px] font-bold flex items-center justify-center">
+                    {item.badge > 99 ? '99+' : item.badge}
+                  </span>
+                ) : null}
+              </Link>
+            )
+          })}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-adm-muted hover:text-adm-text"
+          >
+            <Menu className="h-4 w-4" />
+            <span>More</span>
+          </button>
+        </nav>
       </div>
 
       {appearanceOpen && (

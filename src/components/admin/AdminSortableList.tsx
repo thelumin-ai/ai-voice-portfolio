@@ -19,7 +19,11 @@ import {
 import Link from 'next/link'
 import { PlusCircle, RotateCcw, Search, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { AdminEmptyState } from '@/components/admin/AdminStates'
+import {
+  AdminEmptyState,
+  AdminStatusFilterTabs,
+  type StatusFilterValue,
+} from '@/components/admin/AdminStates'
 import { useAdminToast } from '@/components/admin/AdminToast'
 
 export interface SortableRecord {
@@ -65,9 +69,7 @@ export function AdminSortableList<T extends SortableRecord>({
   const [prevInitial, setPrevInitial] = useState(initialItems)
   const [isUpdating, setIsUpdating] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
-  const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft' | 'archived'>(
-    'all'
-  )
+  const [statusFilter, setStatusFilter] = useState<StatusFilterValue>('all')
   const toast = useAdminToast()
 
   if (prevInitial !== initialItems) {
@@ -152,10 +154,22 @@ export function AdminSortableList<T extends SortableRecord>({
     )
   }
 
+  const statusCounts = items.reduce(
+    (acc, item) => {
+      acc.all += 1
+      const st = (item.status || 'draft').toLowerCase()
+      if (st === 'published') acc.published += 1
+      else if (st === 'archived') acc.archived += 1
+      else acc.draft += 1
+      return acc
+    },
+    { all: 0, published: 0, draft: 0, archived: 0 }
+  )
+
   return (
     <div className="space-y-4">
       <div className="space-y-2">
-        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+        <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
           <div className="relative flex-1 min-w-0">
             <Search className="w-4 h-4 text-adm-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -167,19 +181,11 @@ export function AdminSortableList<T extends SortableRecord>({
               className="adm-input pl-9"
             />
           </div>
-          <select
+          <AdminStatusFilterTabs
             value={statusFilter}
-            onChange={(e) =>
-              setStatusFilter(e.target.value as 'all' | 'published' | 'draft' | 'archived')
-            }
-            aria-label={`Filter ${entityPlural} by status`}
-            className="adm-input sm:w-48 shrink-0"
-          >
-            <option value="all">All Statuses ({items.length})</option>
-            <option value="published">Published</option>
-            <option value="draft">Draft</option>
-            <option value="archived">Archived</option>
-          </select>
+            onChange={setStatusFilter}
+            counts={statusCounts}
+          />
         </div>
         {isFiltered && (
           <p className="text-xs text-adm-warn-text">

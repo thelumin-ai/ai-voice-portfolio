@@ -196,8 +196,16 @@ export default async function DashboardPage() {
       deliveries.length > 0 ? Math.round((webhookSuccessCount / deliveries.length) * 100) : null,
   }
 
+  const todayLabel = today.toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+  })
+
   return (
     <DashboardClient
+      adminEmail={auth.user?.email || ''}
+      todayLabel={todayLabel}
       stats={{
         portfolioCount: portfolioRes.count || 0,
         totalLeadsCount: leadsRes.count || 0,

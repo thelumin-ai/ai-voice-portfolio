@@ -3,6 +3,7 @@
 import { playgroundAppSchema, PlaygroundAppFormValues } from '@/lib/validations/playground'
 import { requireAdmin } from '@/lib/auth/admin'
 import { reorderAdminTableItems } from '@/lib/server/reorder'
+import { updateAdminRowStatus } from '@/lib/server/adminMutations'
 import { CACHE_TAGS, invalidatePublicTags } from '@/lib/data/cacheTags'
 import { revalidatePath } from 'next/cache'
 
@@ -233,4 +234,69 @@ export async function updatePlaygroundOrder(items: { id: string; display_order: 
     revalidatePaths: ['/admin/playground', '/playground'],
     tags: [CACHE_TAGS.playground],
   })
+}
+
+export async function setPlaygroundAppStatus(
+  id: string,
+  status: 'published' | 'draft' | 'archived'
+) {
+  return updateAdminRowStatus({
+    table: 'playground_apps',
+    id,
+    status,
+    revalidatePaths: ['/admin/playground', '/playground'],
+    tags: [CACHE_TAGS.playground],
+  })
+}
+
+export async function duplicatePlaygroundApp(id: string) {
+  const auth = await requireAdmin()
+  if (auth.error || !auth.supabase) return { error: 'Unauthorized' }
+
+  const [{ data: src, error: fetchError }, iconMap] = await Promise.all([
+    auth.supabase.from('playground_apps').select('*').eq('id', id).single(),
+    readPlaygroundIconMap(auth.supabase),
+  ])
+
+  if (fetchError || !src) return { error: 'Voice agent not found' }
+
+  const iconName = (src as { icon_name?: string | null }).icon_name || iconMap[src.id] || ''
+  const basePayload = {
+    title: `${src.title || 'Voice Agent'} (Copy)`,
+    description: src.description || '',
+    category: src.category || 'Sales',
+    embed_url: src.embed_url || '',
+    status: 'draft',
+    display_order: (typeof src.display_order === 'number' ? src.display_order : 0) + 1,
+  }
+
+  let insertResult = await auth.supabase
+    .from('playground_apps')
+    .insert([{ ...basePayload, icon_name: iconName || null }])
+    .select('*')
+    .single()
+
+  if (insertResult.error && isMissingIconColumnError(insertResult.error.message)) {
+    insertResult = await auth.supabase
+      .from('playground_apps')
+      .insert([basePayload])
+      .select('*')
+      .single()
+  }
+
+  if (insertResult.error || !insertResult.data) {
+    return { error: 'Failed to duplicate voice agent' }
+  }
+
+  if (iconName) {
+    await writePlaygroundIconEntry(auth.supabase, insertResult.data.id, iconName)
+  }
+
+  invalidatePublicTags(CACHE_TAGS.playground)
+  revalidatePath('/admin/playground')
+  revalidatePath('/playground')
+  return {
+    success: true,
+    data: { ...insertResult.data, icon_name: iconName },
+  }
 }

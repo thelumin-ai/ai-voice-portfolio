@@ -35,10 +35,12 @@ import { DynamicLucideIcon } from '@/components/DynamicLucideIcon'
 import {
   AdminConfirmDialog,
   AdminEmptyState,
-  AdminStatusBadge,
+  AdminStatusFilterTabs,
+  AdminStatusToggle,
+  type StatusFilterValue,
 } from '@/components/admin/AdminStates'
 import { useAdminToast } from '@/components/admin/AdminToast'
-import { deleteUseCase, updateUseCaseOrder } from './actions'
+import { deleteUseCase, setUseCaseStatus, updateUseCaseOrder } from './actions'
 
 export interface UseCaseListItem {
   id: string
@@ -53,10 +55,12 @@ export interface UseCaseListItem {
 function SortableUseCaseRow({
   item,
   reorderDisabled,
+  onToggleStatus,
   onRequestDelete,
 }: {
   item: UseCaseListItem
   reorderDisabled: boolean
+  onToggleStatus: (item: UseCaseListItem, nextStatus: 'published' | 'draft') => Promise<void>
   onRequestDelete: (item: UseCaseListItem) => void
 }) {
   const {
@@ -133,7 +137,11 @@ function SortableUseCaseRow({
         </div>
 
         <div className="flex items-center justify-between sm:justify-end gap-2 border-t sm:border-t-0 border-adm-border pt-3 sm:pt-0 shrink-0">
-          <AdminStatusBadge status={item.status} />
+          <AdminStatusToggle
+            status={item.status}
+            itemLabel={nameLabel}
+            onToggle={(nextStatus) => onToggleStatus(item, nextStatus)}
+          />
 
           <div className="flex items-center gap-1.5">
             {slugLabel && item.status === 'published' && (
@@ -184,7 +192,7 @@ export function UseCasesList({
   const [prevInitial, setPrevInitial] = useState<UseCaseListItem[]>(initialItems)
   const [isUpdating, setIsUpdating] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
-  const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft' | 'archived'>('all')
+  const [statusFilter, setStatusFilter] = useState<StatusFilterValue>('all')
   const [deleteTarget, setDeleteTarget] = useState<UseCaseListItem | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
 
@@ -294,10 +302,33 @@ export function UseCasesList({
     )
   }
 
+  const handleToggleStatus = async (item: UseCaseListItem, nextStatus: 'published' | 'draft') => {
+    const res = await setUseCaseStatus(item.id, nextStatus)
+    if (res?.error) {
+      toast.error(res.error)
+      return
+    }
+    setItems((prev) => prev.map((u) => (u.id === item.id ? { ...u, status: nextStatus } : u)))
+    toast.success(`"${item.name || 'Use Case'}" set to ${nextStatus}`)
+    router.refresh()
+  }
+
+  const statusCounts = items.reduce(
+    (acc, item) => {
+      acc.all += 1
+      const st = (item.status || 'draft').toLowerCase()
+      if (st === 'published') acc.published += 1
+      else if (st === 'archived') acc.archived += 1
+      else acc.draft += 1
+      return acc
+    },
+    { all: 0, published: 0, draft: 0, archived: 0 }
+  )
+
   return (
     <div className="space-y-4">
       <div className="space-y-2">
-        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+        <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
           <div className="relative flex-1 min-w-0">
             <Search className="w-4 h-4 text-adm-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -309,19 +340,11 @@ export function UseCasesList({
               className="adm-input pl-9"
             />
           </div>
-          <select
+          <AdminStatusFilterTabs
             value={statusFilter}
-            onChange={(e) =>
-              setStatusFilter(e.target.value as 'all' | 'published' | 'draft' | 'archived')
-            }
-            aria-label="Filter use cases by status"
-            className="adm-input sm:w-48 shrink-0"
-          >
-            <option value="all">All Statuses ({items.length})</option>
-            <option value="published">Published</option>
-            <option value="draft">Draft</option>
-            <option value="archived">Archived</option>
-          </select>
+            onChange={setStatusFilter}
+            counts={statusCounts}
+          />
         </div>
         {isFiltered && (
           <p className="text-xs text-adm-warn-text">
@@ -362,6 +385,7 @@ export function UseCasesList({
                   key={item.id}
                   item={item}
                   reorderDisabled={isFiltered}
+                  onToggleStatus={handleToggleStatus}
                   onRequestDelete={(target) => setDeleteTarget(target)}
                 />
               ))}

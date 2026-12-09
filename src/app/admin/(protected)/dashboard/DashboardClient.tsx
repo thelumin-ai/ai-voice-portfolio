@@ -11,6 +11,7 @@ import {
   Briefcase,
   CheckCircle2,
   Clock,
+  ExternalLink,
   Eye,
   EyeOff,
   FileEdit,
@@ -61,6 +62,8 @@ export interface DashboardFunnelAnalytics {
 }
 
 interface DashboardClientProps {
+  adminEmail?: string
+  todayLabel?: string
   stats: {
     portfolioCount: number
     totalLeadsCount: number
@@ -96,6 +99,8 @@ function formatSafeDate(raw: string | null | undefined): string {
 }
 
 export function DashboardClient({
+  adminEmail,
+  todayLabel,
   stats,
   moduleCounts,
   attention,
@@ -114,6 +119,17 @@ export function DashboardClient({
 
   const hiddenSet = new Set(preferences.hiddenWidgets)
   const visibleWidgets = preferences.widgetOrder.filter((id) => !hiddenSet.has(id))
+  const firstName = adminEmail
+    ? adminEmail
+        .split('@')[0]
+        .replace(/[._-]+/g, ' ')
+        .replace(/\b\w/g, (c) => c.toUpperCase())
+    : ''
+  const totalDrafts = (attention?.draftBlogs || 0) + (attention?.draftPortfolio || 0)
+  const winRate30d =
+    analytics && analytics.leads30d > 0
+      ? Math.round((analytics.closed30d / analytics.leads30d) * 100)
+      : null
 
   const attentionItems: Array<{
     id: string
@@ -180,30 +196,46 @@ export function DashboardClient({
   const kpiCards: Array<{
     label: string
     value: number
+    sublabel: string
     icon: LucideIcon
     href: string
+    highlight?: boolean
   }> = [
     {
       label: 'Portfolio Projects',
       value: stats.portfolioCount,
+      sublabel:
+        attention?.draftPortfolio
+          ? `${attention.draftPortfolio} draft${attention.draftPortfolio === 1 ? '' : 's'}`
+          : 'All live',
       icon: FolderKanban,
       href: '/admin/portfolio',
     },
     {
       label: 'Total Leads',
       value: stats.totalLeadsCount,
+      sublabel:
+        attention?.unreadLeads
+          ? `${attention.unreadLeads} awaiting reply`
+          : 'Inbox caught up',
       icon: Users,
       href: '/admin/lead-tracker',
+      highlight: Boolean(attention?.unreadLeads),
     },
     {
       label: 'New Leads (7d)',
       value: stats.recentLeadCount,
+      sublabel: analytics ? `${analytics.leads30d} in last 30d` : 'Rolling 7-day window',
       icon: TrendingUp,
       href: '/admin/lead-tracker',
     },
     {
       label: 'Published Posts',
       value: stats.publishedBlogsCount,
+      sublabel:
+        attention?.draftBlogs
+          ? `${attention.draftBlogs} draft${attention.draftBlogs === 1 ? '' : 's'} in progress`
+          : 'No pending drafts',
       icon: FileText,
       href: '/admin/blog',
     },
@@ -235,7 +267,7 @@ export function DashboardClient({
     },
     {
       label: 'Edit Site Copy',
-      description: 'Hero, About & Problem text',
+      description: 'Hero, headings, pricing, ROI, FAQ & chrome',
       href: '/admin/content',
       icon: FileEdit,
     },
@@ -294,16 +326,27 @@ export function DashboardClient({
                 <Link
                   key={stat.label}
                   href={stat.href}
-                  className="group adm-surface p-5 hover:border-adm-accent/50 transition-all"
+                  className="group adm-surface p-5 hover:border-adm-accent/50 hover:-translate-y-0.5 transition-all"
                 >
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="w-10 h-10 rounded-xl flex items-center justify-center border border-adm-accent/25 bg-adm-accent-soft text-adm-accent">
-                      <Icon className="h-5 w-5" />
+                  <div className="flex items-center justify-between mb-3.5">
+                    <div className="w-9 h-9 rounded-xl flex items-center justify-center border border-adm-accent/25 bg-adm-accent-soft text-adm-accent">
+                      <Icon className="h-4.5 w-4.5" />
                     </div>
-                    <ArrowUpRight className="h-4 w-4 text-adm-subtle group-hover:text-adm-accent transition-colors" />
+                    <ArrowUpRight className="h-4 w-4 text-adm-subtle group-hover:text-adm-accent group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
                   </div>
-                  <p className="text-3xl font-bold text-adm-text">{stat.value}</p>
-                  <p className="text-sm text-adm-muted mt-1">{stat.label}</p>
+                  <p className="text-3xl font-bold tracking-tight text-adm-text adm-num">
+                    {stat.value.toLocaleString()}
+                  </p>
+                  <div className="flex items-center justify-between gap-2 mt-1.5">
+                    <p className="text-xs font-medium text-adm-muted">{stat.label}</p>
+                    <span
+                      className={`text-[11px] font-medium truncate ${
+                        stat.highlight ? 'text-adm-warn-text' : 'text-adm-subtle'
+                      }`}
+                    >
+                      {stat.sublabel}
+                    </span>
+                  </div>
                 </Link>
               )
             })}
@@ -361,7 +404,7 @@ export function DashboardClient({
                     className="group flex flex-col items-center p-3.5 bg-adm-surface-2/50 border border-adm-border rounded-xl hover:border-adm-accent/50 hover:bg-adm-surface-2 transition-all text-center"
                   >
                     <Icon className="h-4 w-4 text-adm-subtle group-hover:text-adm-accent mb-2 transition-colors" />
-                    <span className="text-2xl font-bold text-adm-text">{mod.count}</span>
+                    <span className="text-2xl font-bold text-adm-text adm-num">{mod.count}</span>
                     <span className="text-xs text-adm-muted mt-1">{mod.label}</span>
                   </Link>
                 )
@@ -507,33 +550,93 @@ export function DashboardClient({
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="Dashboard"
-        description="Overview of your portfolio metrics, inbound leads, and content modules."
+        title={firstName ? `Welcome back, ${firstName}` : 'Dashboard'}
+        description="Executive overview of your live portfolio, inbound pipeline, and CMS modules."
         actions={
           <>
             <Button
               type="button"
               variant={customizing ? 'default' : 'outline'}
+              size="sm"
               onClick={() => setCustomizing((prev) => !prev)}
             >
-              <SlidersHorizontal className="h-4 w-4 mr-2" />
-              {customizing ? 'Done Customizing' : 'Customize Widgets'}
+              <SlidersHorizontal className="h-4 w-4 mr-1.5" />
+              {customizing ? 'Done Customizing' : 'Customize'}
             </Button>
-            <Button variant="outline" asChild>
+            <Button variant="outline" size="sm" asChild>
               <Link href="/admin/portfolio/new">
-                <PlusCircle className="h-4 w-4 mr-2" />
+                <PlusCircle className="h-4 w-4 mr-1.5" />
                 Add Project
               </Link>
             </Button>
-            <Button asChild>
+            <Button size="sm" asChild>
               <Link href="/admin/blog/new">
-                <PlusCircle className="h-4 w-4 mr-2" />
+                <PlusCircle className="h-4 w-4 mr-1.5" />
                 New Post
               </Link>
             </Button>
           </>
         }
       />
+
+      {/* Executive Workspace Pulse Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-adm-border bg-adm-surface px-4 py-3 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href="/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-full border border-adm-success-border bg-adm-success-bg px-2.5 py-1 font-semibold text-adm-success-text hover:opacity-90 transition-opacity"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-current" aria-hidden="true" />
+            Site Live
+            <ExternalLink className="w-3 h-3" />
+          </a>
+
+          <Link
+            href="/admin/lead-tracker?status=new"
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium transition-colors ${
+              attention?.unreadLeads
+                ? 'border-adm-warn-border bg-adm-warn-bg text-adm-warn-text'
+                : 'border-adm-border bg-adm-surface-2 text-adm-muted hover:text-adm-text'
+            }`}
+          >
+            <Users className="w-3 h-3" />
+            <span className="adm-num">
+              {attention?.unreadLeads
+                ? `${attention.unreadLeads} unread lead${attention.unreadLeads === 1 ? '' : 's'}`
+                : 'Inbox zero'}
+            </span>
+          </Link>
+
+          <Link
+            href="/admin/playground"
+            className="inline-flex items-center gap-1.5 rounded-full border border-adm-border bg-adm-surface-2 px-2.5 py-1 font-medium text-adm-muted hover:text-adm-text transition-colors"
+          >
+            <Mic className="w-3 h-3 text-adm-accent" />
+            <span className="adm-num">{moduleCounts.playground} Voice Agents</span>
+          </Link>
+
+          {totalDrafts > 0 && (
+            <Link
+              href="/admin/blog"
+              className="inline-flex items-center gap-1.5 rounded-full border border-adm-border bg-adm-surface-2 px-2.5 py-1 font-medium text-adm-muted hover:text-adm-text transition-colors"
+            >
+              <FileEdit className="w-3 h-3 text-adm-accent" />
+              <span className="adm-num">
+                {totalDrafts} draft{totalDrafts === 1 ? '' : 's'}
+              </span>
+            </Link>
+          )}
+        </div>
+
+        {todayLabel && (
+          <span className="text-[11px] font-medium text-adm-subtle hidden sm:inline-flex items-center gap-1.5">
+            <Clock className="w-3 h-3" />
+            {todayLabel}
+          </span>
+        )}
+      </div>
 
       {errors.length > 0 && (
         <AdminErrorBanner
@@ -688,6 +791,11 @@ export function DashboardClient({
                 <h2 className="text-sm font-semibold text-adm-text">
                   30-Day Conversion Funnel
                 </h2>
+                {winRate30d !== null && (
+                  <span className="rounded-full border border-adm-success-border bg-adm-success-bg px-2 py-0.5 text-[10px] font-semibold text-adm-success-text adm-num">
+                    {winRate30d}% close rate
+                  </span>
+                )}
               </div>
               <Link
                 href="/admin/lead-tracker"
@@ -697,35 +805,76 @@ export function DashboardClient({
               </Link>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="rounded-xl border border-adm-border bg-adm-surface-2/50 p-3">
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-adm-muted">
-                  <Mic className="w-3.5 h-3.5 text-adm-accent" />
-                  <span>Voice Demos</span>
+            {(() => {
+              const funnelMax = Math.max(
+                1,
+                analytics.voiceCalls30d,
+                analytics.estimatorAndRoi30d,
+                analytics.leads30d,
+                analytics.closed30d
+              )
+              const stages = [
+                {
+                  label: 'Voice Demos',
+                  value: analytics.voiceCalls30d,
+                  icon: Mic,
+                  valueClass: 'text-adm-text',
+                  barClass: 'bg-adm-accent/70',
+                },
+                {
+                  label: 'ROI / Estimator',
+                  value: analytics.estimatorAndRoi30d,
+                  icon: null,
+                  valueClass: 'text-adm-text',
+                  barClass: 'bg-adm-accent/80',
+                },
+                {
+                  label: 'Leads (30d)',
+                  value: analytics.leads30d,
+                  icon: null,
+                  valueClass: 'text-adm-accent',
+                  barClass: 'bg-adm-accent',
+                },
+                {
+                  label: 'Closed / Won',
+                  value: analytics.closed30d,
+                  icon: null,
+                  valueClass: 'text-adm-success-text',
+                  barClass: 'bg-emerald-500',
+                },
+              ]
+              return (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {stages.map((stage) => {
+                    const StageIcon = stage.icon
+                    const pct =
+                      stage.value === 0 ? 6 : Math.max(14, Math.round((stage.value / funnelMax) * 100))
+                    return (
+                      <div
+                        key={stage.label}
+                        className="rounded-xl border border-adm-border bg-adm-surface-2/50 p-3 flex flex-col justify-between gap-2.5"
+                      >
+                        <div>
+                          <div className="flex items-center gap-1.5 text-[11px] font-medium text-adm-muted">
+                            {StageIcon && <StageIcon className="w-3.5 h-3.5 text-adm-accent" />}
+                            <span>{stage.label}</span>
+                          </div>
+                          <p className={`text-2xl font-bold mt-1 adm-num ${stage.valueClass}`}>
+                            {stage.value.toLocaleString()}
+                          </p>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-adm-border/60 overflow-hidden">
+                          <div
+                            style={{ width: `${pct}%` }}
+                            className={`h-full rounded-full transition-all ${stage.barClass}`}
+                          />
+                        </div>
+                      </div>
+                    )
+                  })}
                 </div>
-                <p className="text-2xl font-bold text-adm-text mt-1 tabular-nums">
-                  {analytics.voiceCalls30d}
-                </p>
-              </div>
-              <div className="rounded-xl border border-adm-border bg-adm-surface-2/50 p-3">
-                <p className="text-[11px] font-medium text-adm-muted">ROI / Estimator</p>
-                <p className="text-2xl font-bold text-adm-text mt-1 tabular-nums">
-                  {analytics.estimatorAndRoi30d}
-                </p>
-              </div>
-              <div className="rounded-xl border border-adm-border bg-adm-surface-2/50 p-3">
-                <p className="text-[11px] font-medium text-adm-muted">Leads (30d)</p>
-                <p className="text-2xl font-bold text-adm-accent mt-1 tabular-nums">
-                  {analytics.leads30d}
-                </p>
-              </div>
-              <div className="rounded-xl border border-adm-border bg-adm-surface-2/50 p-3">
-                <p className="text-[11px] font-medium text-adm-muted">Closed / Won</p>
-                <p className="text-2xl font-bold text-adm-success-text mt-1 tabular-nums">
-                  {analytics.closed30d}
-                </p>
-              </div>
-            </div>
+              )
+            })()}
           </div>
 
           <div className="lg:col-span-5 adm-surface adm-card-pad flex flex-col justify-between gap-4">

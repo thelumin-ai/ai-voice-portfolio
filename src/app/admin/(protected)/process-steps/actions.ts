@@ -4,6 +4,7 @@ import { processStepSchema, ProcessStepFormValues } from '@/lib/validations/proc
 import { requireAdmin } from '@/lib/auth/admin'
 import { deleteStorageFileByUrl } from '@/lib/storage'
 import { reorderAdminTableItems } from '@/lib/server/reorder'
+import { updateAdminRowStatus } from '@/lib/server/adminMutations'
 import { CACHE_TAGS, invalidatePublicTags } from '@/lib/data/cacheTags'
 import { DEFAULT_PROCESS_STEPS_SEED } from '@/lib/content/defaults'
 import { revalidatePath } from 'next/cache'
@@ -215,4 +216,17 @@ export async function seedDefaultProcessSteps() {
   revalidatePath('/admin/process-steps')
   revalidatePath('/')
   return { success: true, added: missingDefaults.length }
+}
+
+export async function setProcessStepStatus(
+  id: string,
+  status: 'published' | 'draft' | 'archived'
+) {
+  return updateAdminRowStatus({
+    table: 'process_steps',
+    id,
+    status,
+    revalidatePaths: ['/admin/process-steps', '/'],
+    tags: [CACHE_TAGS.processSteps],
+  })
 }

@@ -14,7 +14,7 @@ export default async function EditPlaygroundPage({ params }: { params: Promise<{
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="space-y-6">
       <AdminPageHeader
         title="Edit Playground App"
         description={`Updating "${app.title || 'Playground App'}"`}

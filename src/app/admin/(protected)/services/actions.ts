@@ -3,6 +3,7 @@
 import { serviceSchema, ServiceFormValues } from '@/lib/validations/service'
 import { requireAdmin } from '@/lib/auth/admin'
 import { reorderAdminTableItems } from '@/lib/server/reorder'
+import { updateAdminRowStatus } from '@/lib/server/adminMutations'
 import { CACHE_TAGS, invalidatePublicTags } from '@/lib/data/cacheTags'
 import { DEFAULT_SERVICES_SEED } from '@/lib/content/defaults'
 import { revalidatePath } from 'next/cache'
@@ -225,4 +226,54 @@ export async function seedDefaultServices() {
   revalidatePath('/admin/services')
   revalidatePath('/')
   return { success: true, added: missingDefaults.length }
+}
+
+export async function setServiceStatus(id: string, status: 'published' | 'draft' | 'archived') {
+  return updateAdminRowStatus({
+    table: 'services',
+    id,
+    status,
+    revalidatePaths: ['/admin/services', '/'],
+    tags: [CACHE_TAGS.services],
+  })
+}
+
+export async function duplicateService(id: string) {
+  const auth = await requireAdmin()
+  if (auth.error || !auth.supabase) return { error: 'Unauthorized' }
+
+  const { data: src, error: fetchError } = await auth.supabase
+    .from('services')
+    .select('*')
+    .eq('id', id)
+    .single()
+
+  if (fetchError || !src) return { error: 'Service not found' }
+
+  const basePayload = {
+    title: `${src.title || 'Service'} (Copy)`,
+    description: src.description || '',
+    icon_name: src.icon_name || 'Cpu',
+    status: 'draft',
+    display_order: (typeof src.display_order === 'number' ? src.display_order : 0) + 1,
+  }
+
+  let { data: created, error } = await auth.supabase
+    .from('services')
+    .insert([{ ...basePayload, ...(src.link ? { link: src.link } : {}) }])
+    .select('*')
+    .single()
+
+  if (error && isMissingLinkColumnError(error.message)) {
+    const retry = await auth.supabase.from('services').insert([basePayload]).select('*').single()
+    created = retry.data
+    error = retry.error
+  }
+
+  if (error) return { error: 'Failed to duplicate service' }
+
+  invalidatePublicTags(CACHE_TAGS.services)
+  revalidatePath('/admin/services')
+  revalidatePath('/')
+  return { success: true, data: created }
 }

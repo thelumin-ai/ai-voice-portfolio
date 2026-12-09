@@ -1,8 +1,8 @@
 'use client'
 
-import React from 'react'
+import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { AlertTriangle, RefreshCw, type LucideIcon } from 'lucide-react'
+import { AlertTriangle, Loader2, RefreshCw, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -113,10 +113,124 @@ export function AdminStatusBadge({ status }: { status?: string | null }) {
 
   return (
     <span
-      className={`inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-semibold capitalize ${palette}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize ${palette}`}
     >
+      <span className="h-1.5 w-1.5 rounded-full bg-current shrink-0" aria-hidden="true" />
       {normalized}
     </span>
+  )
+}
+
+export function AdminStatusToggle({
+  status,
+  itemLabel = 'item',
+  onToggle,
+}: {
+  status?: string | null
+  itemLabel?: string
+  onToggle: (nextStatus: 'published' | 'draft') => Promise<void>
+}) {
+  const [busy, setBusy] = useState(false)
+  const normalized = (status || 'draft').toLowerCase()
+  const isPublished = normalized === 'published'
+  const nextStatus: 'published' | 'draft' = isPublished ? 'draft' : 'published'
+
+  let palette = 'border-adm-border bg-adm-surface-2 text-adm-muted hover:border-adm-accent/50'
+  if (isPublished) {
+    palette =
+      'border-adm-success-border bg-adm-success-bg text-adm-success-text hover:brightness-110'
+  } else if (normalized === 'draft') {
+    palette = 'border-adm-warn-border bg-adm-warn-bg text-adm-warn-text hover:brightness-110'
+  }
+
+  const handleClick = async () => {
+    if (busy) return
+    setBusy(true)
+    try {
+      await onToggle(nextStatus)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={handleClick}
+      title={
+        isPublished
+          ? `Click to switch "${itemLabel}" to Draft`
+          : `Click to publish "${itemLabel}" live`
+      }
+      aria-label={`Toggle status for ${itemLabel} (currently ${normalized}, click to set ${nextStatus})`}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold capitalize transition-all cursor-pointer disabled:opacity-60 disabled:cursor-wait ${palette}`}
+    >
+      {busy ? (
+        <Loader2 className="h-3 w-3 animate-spin shrink-0" aria-hidden="true" />
+      ) : (
+        <span className="h-1.5 w-1.5 rounded-full bg-current shrink-0" aria-hidden="true" />
+      )}
+      <span>{normalized}</span>
+    </button>
+  )
+}
+
+export type StatusFilterValue = 'all' | 'published' | 'draft' | 'archived'
+
+export function AdminStatusFilterTabs({
+  value,
+  onChange,
+  counts,
+}: {
+  value: StatusFilterValue
+  onChange: (next: StatusFilterValue) => void
+  counts: { all: number; published: number; draft: number; archived: number }
+}) {
+  const options: Array<{ id: StatusFilterValue; label: string; count: number }> = [
+    { id: 'all', label: 'All', count: counts.all },
+    { id: 'published', label: 'Published', count: counts.published },
+    { id: 'draft', label: 'Draft', count: counts.draft },
+    ...(counts.archived > 0 || value === 'archived'
+      ? [{ id: 'archived' as const, label: 'Archived', count: counts.archived }]
+      : []),
+  ]
+
+  return (
+    <div
+      role="tablist"
+      aria-label="Filter by status"
+      className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-adm-border bg-adm-surface-2/60 p-1 shrink-0"
+    >
+      {options.map((opt) => {
+        const active = value === opt.id
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(opt.id)}
+            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-all ${
+              active
+                ? 'bg-adm-surface text-adm-text shadow-xs border border-adm-border/80'
+                : 'text-adm-muted hover:text-adm-text border border-transparent'
+            }`}
+          >
+            <span>{opt.label}</span>
+            <span
+              className={`adm-num rounded-full px-1.5 py-0.2 text-[10px] font-semibold ${
+                active
+                  ? 'bg-adm-accent-soft text-adm-accent'
+                  : 'bg-adm-surface-2 text-adm-subtle'
+              }`}
+            >
+              {opt.count}
+            </span>
+          </button>
+        )
+      })}
+    </div>
   )
 }
 

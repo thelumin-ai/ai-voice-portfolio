@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
+import Image from 'next/image'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
@@ -11,8 +12,10 @@ import {
   Bold,
   Bot,
   CalendarClock,
+  Clock,
   Code,
   Columns2,
+  ExternalLink,
   Eye,
   Heading2,
   ImagePlus,
@@ -36,7 +39,7 @@ import { useAdminToast } from '@/components/admin/AdminToast'
 import { createClient } from '@/lib/supabase/client'
 import { generateAndUploadAiCover } from '@/lib/admin/aiCoverUpload'
 import { getErrorMessage } from '@/lib/errors'
-import { validateImageFile } from '@/lib/url'
+import { isSafeHttpUrl, validateImageFile } from '@/lib/url'
 import { createBlogPost, updateBlogPost } from './actions'
 
 const BlogAiStudio = dynamic(
@@ -121,8 +124,13 @@ export function BlogForm({ initialData }: BlogFormProps) {
   const excerptVal = useWatch({ control: form.control, name: 'excerpt' }) || ''
   const coverImageVal = useWatch({ control: form.control, name: 'cover_image_url' }) || ''
   const statusVal = useWatch({ control: form.control, name: 'status' }) || 'draft'
+  const authorVal = useWatch({ control: form.control, name: 'author' }) || 'Abimbola Akinsanmi'
   const wordCount = contentVal.trim() ? contentVal.trim().split(/\s+/).length : 0
   const readMinutes = Math.max(1, Math.ceil(wordCount / 220))
+  const hasSafeCover =
+    Boolean(coverImageVal) &&
+    (isSafeHttpUrl(coverImageVal) ||
+      (coverImageVal.startsWith('/') && !coverImageVal.startsWith('//')))
 
   // Check for unsaved localStorage autosave on mount
   useEffect(() => {
@@ -396,6 +404,8 @@ export function BlogForm({ initialData }: BlogFormProps) {
           </div>
         )}
 
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className={editorMode === 'split' ? 'lg:col-span-12 space-y-6' : 'lg:col-span-8 space-y-6'}>
       <Card>
         <CardContent className="pt-6 space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -661,12 +671,97 @@ export function BlogForm({ initialData }: BlogFormProps) {
           </div>
         </CardContent>
       </Card>
+      </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card className="md:col-span-2">
-          <CardContent className="pt-6 space-y-4">
+      <aside
+        className={
+          editorMode === 'split'
+            ? 'lg:col-span-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-start'
+            : 'lg:col-span-4 space-y-5 lg:sticky lg:top-20'
+        }
+      >
+        <Card>
+          <CardContent className="pt-5 space-y-4">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-adm-border">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-adm-subtle">
+                Publishing
+              </h3>
+              {initialData?.id && statusVal === 'published' && slugVal && (
+                <a
+                  href={`/blog/${slugVal}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-adm-accent hover:underline"
+                >
+                  View live
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="blog-status" className="adm-label">
+                Status
+              </label>
+              <select
+                id="blog-status"
+                {...form.register('status')}
+                className="adm-input"
+              >
+                <option value="draft">Draft</option>
+                <option value="published">Published</option>
+                <option value="archived">Archived</option>
+              </select>
+            </div>
+
+            {statusVal === 'published' && (
+              <div className="space-y-1.5">
+                <label htmlFor="blog-published-at" className="adm-label flex items-center gap-1.5">
+                  <CalendarClock className="w-3.5 h-3.5 text-adm-accent" />
+                  Publish Date / Schedule
+                </label>
+                <input
+                  id="blog-published-at"
+                  type="datetime-local"
+                  {...form.register('published_at')}
+                  className="adm-input text-xs sm:text-sm"
+                />
+                <p className="adm-hint">
+                  Leave blank to publish immediately, or choose a future date to schedule publication.
+                </p>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <label htmlFor="blog-author" className="adm-label">
+                Author <span className="text-adm-danger-text">*</span>
+              </label>
+              <input
+                id="blog-author"
+                {...form.register('author')}
+                className="adm-input"
+              />
+              {form.formState.errors.author && (
+                <p className="adm-error">{form.formState.errors.author.message}</p>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between pt-2 border-t border-adm-border text-xs text-adm-muted">
+              <span className="inline-flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-adm-subtle" />
+                Est. reading time
+              </span>
+              <span className="font-semibold text-adm-text adm-num">
+                {readMinutes} min ({wordCount.toLocaleString()} words)
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="pt-5 space-y-4">
             {showImageAi && (
-              <div className="p-4 bg-adm-accent-soft border border-adm-accent/30 rounded-xl space-y-3">
+              <div className="p-3.5 bg-adm-accent-soft border border-adm-accent/30 rounded-xl space-y-3">
                 <h4 className="text-sm font-semibold text-adm-text flex items-center gap-2">
                   <Bot className="w-4 h-4 text-adm-accent" />
                   Generate Cover Image
@@ -739,55 +834,44 @@ export function BlogForm({ initialData }: BlogFormProps) {
         </Card>
 
         <Card>
-          <CardContent className="pt-6 space-y-4">
-            <div className="space-y-1.5">
-              <label htmlFor="blog-status" className="adm-label">
-                Status
-              </label>
-              <select
-                id="blog-status"
-                {...form.register('status')}
-                className="adm-input"
-              >
-                <option value="draft">Draft</option>
-                <option value="published">Published</option>
-                <option value="archived">Archived</option>
-              </select>
+          <CardContent className="pt-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-adm-subtle">
+                Live Blog Card Preview
+              </span>
+              <span className="text-[11px] font-mono text-adm-subtle">/blog</span>
             </div>
-
-            {statusVal === 'published' && (
-              <div className="space-y-1.5">
-                <label htmlFor="blog-published-at" className="adm-label flex items-center gap-1.5">
-                  <CalendarClock className="w-3.5 h-3.5 text-adm-accent" />
-                  Publish Date / Schedule
-                </label>
-                <input
-                  id="blog-published-at"
-                  type="datetime-local"
-                  {...form.register('published_at')}
-                  className="adm-input text-xs sm:text-sm"
-                />
-                <p className="adm-hint">
-                  Leave blank to publish immediately, or choose a future date to schedule publication.
+            <div className="rounded-xl border border-adm-border bg-adm-surface-2/60 overflow-hidden">
+              <div className="relative aspect-video bg-adm-surface border-b border-adm-border flex items-center justify-center overflow-hidden">
+                {hasSafeCover ? (
+                  <Image
+                    src={coverImageVal}
+                    alt={titleVal || 'Blog post cover preview'}
+                    fill
+                    unoptimized
+                    className="object-cover"
+                  />
+                ) : (
+                  <span className="text-[11px] text-adm-subtle">No cover image</span>
+                )}
+              </div>
+              <div className="p-3.5 space-y-2">
+                <div className="flex items-center justify-between text-[11px] text-adm-subtle">
+                  <span className="truncate">{authorVal}</span>
+                  <span className="shrink-0 adm-num">{readMinutes} min read</span>
+                </div>
+                <h4 className="text-sm font-semibold text-adm-text line-clamp-2 leading-snug">
+                  {titleVal.trim() || 'Untitled Blog Post'}
+                </h4>
+                <p className="text-xs text-adm-muted line-clamp-2 leading-relaxed">
+                  {excerptVal.trim() ||
+                    'Add a short excerpt to preview how this article summarizes on the blog index.'}
                 </p>
               </div>
-            )}
-
-            <div className="space-y-1.5">
-              <label htmlFor="blog-author" className="adm-label">
-                Author <span className="text-adm-danger-text">*</span>
-              </label>
-              <input
-                id="blog-author"
-                {...form.register('author')}
-                className="adm-input"
-              />
-              {form.formState.errors.author && (
-                <p className="adm-error">{form.formState.errors.author.message}</p>
-              )}
             </div>
           </CardContent>
         </Card>
+      </aside>
       </div>
 
       <AdminStickyFormBar

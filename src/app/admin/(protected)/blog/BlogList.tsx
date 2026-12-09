@@ -2,11 +2,14 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import {
   ChevronLeft,
   ChevronRight,
+  Copy,
   Edit,
   ExternalLink,
+  Loader2,
   PenSquare,
   RotateCcw,
   Search,
@@ -16,10 +19,12 @@ import { Button } from '@/components/ui/button'
 import {
   AdminConfirmDialog,
   AdminEmptyState,
-  AdminStatusBadge,
+  AdminStatusFilterTabs,
+  AdminStatusToggle,
+  type StatusFilterValue,
 } from '@/components/admin/AdminStates'
 import { useAdminToast } from '@/components/admin/AdminToast'
-import { deleteBlogPost } from './actions'
+import { deleteBlogPost, duplicateBlogPost, setBlogPostStatus } from './actions'
 
 interface BlogPost {
   id: string
@@ -45,14 +50,45 @@ export function BlogList({
   initialPosts: BlogPost[]
   hasFetchError?: boolean
 }) {
+  const router = useRouter()
   const [posts, setPosts] = useState(initialPosts)
   const [prevInitial, setPrevInitial] = useState(initialPosts)
   const [deleteTarget, setDeleteTarget] = useState<BlogPost | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
-  const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft' | 'archived'>('all')
+  const [statusFilter, setStatusFilter] = useState<StatusFilterValue>('all')
   const [page, setPage] = useState(1)
   const toast = useAdminToast()
+
+  const handleToggleStatus = async (post: BlogPost, nextStatus: 'published' | 'draft') => {
+    const res = await setBlogPostStatus(post.id, nextStatus)
+    if (res?.error) {
+      toast.error(res.error)
+      return
+    }
+    setPosts((prev) => prev.map((p) => (p.id === post.id ? { ...p, status: nextStatus } : p)))
+    toast.success(`"${post.title || 'Post'}" set to ${nextStatus}`)
+    router.refresh()
+  }
+
+  const handleDuplicate = async (post: BlogPost) => {
+    setDuplicatingId(post.id)
+    try {
+      const res = await duplicateBlogPost(post.id)
+      if (res?.error) {
+        toast.error(res.error)
+      } else {
+        if (res.data) {
+          setPosts((prev) => [res.data as BlogPost, ...prev])
+        }
+        toast.success(`Duplicated "${post.title || 'Post'}" as Draft`)
+        router.refresh()
+      }
+    } finally {
+      setDuplicatingId(null)
+    }
+  }
 
   if (prevInitial !== initialPosts) {
     setPrevInitial(initialPosts)
@@ -123,9 +159,21 @@ export function BlogList({
     currentPage * PAGE_SIZE
   )
 
+  const statusCounts = posts.reduce(
+    (acc, post) => {
+      acc.all += 1
+      const st = (post.status || 'draft').toLowerCase()
+      if (st === 'published') acc.published += 1
+      else if (st === 'archived') acc.archived += 1
+      else acc.draft += 1
+      return acc
+    },
+    { all: 0, published: 0, draft: 0, archived: 0 }
+  )
+
   return (
     <div className="space-y-4">
-      <div className="adm-surface p-3 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+      <div className="adm-surface p-3 flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
         <div className="relative flex-1 min-w-0">
           <Search className="w-4 h-4 text-adm-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
@@ -140,20 +188,14 @@ export function BlogList({
             className="adm-input pl-9"
           />
         </div>
-        <select
+        <AdminStatusFilterTabs
           value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value as 'all' | 'published' | 'draft' | 'archived')
+          onChange={(next) => {
+            setStatusFilter(next)
             setPage(1)
           }}
-          aria-label="Filter blog posts by status"
-          className="adm-input sm:w-48 shrink-0"
-        >
-          <option value="all">All Statuses ({posts.length})</option>
-          <option value="published">Published</option>
-          <option value="draft">Draft</option>
-          <option value="archived">Archived</option>
-        </select>
+          counts={statusCounts}
+        />
       </div>
 
       {filteredPosts.length === 0 ? (
@@ -199,7 +241,11 @@ export function BlogList({
                         </span>
                       )}
                     </div>
-                    <AdminStatusBadge status={post.status} />
+                    <AdminStatusToggle
+                      status={post.status}
+                      itemLabel={titleLabel}
+                      onToggle={(nextStatus) => handleToggleStatus(post, nextStatus)}
+                    />
                   </div>
 
                   <div className="flex items-center justify-between gap-2 pt-2 border-t border-adm-border">
@@ -217,6 +263,21 @@ export function BlogList({
                           </a>
                         </Button>
                       )}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        disabled={duplicatingId === post.id}
+                        aria-label={`Duplicate ${titleLabel}`}
+                        title="Duplicate as draft"
+                        onClick={() => handleDuplicate(post)}
+                      >
+                        {duplicatingId === post.id ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Copy className="h-4 w-4" />
+                        )}
+                      </Button>
                       <Button variant="outline" size="icon" asChild>
                         <Link href={`/admin/blog/${post.id}`} aria-label={`Edit ${titleLabel}`}>
                           <Edit className="h-4 w-4" />
@@ -282,7 +343,11 @@ export function BlogList({
                           {formatDate(post.created_at)}
                         </td>
                         <td className="py-3.5 px-5">
-                          <AdminStatusBadge status={post.status} />
+                          <AdminStatusToggle
+                            status={post.status}
+                            itemLabel={titleLabel}
+                            onToggle={(nextStatus) => handleToggleStatus(post, nextStatus)}
+                          />
                         </td>
                         <td className="py-3.5 px-5 text-right">
                           <div className="flex items-center justify-end gap-1.5">
@@ -293,13 +358,29 @@ export function BlogList({
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   aria-label={`View ${titleLabel}`}
+                                  title="Open live article"
                                 >
                                   <ExternalLink className="h-4 w-4" />
                                 </a>
                               </Button>
                             )}
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              disabled={duplicatingId === post.id}
+                              aria-label={`Duplicate ${titleLabel}`}
+                              title="Duplicate as draft"
+                              onClick={() => handleDuplicate(post)}
+                            >
+                              {duplicatingId === post.id ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <Copy className="h-4 w-4" />
+                              )}
+                            </Button>
                             <Button variant="outline" size="icon" asChild>
-                              <Link href={`/admin/blog/${post.id}`} aria-label={`Edit ${titleLabel}`}>
+                              <Link href={`/admin/blog/${post.id}`} aria-label={`Edit ${titleLabel}`} title="Edit">
                                 <Edit className="h-4 w-4" />
                               </Link>
                             </Button>

@@ -5,6 +5,7 @@ import { requireAdmin } from '@/lib/auth/admin'
 import { deleteStorageFileByUrl } from '@/lib/storage'
 import { CACHE_TAGS, invalidatePublicTags } from '@/lib/data/cacheTags'
 import { recordAdminAuditLog } from '@/lib/server/logger'
+import { updateAdminRowStatus } from '@/lib/server/adminMutations'
 import { revalidatePath } from 'next/cache'
 
 /**
@@ -238,4 +239,73 @@ export async function deleteBlogPost(id: string) {
   revalidatePath('/sitemap.xml')
   revalidatePath('/')
   return { success: true }
+}
+
+export async function setBlogPostStatus(id: string, status: 'published' | 'draft' | 'archived') {
+  const auth = await requireAdmin()
+  if (auth.error || !auth.supabase) return { error: 'Unauthorized' }
+
+  const { data: current } = await auth.supabase
+    .from('blog_posts')
+    .select('slug, published_at')
+    .eq('id', id)
+    .maybeSingle()
+
+  const extraFields =
+    status === 'published' && !current?.published_at
+      ? { published_at: new Date().toISOString() }
+      : undefined
+
+  return updateAdminRowStatus({
+    table: 'blog_posts',
+    id,
+    status,
+    extraFields,
+    revalidatePaths: [
+      '/admin/blog',
+      '/blog',
+      ...(current?.slug ? [`/blog/${current.slug}`] : []),
+      '/rss.xml',
+      '/sitemap.xml',
+      '/',
+    ],
+    tags: [CACHE_TAGS.blog],
+  })
+}
+
+export async function duplicateBlogPost(id: string) {
+  const auth = await requireAdmin()
+  if (auth.error || !auth.supabase) return { error: 'Unauthorized' }
+
+  const { data: src, error: fetchError } = await auth.supabase
+    .from('blog_posts')
+    .select('*')
+    .eq('id', id)
+    .single()
+
+  if (fetchError || !src) return { error: 'Blog post not found' }
+
+  const suffix = Date.now().toString(36).slice(-4)
+  const { data: created, error } = await auth.supabase
+    .from('blog_posts')
+    .insert([
+      {
+        title: `${src.title || 'Post'} (Copy)`,
+        slug: `${src.slug || 'post'}-copy-${suffix}`,
+        excerpt: src.excerpt || '',
+        content: src.content || '',
+        cover_image_url: src.cover_image_url || '',
+        author: src.author || 'Admin',
+        status: 'draft',
+        published_at: null,
+      },
+    ])
+    .select('id, title, slug, excerpt, cover_image_url, author, status, created_at, published_at')
+    .single()
+
+  if (error || !created) return { error: 'Failed to duplicate blog post' }
+
+  invalidatePublicTags(CACHE_TAGS.blog)
+  revalidatePath('/admin/blog')
+  return { success: true, data: created }
 }

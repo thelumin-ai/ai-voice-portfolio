@@ -4,6 +4,7 @@ import { techStackSchema, TechStackFormValues } from '@/lib/validations/techStac
 import { requireAdmin } from '@/lib/auth/admin'
 import { deleteStorageFileByUrl } from '@/lib/storage'
 import { reorderAdminTableItems } from '@/lib/server/reorder'
+import { updateAdminRowStatus } from '@/lib/server/adminMutations'
 import { CACHE_TAGS, invalidatePublicTags } from '@/lib/data/cacheTags'
 import { DEFAULT_TECH_STACK_SEED } from '@/lib/content/defaults'
 import { revalidatePath } from 'next/cache'
@@ -222,4 +223,14 @@ export async function seedDefaultTechStack() {
   revalidatePath('/admin/tech-stack')
   revalidatePath('/')
   return { success: true, added: missingDefaults.length }
+}
+
+export async function setTechItemStatus(id: string, status: 'published' | 'draft' | 'archived') {
+  return updateAdminRowStatus({
+    table: 'tech_stack',
+    id,
+    status,
+    revalidatePaths: ['/admin/tech-stack', '/'],
+    tags: [CACHE_TAGS.techStack],
+  })
 }

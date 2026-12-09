@@ -8,10 +8,10 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
-import { AdminConfirmDialog, AdminStatusBadge } from '@/components/admin/AdminStates'
+import { AdminConfirmDialog, AdminStatusToggle } from '@/components/admin/AdminStates'
 import { useAdminToast } from '@/components/admin/AdminToast'
 import { isSafeHttpUrl } from '@/lib/url'
-import { deleteTechItem } from './actions'
+import { deleteTechItem, setTechItemStatus } from './actions'
 
 export interface TechItem {
   id: string
@@ -35,6 +35,12 @@ export function SortableItem({
   const toast = useAdminToast()
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [status, setStatus] = useState(item.status)
+  const [prevStatus, setPrevStatus] = useState(item.status)
+  if (prevStatus !== item.status) {
+    setPrevStatus(item.status)
+    setStatus(item.status)
+  }
 
   const {
     attributes,
@@ -57,6 +63,17 @@ export function SortableItem({
   const hasSafeIcon =
     Boolean(iconUrl) &&
     (isSafeHttpUrl(iconUrl) || (iconUrl.startsWith('/') && !iconUrl.startsWith('//')))
+
+  const handleToggleStatus = async (nextStatus: 'published' | 'draft') => {
+    const res = await setTechItemStatus(id, nextStatus)
+    if (res?.error) {
+      toast.error(res.error)
+      return
+    }
+    setStatus(nextStatus)
+    toast.success(`"${displayName}" set to ${nextStatus}`)
+    router.refresh()
+  }
 
   const handleDelete = async () => {
     setIsDeleting(true)
@@ -134,7 +151,11 @@ export function SortableItem({
           </div>
 
           <div className="flex items-center justify-between sm:justify-end gap-3 border-t sm:border-t-0 border-adm-border pt-3 sm:pt-0 shrink-0">
-            <AdminStatusBadge status={item.status} />
+            <AdminStatusToggle
+              status={status}
+              itemLabel={displayName}
+              onToggle={handleToggleStatus}
+            />
 
             <div className="flex items-center gap-1.5">
               <Button variant="outline" size="icon" asChild>

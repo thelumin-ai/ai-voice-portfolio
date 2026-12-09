@@ -1,22 +1,26 @@
 'use client'
 
-import { useCallback, useState, useTransition } from 'react'
+import { useCallback, useMemo, useState, useTransition } from 'react'
+import Link from 'next/link'
 import {
   AlertTriangle,
   Calculator,
   Calendar,
   DollarSign,
+  ExternalLink,
   Heading,
   HelpCircle,
   LayoutTemplate,
   Plus,
   RotateCcw,
+  SaveAll,
   Trash2,
   Type,
   User,
   X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { DynamicLucideIcon } from '@/components/DynamicLucideIcon'
 import { AdminConfirmDialog } from '@/components/admin/AdminStates'
 import { AdminStickyFormBar } from '@/components/admin/AdminStickyFormBar'
 import { useAdminToast } from '@/components/admin/AdminToast'
@@ -52,15 +56,15 @@ import { ConsultationTab } from './tabs/ConsultationTab'
 import { ChromeTab } from './tabs/ChromeTab'
 
 const tabs = [
-  { id: 'hero', label: 'Hero & Metrics', icon: Type },
-  { id: 'problem', label: 'Problem', icon: AlertTriangle },
-  { id: 'sections', label: 'Section Headings', icon: Heading },
-  { id: 'estimator', label: 'Estimator', icon: DollarSign },
-  { id: 'roi', label: 'ROI Calculator', icon: Calculator },
-  { id: 'about', label: 'About', icon: User },
-  { id: 'faq', label: 'FAQ', icon: HelpCircle },
-  { id: 'consultation', label: 'Consultation', icon: Calendar },
-  { id: 'chrome', label: 'Nav, Footer & Chat', icon: LayoutTemplate },
+  { id: 'hero', label: 'Hero & Metrics', hint: 'Headline, CTAs & proof bar', liveHref: '/', icon: Type },
+  { id: 'problem', label: 'Problem', hint: 'Pain point & value prop', liveHref: '/', icon: AlertTriangle },
+  { id: 'sections', label: 'Section Headings', hint: '7 list section headers', liveHref: '/#solutions', icon: Heading },
+  { id: 'estimator', label: 'Estimator', hint: 'Quote steps & prices', liveHref: '/#estimator', icon: DollarSign },
+  { id: 'roi', label: 'ROI Calculator', hint: 'Sliders & cost model', liveHref: '/#roi-calculator', icon: Calculator },
+  { id: 'about', label: 'About', hint: 'Profile, bio & skills', liveHref: '/#about', icon: User },
+  { id: 'faq', label: 'FAQ', hint: 'Q&A + Google schema', liveHref: '/#faq', icon: HelpCircle },
+  { id: 'consultation', label: 'Consultation', hint: 'Bottom form & CTA copy', liveHref: '/#consultation', icon: Calendar },
+  { id: 'chrome', label: 'Nav, Footer & Chat', hint: 'Global site chrome', liveHref: '/', icon: LayoutTemplate },
 ] as const
 
 type TabId = (typeof tabs)[number]['id']
@@ -79,52 +83,51 @@ export default function ContentForm({ initialContent }: ContentFormProps) {
   const [saved, setSaved] = useState<SiteContentBundle>(initialContent)
   const [newSkill, setNewSkill] = useState('')
 
-  const dirtyMap: Record<TabId, boolean> = {
-    hero: JSON.stringify(draft.hero) !== JSON.stringify(saved.hero),
-    problem: JSON.stringify(draft.problem) !== JSON.stringify(saved.problem),
-    sections: JSON.stringify(draft.sections) !== JSON.stringify(saved.sections),
-    estimator: JSON.stringify(draft.estimator) !== JSON.stringify(saved.estimator),
-    roi: JSON.stringify(draft.roi) !== JSON.stringify(saved.roi),
-    about: JSON.stringify(draft.about) !== JSON.stringify(saved.about),
-    faq: JSON.stringify(draft.faq) !== JSON.stringify(saved.faq),
-    consultation: JSON.stringify(draft.consultation) !== JSON.stringify(saved.consultation),
-    chrome: JSON.stringify(draft.chrome) !== JSON.stringify(saved.chrome),
-  }
+  const dirtyMap: Record<TabId, boolean> = useMemo(
+    () => ({
+      hero: JSON.stringify(draft.hero) !== JSON.stringify(saved.hero),
+      problem: JSON.stringify(draft.problem) !== JSON.stringify(saved.problem),
+      sections: JSON.stringify(draft.sections) !== JSON.stringify(saved.sections),
+      estimator: JSON.stringify(draft.estimator) !== JSON.stringify(saved.estimator),
+      roi: JSON.stringify(draft.roi) !== JSON.stringify(saved.roi),
+      about: JSON.stringify(draft.about) !== JSON.stringify(saved.about),
+      faq: JSON.stringify(draft.faq) !== JSON.stringify(saved.faq),
+      consultation: JSON.stringify(draft.consultation) !== JSON.stringify(saved.consultation),
+      chrome: JSON.stringify(draft.chrome) !== JSON.stringify(saved.chrome),
+    }),
+    [draft, saved]
+  )
+
+  const saveSingleSection = useCallback(
+    async (section: TabId): Promise<{ error?: string; success?: boolean } | undefined> => {
+      switch (section) {
+        case 'hero':
+          return updateHeroContent(draft.hero)
+        case 'problem':
+          return updateProblemContent(draft.problem)
+        case 'sections':
+          return updateSectionsContent(draft.sections)
+        case 'estimator':
+          return updateEstimatorContent(draft.estimator)
+        case 'roi':
+          return updateRoiContent(draft.roi)
+        case 'about':
+          return updateAboutContent(draft.about)
+        case 'faq':
+          return updateFaqContent(draft.faq)
+        case 'consultation':
+          return updateConsultationContent(draft.consultation)
+        case 'chrome':
+          return updateChromeContent(draft.chrome)
+      }
+    },
+    [draft]
+  )
 
   const handleSave = useCallback(
     (section: TabId) => {
       startTransition(async () => {
-        let result: { error?: string; success?: boolean } | undefined
-        switch (section) {
-          case 'hero':
-            result = await updateHeroContent(draft.hero)
-            break
-          case 'problem':
-            result = await updateProblemContent(draft.problem)
-            break
-          case 'sections':
-            result = await updateSectionsContent(draft.sections)
-            break
-          case 'estimator':
-            result = await updateEstimatorContent(draft.estimator)
-            break
-          case 'roi':
-            result = await updateRoiContent(draft.roi)
-            break
-          case 'about':
-            result = await updateAboutContent(draft.about)
-            break
-          case 'faq':
-            result = await updateFaqContent(draft.faq)
-            break
-          case 'consultation':
-            result = await updateConsultationContent(draft.consultation)
-            break
-          case 'chrome':
-            result = await updateChromeContent(draft.chrome)
-            break
-        }
-
+        const result = await saveSingleSection(section)
         if (result?.error) {
           toast.error(result.error)
         } else {
@@ -134,11 +137,46 @@ export default function ContentForm({ initialContent }: ContentFormProps) {
         }
       })
     },
-    [draft, toast]
+    [draft, saveSingleSection, toast]
   )
 
-  const anyDirty = Object.values(dirtyMap).some(Boolean)
-  const activeTabLabel = tabs.find((t) => t.id === activeTab)?.label || 'Section'
+  const dirtyTabs = tabs.filter((t) => dirtyMap[t.id]).map((t) => t.id)
+
+  const handleSaveAll = useCallback(() => {
+    const targets = tabs.filter((t) => dirtyMap[t.id]).map((t) => t.id)
+    if (targets.length === 0) return
+    startTransition(async () => {
+      const failed: string[] = []
+      const succeeded: TabId[] = []
+      for (const sec of targets) {
+        const res = await saveSingleSection(sec)
+        if (res?.error) {
+          const lbl = tabs.find((t) => t.id === sec)?.label || sec
+          failed.push(`${lbl}: ${res.error}`)
+        } else {
+          succeeded.push(sec)
+        }
+      }
+      if (succeeded.length > 0) {
+        setSaved((prev) => {
+          const next = { ...prev }
+          for (const sec of succeeded) {
+            next[sec] = draft[sec] as never
+          }
+          return next
+        })
+      }
+      if (failed.length > 0) {
+        toast.error(failed[0])
+      } else {
+        toast.success(`Saved all ${succeeded.length} modified sections`)
+      }
+    })
+  }, [dirtyMap, draft, saveSingleSection, toast])
+
+  const anyDirty = dirtyTabs.length > 0
+  const activeTabMeta = tabs.find((t) => t.id === activeTab) || tabs[0]
+  const activeTabLabel = activeTabMeta.label
 
   const handleConfirmReset = () => {
     if (!resetConfirmTab) return
@@ -162,11 +200,11 @@ export default function ContentForm({ initialContent }: ContentFormProps) {
 
   return (
     <div className="space-y-6 pb-8">
-      {/* Tab Bar */}
+      {/* Mobile / Tablet Horizontal Scrollable Tabs (< lg) */}
       <div
         role="tablist"
         aria-label="Homepage and site sections"
-        className="adm-surface p-1.5 flex flex-wrap gap-1.5"
+        className="lg:hidden adm-surface p-1.5 flex items-center gap-1.5 overflow-x-auto custom-scrollbar"
       >
         {tabs.map((tab) => {
           const Icon = tab.icon
@@ -175,15 +213,15 @@ export default function ContentForm({ initialContent }: ContentFormProps) {
           return (
             <button
               key={tab.id}
-              id={`content-tab-${tab.id}`}
+              id={`content-tab-mobile-${tab.id}`}
               type="button"
               role="tab"
               aria-selected={active}
               aria-controls={`content-panel-${tab.id}`}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors ${
+              className={`shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
                 active
-                  ? 'bg-adm-accent text-adm-accent-fg shadow-sm'
+                  ? 'bg-adm-accent text-adm-accent-fg shadow-xs'
                   : 'text-adm-muted hover:text-adm-text hover:bg-adm-surface-2'
               }`}
             >
@@ -192,10 +230,7 @@ export default function ContentForm({ initialContent }: ContentFormProps) {
               {tabDirty && (
                 <span
                   aria-label="Unsaved changes"
-                  title="Unsaved changes"
-                  className={`h-2 w-2 rounded-full ${
-                    active ? 'bg-amber-200' : 'bg-amber-500'
-                  }`}
+                  className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-amber-200' : 'bg-amber-500'}`}
                 />
               )}
             </button>
@@ -203,14 +238,89 @@ export default function ContentForm({ initialContent }: ContentFormProps) {
         })}
       </div>
 
-      {/* Tab Panel */}
-      <div
-        key={activeTab}
-        id={`content-panel-${activeTab}`}
-        role="tabpanel"
-        aria-labelledby={`content-tab-${activeTab}`}
-        className="transition-opacity duration-150"
-      >
+      {/* Desktop 2-Column CMS Studio Layout */}
+      <div className="lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:gap-6 items-start">
+        {/* Sticky Left Section Navigation Rail (Desktop >= lg) */}
+        <aside className="hidden lg:block sticky top-4 space-y-3">
+          <div
+            role="tablist"
+            aria-orientation="vertical"
+            aria-label="Homepage and site sections"
+            className="adm-surface p-2 space-y-0.5"
+          >
+            <div className="px-2.5 pt-1 pb-2 flex items-center justify-between">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-adm-subtle">
+                Page Sections
+              </span>
+              {dirtyTabs.length > 0 && (
+                <span className="rounded-full bg-adm-warn-bg border border-adm-warn-border px-1.5 py-0.5 text-[10px] font-semibold text-adm-warn-text adm-num">
+                  {dirtyTabs.length} unsaved
+                </span>
+              )}
+            </div>
+            {tabs.map((tab) => {
+              const Icon = tab.icon
+              const active = activeTab === tab.id
+              const tabDirty = dirtyMap[tab.id]
+              return (
+                <button
+                  key={tab.id}
+                  id={`content-tab-${tab.id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  aria-controls={`content-panel-${tab.id}`}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`relative w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-all ${
+                    active
+                      ? 'bg-adm-accent-soft text-adm-accent'
+                      : 'text-adm-muted hover:text-adm-text hover:bg-adm-surface-2/80'
+                  }`}
+                >
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-adm-accent"
+                    />
+                  )}
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <div className={`text-xs truncate ${active ? 'font-semibold' : 'font-medium'}`}>
+                      {tab.label}
+                    </div>
+                    <div className="text-[10px] text-adm-subtle truncate">{tab.hint}</div>
+                  </div>
+                  {tabDirty && (
+                    <span
+                      aria-label="Unsaved changes"
+                      title="Unsaved changes"
+                      className="h-2 w-2 rounded-full bg-amber-500 shrink-0"
+                    />
+                  )}
+                </button>
+              )
+            })}
+          </div>
+
+          <Link
+            href={activeTabMeta.liveHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="adm-surface px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-medium text-adm-muted hover:text-adm-text hover:border-adm-accent/40 transition-colors"
+          >
+            <span className="truncate">View live {activeTabLabel}</span>
+            <ExternalLink className="w-3.5 h-3.5 shrink-0 text-adm-accent" />
+          </Link>
+        </aside>
+
+        {/* Active Section Editor Panel */}
+        <div
+          key={activeTab}
+          id={`content-panel-${activeTab}`}
+          role="tabpanel"
+          aria-labelledby={`content-tab-${activeTab}`}
+          className="min-w-0 transition-opacity duration-150 space-y-5"
+        >
         {activeTab === 'hero' && (
           <div className="adm-surface adm-card-pad space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-adm-border pb-3">
@@ -420,6 +530,38 @@ export default function ContentForm({ initialContent }: ContentFormProps) {
                 ))}
               </div>
             </div>
+
+            {/* Live Hero Proof Metrics Preview */}
+            {hero.proof_metrics.length > 0 && (
+              <div className="rounded-xl border border-adm-border bg-adm-surface-2/50 p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-adm-subtle">
+                    Live Proof Bar Preview
+                  </span>
+                  <span className="text-[10px] text-adm-subtle">Updates as you type</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+                  {hero.proof_metrics.map((m, idx) => (
+                    <div
+                      key={idx}
+                      className="flex flex-col items-center text-center rounded-lg border border-adm-border/60 bg-adm-surface p-2.5"
+                    >
+                      <div className="inline-flex items-center gap-1.5 text-sm font-bold text-adm-text">
+                        <DynamicLucideIcon
+                          name={m.icon}
+                          fallback="Sparkles"
+                          className="w-3.5 h-3.5 text-adm-accent shrink-0"
+                        />
+                        <span className="truncate">{m.value || '—'}</span>
+                      </div>
+                      <span className="text-[11px] text-adm-muted mt-0.5 truncate max-w-full">
+                        {m.label || 'Caption'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <button
               type="button"
@@ -757,9 +899,10 @@ export default function ContentForm({ initialContent }: ContentFormProps) {
             onRequestReset={() => setResetConfirmTab('chrome')}
           />
         )}
+        </div>
       </div>
 
-      {/* Shared Sticky Save Bar with Cmd/Ctrl+S & Unsaved Changes Guard */}
+      {/* Shared Sticky Save Bar with Cmd/Ctrl+S, Multi-Tab Save All & Unsaved Guard */}
       <AdminStickyFormBar
         isSubmitting={isPending}
         isDirty={anyDirty}
@@ -768,19 +911,34 @@ export default function ContentForm({ initialContent }: ContentFormProps) {
         onSubmitClick={() => handleSave(activeTab)}
         onSaveShortcut={() => handleSave(activeTab)}
         leftSlot={
-          dirtyMap[activeTab] ? (
-            <>
-              <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse shrink-0" />
-              <span className="font-medium text-adm-text">
-                Unsaved edits in {activeTabLabel}
+          <div className="flex flex-wrap items-center gap-2.5">
+            {dirtyMap[activeTab] ? (
+              <>
+                <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse shrink-0" />
+                <span className="font-medium text-adm-text">
+                  Unsaved edits in {activeTabLabel}
+                </span>
+                <span className="hidden sm:inline text-adm-subtle">• ⌘S / Ctrl+S to save</span>
+              </>
+            ) : (
+              <span className="text-adm-muted">
+                Editing <strong className="text-adm-text">{activeTabLabel}</strong> • ⌘S to save
               </span>
-              <span className="hidden sm:inline text-adm-subtle">• ⌘S / Ctrl+S to save</span>
-            </>
-          ) : (
-            <span className="text-adm-muted">
-              Editing <strong className="text-adm-text">{activeTabLabel}</strong> • ⌘S to save
-            </span>
-          )
+            )}
+            {dirtyTabs.length > 1 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isPending}
+                onClick={handleSaveAll}
+                className="h-7 px-2.5 text-xs border-adm-accent/40 text-adm-accent hover:bg-adm-accent-soft"
+              >
+                <SaveAll className="w-3.5 h-3.5 mr-1.5" />
+                Save All ({dirtyTabs.length} tabs)
+              </Button>
+            )}
+          </div>
         }
       />
 

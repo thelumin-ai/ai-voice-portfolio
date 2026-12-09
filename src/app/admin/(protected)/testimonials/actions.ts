@@ -4,6 +4,7 @@ import { testimonialSchema, TestimonialFormValues } from '@/lib/validations/test
 import { requireAdmin } from '@/lib/auth/admin'
 import { deleteStorageFileByUrl } from '@/lib/storage'
 import { reorderAdminTableItems } from '@/lib/server/reorder'
+import { updateAdminRowStatus } from '@/lib/server/adminMutations'
 import { CACHE_TAGS, invalidatePublicTags } from '@/lib/data/cacheTags'
 import { DEFAULT_TESTIMONIALS_SEED } from '@/lib/content/defaults'
 import { revalidatePath } from 'next/cache'
@@ -214,4 +215,54 @@ export async function seedDefaultTestimonials() {
   revalidatePath('/admin/testimonials')
   revalidatePath('/')
   return { success: true, added: missingDefaults.length }
+}
+
+export async function setTestimonialStatus(
+  id: string,
+  status: 'published' | 'draft' | 'archived'
+) {
+  return updateAdminRowStatus({
+    table: 'testimonials',
+    id,
+    status,
+    revalidatePaths: ['/admin/testimonials', '/'],
+    tags: [CACHE_TAGS.testimonials],
+  })
+}
+
+export async function duplicateTestimonial(id: string) {
+  const auth = await requireAdmin()
+  if (auth.error || !auth.supabase) return { error: 'Unauthorized' }
+
+  const { data: src, error: fetchError } = await auth.supabase
+    .from('testimonials')
+    .select('*')
+    .eq('id', id)
+    .single()
+
+  if (fetchError || !src) return { error: 'Testimonial not found' }
+
+  const { data: created, error } = await auth.supabase
+    .from('testimonials')
+    .insert([
+      {
+        client_name: `${src.client_name || 'Client'} (Copy)`,
+        company: src.company || '',
+        content: src.content || '',
+        image_url: src.image_url || '',
+        video_url: src.video_url || '',
+        rating: src.rating ?? 5,
+        status: 'draft',
+        display_order: (typeof src.display_order === 'number' ? src.display_order : 0) + 1,
+      },
+    ])
+    .select('*')
+    .single()
+
+  if (error || !created) return { error: 'Failed to duplicate testimonial' }
+
+  invalidatePublicTags(CACHE_TAGS.testimonials)
+  revalidatePath('/admin/testimonials')
+  revalidatePath('/')
+  return { success: true, data: created }
 }

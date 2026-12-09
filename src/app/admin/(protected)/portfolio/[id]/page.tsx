@@ -14,7 +14,7 @@ export default async function EditPortfolioPage(props: { params: Promise<{ id: s
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="space-y-6">
       <AdminPageHeader
         title="Edit Project"
         description={`Updating "${project.title || 'Portfolio Project'}"`}

@@ -8,34 +8,37 @@
    ========================================================================== */
 
 .admin-root {
-  --adm-bg: #0b0b0f;
-  --adm-surface: #131318;
-  --adm-surface-2: #1b1b22;
-  --adm-border: #2a2a33;
-  --adm-text: #f4f4f5;
-  --adm-muted: #b0b0ba;
-  --adm-subtle: #9494a1;
+  --adm-bg: #09090d;
+  --adm-surface: #111117;
+  --adm-surface-2: #181821;
+  --adm-border: rgba(255, 255, 255, 0.09);
+  --adm-text: #f4f4f6;
+  --adm-muted: #a6a7b4;
+  --adm-subtle: #7c7e8e;
 
-  --adm-accent: #2563eb;
-  --adm-accent-hover: #1d4ed8;
+  --adm-accent: #3b82f6;
+  --adm-accent-hover: #2563eb;
   --adm-accent-fg: #ffffff;
-  --adm-accent-soft: rgba(59, 130, 246, 0.16);
+  --adm-accent-soft: rgba(59, 130, 246, 0.14);
 
-  --adm-success-bg: rgba(16, 185, 129, 0.14);
-  --adm-success-border: rgba(16, 185, 129, 0.3);
+  --adm-success-bg: rgba(16, 185, 129, 0.13);
+  --adm-success-border: rgba(16, 185, 129, 0.28);
   --adm-success-text: #34d399;
 
-  --adm-warn-bg: rgba(245, 158, 11, 0.14);
-  --adm-warn-border: rgba(245, 158, 11, 0.3);
+  --adm-warn-bg: rgba(245, 158, 11, 0.13);
+  --adm-warn-border: rgba(245, 158, 11, 0.28);
   --adm-warn-text: #fbbf24;
 
-  --adm-danger-bg: rgba(239, 68, 68, 0.14);
-  --adm-danger-border: rgba(239, 68, 68, 0.3);
+  --adm-danger-bg: rgba(239, 68, 68, 0.13);
+  --adm-danger-border: rgba(239, 68, 68, 0.28);
   --adm-danger-text: #f87171;
 
-  --adm-info-bg: rgba(59, 130, 246, 0.14);
-  --adm-info-border: rgba(59, 130, 246, 0.3);
+  --adm-info-bg: rgba(59, 130, 246, 0.13);
+  --adm-info-border: rgba(59, 130, 246, 0.28);
   --adm-info-text: #60a5fa;
+
+  --adm-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --adm-shadow-popover: 0 16px 40px -8px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.06);
 
   --adm-control-h: 2.5rem;
   --adm-pad: 1.5rem;
@@ -45,13 +48,17 @@
 }
 
 .admin-root[data-mode="light"] {
-  --adm-bg: #f5f6f8;
+  --adm-bg: #f6f7f9;
   --adm-surface: #ffffff;
-  --adm-surface-2: #f0f1f4;
-  --adm-border: #dce0e7;
-  --adm-text: #16181d;
-  --adm-muted: #4b5260;
-  --adm-subtle: #596170;
+  --adm-surface-2: #f1f3f6;
+  --adm-border: #e2e5ec;
+  --adm-text: #111318;
+  --adm-muted: #4b5262;
+  --adm-subtle: #667085;
+
+  --adm-accent: #2563eb;
+  --adm-accent-hover: #1d4ed8;
+  --adm-accent-soft: rgba(37, 99, 235, 0.1);
 
   --adm-success-bg: #ecfdf5;
   --adm-success-border: #a7f3d0;
@@ -69,6 +76,9 @@
   --adm-info-border: #bfdbfe;
   --adm-info-text: #1d4ed8;
 
+  --adm-shadow-card: 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.04);
+  --adm-shadow-popover: 0 12px 32px -4px rgba(16, 24, 40, 0.14), 0 2px 6px rgba(16, 24, 40, 0.06);
+
   color-scheme: light;
 }
 
@@ -78,9 +88,9 @@
   --adm-accent-soft: rgba(124, 58, 237, 0.14);
 }
 .admin-root[data-accent="emerald"] {
-  --adm-accent: #047857;
-  --adm-accent-hover: #065f46;
-  --adm-accent-soft: rgba(4, 120, 87, 0.14);
+  --adm-accent: #059669;
+  --adm-accent-hover: #047857;
+  --adm-accent-soft: rgba(5, 150, 105, 0.14);
 }
 .admin-root[data-accent="rose"] {
   --adm-accent: #e11d48;
@@ -100,9 +110,9 @@
   --adm-accent-soft: rgba(180, 83, 9, 0.12);
 }
 .admin-root[data-accent="cyan"] {
-  --adm-accent: #0e7490;
-  --adm-accent-hover: #155e75;
-  --adm-accent-soft: rgba(14, 116, 144, 0.14);
+  --adm-accent: #0891b2;
+  --adm-accent-hover: #0e7490;
+  --adm-accent-soft: rgba(8, 145, 178, 0.14);
 }
 
 .admin-root[data-density="compact"] {
@@ -113,7 +123,7 @@
 
 @layer components {
   .adm-input {
-    @apply w-full rounded-lg border border-adm-border bg-adm-surface-2 px-3 py-2 text-sm text-adm-text placeholder:text-adm-subtle transition-colors focus:border-adm-accent focus:outline-none focus:ring-2 focus:ring-adm-accent/30 disabled:cursor-not-allowed disabled:opacity-60;
+    @apply w-full rounded-lg border border-adm-border bg-adm-surface-2/80 px-3 py-2 text-sm text-adm-text placeholder:text-adm-subtle transition-all focus:border-adm-accent focus:bg-adm-surface focus:outline-none focus:ring-2 focus:ring-adm-accent/25 disabled:cursor-not-allowed disabled:opacity-60;
     min-height: var(--adm-control-h);
   }
 
@@ -122,7 +132,7 @@
   }
 
   .adm-label {
-    @apply block text-sm font-medium text-adm-text;
+    @apply block text-xs font-semibold tracking-tight text-adm-text;
   }
 
   .adm-hint {
@@ -130,7 +140,7 @@
   }
 
   .adm-error {
-    @apply text-sm text-adm-danger-text;
+    @apply text-xs font-medium text-adm-danger-text;
   }
 
   .adm-checkbox {
@@ -139,7 +149,13 @@
   }
 
   .adm-surface {
-    @apply rounded-xl border border-adm-border bg-adm-surface text-adm-text shadow-sm;
+    @apply rounded-xl border border-adm-border bg-adm-surface text-adm-text;
+    box-shadow: var(--adm-shadow-card);
+  }
+
+  .adm-popover {
+    @apply rounded-xl border border-adm-border bg-adm-surface text-adm-text;
+    box-shadow: var(--adm-shadow-popover);
   }
 
   .adm-card-pad {
@@ -148,5 +164,9 @@
 
   .adm-stack {
     gap: var(--adm-gap);
+  }
+
+  .adm-num {
+    font-variant-numeric: tabular-nums;
   }
 }
