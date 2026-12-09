@@ -48,11 +48,40 @@ test('extractStoragePathFromUrl parses Supabase public bucket paths safely', () 
   assert.equal(extractStoragePathFromUrl(''), null)
 })
 
-test('getErrorMessage extracts messages cleanly from Error, objects, and strings', () => {
+test('getErrorMessage extracts messages cleanly from Error, objects, nested Vapi/Daily payloads, and strings', () => {
   assert.equal(getErrorMessage(new Error('Boom')), 'Boom')
   assert.equal(getErrorMessage({ message: 'Object error' }), 'Object error')
   assert.equal(getErrorMessage('Plain failure'), 'Plain failure')
   assert.equal(getErrorMessage(42, 'Fallback message'), 'Fallback message')
+  assert.equal(getErrorMessage({}, 'Fallback message'), 'Fallback message')
+  assert.equal(
+    getErrorMessage({
+      type: 'daily-error',
+      error: {
+        action: 'error',
+        errorMsg: 'Failed to load call object bundle.',
+        error: { type: 'connection-error', msg: 'Connection error' },
+      },
+    }),
+    'Failed to load call object bundle.'
+  )
+  assert.equal(
+    getErrorMessage({
+      type: 'start-method-error',
+      error: {
+        message: '{"status":401}',
+        error: { message: 'Invalid Key', statusCode: 401 },
+      },
+    }),
+    'Invalid Key'
+  )
+  assert.equal(
+    getErrorMessage({
+      type: 'start-method-error',
+      error: { error: { message: ['assistantId must be a UUID'] } },
+    }),
+    'assistantId must be a UUID'
+  )
 })
 
 test('serializeJsonLd escapes closing script characters to prevent HTML breakout', () => {

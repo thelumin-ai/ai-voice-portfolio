@@ -36,14 +36,15 @@ const supabaseConnectOrigins = [
 
 const publicCsp = [
   "default-src 'self'",
-  // Keep Daily.co for Vapi WebRTC; no 'unsafe-eval'
-  "script-src 'self' 'unsafe-inline' https://*.daily.co https://challenges.cloudflare.com",
+  // Daily.co (Vapi WebRTC) runs with `avoidEval: true` via `<script>` tags + Krisp WASM/AudioWorklet
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://*.daily.co https://*.dailywebrtc.com https://*.dailywebrtc.net https://challenges.cloudflare.com",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "media-src 'self' blob: https:",
   "font-src 'self' data:",
-  "connect-src 'self' https: wss:",
-  "worker-src 'self' blob:",
+  "connect-src 'self' https: wss: blob: data:",
+  "worker-src 'self' blob: https://*.daily.co",
+  "child-src 'self' blob: https:",
   "frame-src 'self' https:",
   "frame-ancestors 'self'",
   "base-uri 'self'",
@@ -98,7 +99,7 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Permissions-Policy",
-            value: 'camera=(), geolocation=(), microphone=(self "https://agent.retellai.com" "https://elevenlabs.io" "https://*.daily.co")',
+            value: 'camera=(), geolocation=(), microphone=(self "https://agent.retellai.com" "https://elevenlabs.io" "https://vapi.ai" "https://app.vapi.ai")',
           },
           {
             key: "Content-Security-Policy",
@@ -109,6 +110,15 @@ const nextConfig: NextConfig = {
       {
         // Allow custom third-party voice iframe embeds to request mic on interactive demo routes
         source: "/playground",
+        headers: [
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), geolocation=(), microphone=*",
+          },
+        ],
+      },
+      {
+        source: "/portfolio",
         headers: [
           {
             key: "Permissions-Policy",
