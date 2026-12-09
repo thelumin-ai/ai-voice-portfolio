@@ -3,9 +3,11 @@
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
+  ArrowRight,
   Building,
   CalendarClock,
   Check,
+  CheckCircle2,
   CheckSquare,
   ChevronLeft,
   ChevronRight,
@@ -33,6 +35,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { AdminViewToggle, InteractiveDonutChart } from '@/components/admin/AdminCharts'
 import {
   AdminConfirmDialog,
   AdminEmptyState,
@@ -158,6 +161,7 @@ export function LeadList({
   )
   const [sourceFilter, setSourceFilter] = useState<'all' | 'consultation' | 'estimator' | 'chatbot'>('all')
   const [sortBy, setSortBy] = useState<'newest' | 'value'>('newest')
+  const [viewMode, setViewMode] = useState<'visual' | 'list'>('visual')
   const [page, setPage] = useState(1)
 
   // Bulk Selection
@@ -391,14 +395,44 @@ export function LeadList({
   const counts = leads.reduce(
     (acc, lead) => {
       const st = (lead.status || 'new').toLowerCase()
-      if (st === 'contacted') acc.contacted += 1
-      else if (st === 'closed') acc.closed += 1
-      else acc.new += 1
-      acc.pipelineValue += Number(lead.estimated_value || 0)
+      const val = Number(lead.estimated_value || 0)
+      if (st === 'contacted') {
+        acc.contacted += 1
+        acc.contactedValue += val
+      } else if (st === 'closed') {
+        acc.closed += 1
+        acc.closedValue += val
+      } else {
+        acc.new += 1
+        acc.newValue += val
+      }
+      acc.pipelineValue += val
+      const src = inferLeadSource(lead)
+      if (src === 'estimator') acc.srcEstimator += 1
+      else if (src === 'chatbot') acc.srcChatbot += 1
+      else acc.srcConsultation += 1
       return acc
     },
-    { new: 0, contacted: 0, closed: 0, pipelineValue: 0 }
+    {
+      new: 0,
+      contacted: 0,
+      closed: 0,
+      newValue: 0,
+      contactedValue: 0,
+      closedValue: 0,
+      pipelineValue: 0,
+      srcConsultation: 0,
+      srcEstimator: 0,
+      srcChatbot: 0,
+    }
   )
+
+  const closeRate = leads.length > 0 ? Math.round((counts.closed / leads.length) * 100) : 0
+  const sourceSlices = [
+    { label: 'Consultation', value: counts.srcConsultation, color: '#3b82f6' },
+    { label: 'Estimator', value: counts.srcEstimator, color: '#8b5cf6' },
+    { label: 'AI Chatbot', value: counts.srcChatbot, color: '#10b981' },
+  ]
 
   const handleExportCsv = () => {
     const header = [
@@ -479,7 +513,132 @@ export function LeadList({
   ]
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
+      {/* Visual CRM Pipeline & Source Breakdown Graphics */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-7 adm-surface-elevated p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-adm-text">Sales Pipeline Overview</h2>
+              <p className="text-xs text-adm-subtle mt-0.5">
+                Stage distribution across {leads.length} total lead{leads.length === 1 ? '' : 's'}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1 rounded-full border border-adm-success-border bg-adm-success-bg px-2.5 py-0.5 text-[11px] font-semibold text-adm-success-text adm-num">
+                {closeRate}% Won
+              </span>
+              {counts.pipelineValue > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-adm-accent/30 bg-adm-accent-soft px-2.5 py-0.5 text-[11px] font-bold text-adm-accent adm-num">
+                  <DollarSign className="w-3 h-3" />
+                  {counts.pipelineValue.toLocaleString()}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Proportional Multi-Stage Pipeline Bar */}
+          <div className="space-y-2">
+            <div className="h-3 w-full rounded-full bg-adm-surface-2 overflow-hidden flex gap-0.5 p-0.5 border border-adm-border">
+              {counts.new > 0 && (
+                <div
+                  style={{ width: `${(counts.new / leads.length) * 100}%` }}
+                  title={`New: ${counts.new}`}
+                  className="h-full rounded-full bg-blue-500 transition-all"
+                />
+              )}
+              {counts.contacted > 0 && (
+                <div
+                  style={{ width: `${(counts.contacted / leads.length) * 100}%` }}
+                  title={`Contacted: ${counts.contacted}`}
+                  className="h-full rounded-full bg-amber-500 transition-all"
+                />
+              )}
+              {counts.closed > 0 && (
+                <div
+                  style={{ width: `${(counts.closed / leads.length) * 100}%` }}
+                  title={`Closed / Won: ${counts.closed}`}
+                  className="h-full rounded-full bg-emerald-500 transition-all"
+                />
+              )}
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5 pt-1">
+              {[
+                {
+                  id: 'new' as const,
+                  label: 'New',
+                  count: counts.new,
+                  val: counts.newValue,
+                  color: '#3b82f6',
+                },
+                {
+                  id: 'contacted' as const,
+                  label: 'Contacted',
+                  count: counts.contacted,
+                  val: counts.contactedValue,
+                  color: '#f59e0b',
+                },
+                {
+                  id: 'closed' as const,
+                  label: 'Closed / Won',
+                  count: counts.closed,
+                  val: counts.closedValue,
+                  color: '#10b981',
+                },
+              ].map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter((prev) => (prev === st.id ? 'all' : st.id))
+                    setPage(1)
+                  }}
+                  className={`text-left rounded-xl border p-3 transition-all relative overflow-hidden ${
+                    statusFilter === st.id
+                      ? 'border-adm-accent bg-adm-surface-2 ring-1 ring-adm-accent/30'
+                      : 'border-adm-border bg-adm-surface-2/40 hover:border-adm-accent/40'
+                  }`}
+                >
+                  <div
+                    className="absolute inset-x-0 top-0 h-[2px]"
+                    style={{ backgroundColor: st.color }}
+                  />
+                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-adm-muted">
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: st.color }}
+                    />
+                    <span className="truncate">{st.label}</span>
+                  </div>
+                  <p className="text-2xl font-bold text-adm-text adm-num mt-1 leading-none">
+                    {st.count}
+                  </p>
+                  <p className="text-[11px] text-adm-subtle adm-num mt-1 truncate">
+                    {st.val > 0 ? `$${st.val.toLocaleString()}` : `${Math.round((st.count / Math.max(1, leads.length)) * 100)}% of total`}
+                  </p>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="lg:col-span-5 adm-surface-elevated p-5 space-y-3">
+          <div>
+            <h2 className="text-sm font-semibold text-adm-text">Lead Sources</h2>
+            <p className="text-xs text-adm-subtle mt-0.5">
+              Channel attribution across your interactive site funnels
+            </p>
+          </div>
+          <InteractiveDonutChart
+            slices={sourceSlices}
+            centerLabel="Total Leads"
+            size={140}
+            thickness={16}
+          />
+        </div>
+      </div>
+
       {/* Toolbar */}
       <div className="adm-surface p-3.5 space-y-3">
         <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
@@ -565,12 +724,15 @@ export function LeadList({
             })}
           </div>
 
-          {counts.pipelineValue > 0 && (
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-adm-text bg-adm-surface-2 px-2.5 py-1 rounded-full border border-adm-border">
-              <DollarSign className="w-3.5 h-3.5 text-emerald-500" />
-              Pipeline: ${counts.pipelineValue.toLocaleString()}
-            </span>
-          )}
+          <div className="flex items-center gap-2">
+            {counts.pipelineValue > 0 && (
+              <span className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-adm-text bg-adm-surface-2 px-2.5 py-1 rounded-full border border-adm-border adm-num">
+                <DollarSign className="w-3.5 h-3.5 text-emerald-500" />
+                ${counts.pipelineValue.toLocaleString()}
+              </span>
+            )}
+            <AdminViewToggle mode={viewMode} onChange={setViewMode} variant="board-table" />
+          </div>
         </div>
       </div>
 
@@ -638,6 +800,207 @@ export function LeadList({
             <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
             Reset filters
           </Button>
+        </div>
+      ) : viewMode === 'visual' ? (
+        /* Kanban Pipeline Board */
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+          {(
+            [
+              {
+                id: 'new' as const,
+                title: 'New Inquiries',
+                color: '#3b82f6',
+                badgeClass: 'bg-blue-500/15 text-blue-400 border-blue-500/30',
+              },
+              {
+                id: 'contacted' as const,
+                title: 'Contacted',
+                color: '#f59e0b',
+                badgeClass: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+              },
+              {
+                id: 'closed' as const,
+                title: 'Closed / Won',
+                color: '#10b981',
+                badgeClass: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+              },
+            ] as const
+          ).map((col) => {
+            const colLeads = filteredLeads.filter((l) => {
+              const st = l.status === 'contacted' || l.status === 'closed' ? l.status : 'new'
+              return st === col.id
+            })
+            const colValue = colLeads.reduce((s, l) => s + Number(l.estimated_value || 0), 0)
+
+            return (
+              <section
+                key={col.id}
+                aria-label={col.title}
+                className="adm-surface overflow-hidden flex flex-col"
+              >
+                <div className="h-1 w-full" style={{ backgroundColor: col.color }} />
+                <div className="px-4 py-3 border-b border-adm-border bg-adm-surface-2/50 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: col.color }}
+                    />
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-adm-text truncate">
+                      {col.title}
+                    </h3>
+                    <span
+                      className={`rounded-full border px-2 py-0.5 text-[10px] font-bold adm-num ${col.badgeClass}`}
+                    >
+                      {colLeads.length}
+                    </span>
+                  </div>
+                  {colValue > 0 && (
+                    <span className="text-[11px] font-semibold text-adm-muted adm-num shrink-0">
+                      ${colValue.toLocaleString()}
+                    </span>
+                  )}
+                </div>
+
+                <div className="p-3 space-y-3 min-h-[160px]">
+                  {colLeads.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-adm-border p-6 text-center text-xs text-adm-subtle">
+                      No leads in {col.title.toLowerCase()}
+                    </div>
+                  ) : (
+                    colLeads.map((lead) => {
+                      const leadName = lead.name?.trim() || 'Unknown Contact'
+                      const leadEmail = lead.email?.trim() || ''
+                      const sourceKey = inferLeadSource(lead)
+                      const sourceBadge = SOURCE_LABELS[sourceKey] || SOURCE_LABELS.other
+                      const isBusy = updatingId === lead.id
+
+                      return (
+                        <article
+                          key={lead.id}
+                          className="group adm-visual-card p-3.5 space-y-3"
+                        >
+                          <div className="flex items-start justify-between gap-2.5">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div
+                                className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0 shadow-sm"
+                                style={{
+                                  background: `linear-gradient(135deg, ${col.color}, var(--adm-accent))`,
+                                }}
+                              >
+                                {leadName.charAt(0).toUpperCase()}
+                              </div>
+                              <div className="min-w-0">
+                                <button
+                                  type="button"
+                                  onClick={() => openLeadEditor(lead)}
+                                  className="text-sm font-semibold text-adm-text hover:text-adm-accent transition-colors truncate block text-left max-w-full"
+                                >
+                                  {leadName}
+                                </button>
+                                <p className="text-[11px] text-adm-muted truncate">
+                                  {lead.company || leadEmail || '—'}
+                                </p>
+                              </div>
+                            </div>
+
+                            {lead.estimated_value != null && Number(lead.estimated_value) > 0 && (
+                              <span className="inline-flex items-center rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-bold text-emerald-500 adm-num shrink-0">
+                                ${Number(lead.estimated_value).toLocaleString()}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                            <span
+                              className={`inline-flex items-center rounded-full border px-2 py-0.5 font-semibold ${sourceBadge.className}`}
+                            >
+                              {sourceBadge.label}
+                            </span>
+                            <span className="text-adm-subtle adm-num ml-auto">
+                              {formatLeadDate(lead.created_at)}
+                            </span>
+                          </div>
+
+                          {lead.message && (
+                            <p className="text-xs text-adm-muted line-clamp-2 leading-relaxed bg-adm-surface-2/60 rounded-lg p-2 border border-adm-border/60">
+                              {lead.message}
+                            </p>
+                          )}
+
+                          <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-adm-border">
+                            <div className="flex items-center gap-1">
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                className="h-7 px-2.5 text-[11px]"
+                                onClick={() => openLeadEditor(lead)}
+                              >
+                                <FileEdit className="w-3 h-3 mr-1" />
+                                Details
+                              </Button>
+                              {leadEmail && (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="icon"
+                                  className="h-7 w-7"
+                                  aria-label={`Copy ${leadEmail}`}
+                                  title="Copy email"
+                                  onClick={() => handleCopyEmail(lead.id, leadEmail)}
+                                >
+                                  {copiedId === lead.id ? (
+                                    <Check className="w-3 h-3 text-emerald-500" />
+                                  ) : (
+                                    <Copy className="w-3 h-3" />
+                                  )}
+                                </Button>
+                              )}
+                            </div>
+
+                            {col.id === 'new' && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleStatusChange(lead.id, 'contacted')}
+                                className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[11px] font-semibold text-amber-500 hover:bg-amber-500/20 transition-colors disabled:opacity-50"
+                              >
+                                {isBusy ? (
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                ) : (
+                                  <>
+                                    Contacted
+                                    <ArrowRight className="w-3 h-3" />
+                                  </>
+                                )}
+                              </button>
+                            )}
+                            {col.id === 'contacted' && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleStatusChange(lead.id, 'closed')}
+                                className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-[11px] font-semibold text-emerald-500 hover:bg-emerald-500/20 transition-colors disabled:opacity-50"
+                              >
+                                {isBusy ? (
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                ) : (
+                                  <>
+                                    <CheckCircle2 className="w-3 h-3" />
+                                    Mark Won
+                                  </>
+                                )}
+                              </button>
+                            )}
+                          </div>
+                        </article>
+                      )
+                    })
+                  )}
+                </div>
+              </section>
+            )
+          })}
         </div>
       ) : (
         <div className="space-y-3">
@@ -847,7 +1210,7 @@ export function LeadList({
         </div>
       )}
 
-      {totalPages > 1 && (
+      {viewMode === 'list' && totalPages > 1 && (
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs text-adm-muted">
           <span>
             Showing {(currentPage - 1) * PAGE_SIZE + 1}–

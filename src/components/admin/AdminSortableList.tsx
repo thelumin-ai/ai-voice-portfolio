@@ -19,6 +19,7 @@ import {
 import Link from 'next/link'
 import { PlusCircle, RotateCcw, Search, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { AdminViewToggle } from '@/components/admin/AdminCharts'
 import {
   AdminEmptyState,
   AdminStatusFilterTabs,
@@ -48,6 +49,8 @@ interface AdminSortableListProps<T extends SortableRecord> {
     items: Array<{ id: string; display_order: number }>
   ) => Promise<{ error?: string } | void>
   renderItem: (item: T, index: number, reorderDisabled: boolean) => React.ReactNode
+  renderGridCard?: (item: T, index: number) => React.ReactNode
+  defaultViewMode?: 'visual' | 'list'
 }
 
 export function AdminSortableList<T extends SortableRecord>({
@@ -64,12 +67,17 @@ export function AdminSortableList<T extends SortableRecord>({
   matchesSearch,
   onReorder,
   renderItem,
+  renderGridCard,
+  defaultViewMode = 'visual',
 }: AdminSortableListProps<T>) {
   const [items, setItems] = useState(initialItems)
   const [prevInitial, setPrevInitial] = useState(initialItems)
   const [isUpdating, setIsUpdating] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilterValue>('all')
+  const [viewMode, setViewMode] = useState<'visual' | 'list'>(
+    renderGridCard ? defaultViewMode : 'list'
+  )
   const toast = useAdminToast()
 
   if (prevInitial !== initialItems) {
@@ -181,15 +189,25 @@ export function AdminSortableList<T extends SortableRecord>({
               className="adm-input pl-9"
             />
           </div>
-          <AdminStatusFilterTabs
-            value={statusFilter}
-            onChange={setStatusFilter}
-            counts={statusCounts}
-          />
+          <div className="flex flex-wrap items-center gap-2 justify-between lg:justify-end">
+            <AdminStatusFilterTabs
+              value={statusFilter}
+              onChange={setStatusFilter}
+              counts={statusCounts}
+            />
+            {renderGridCard && (
+              <AdminViewToggle mode={viewMode} onChange={setViewMode} variant="grid-list" />
+            )}
+          </div>
         </div>
-        {isFiltered && (
+        {viewMode === 'list' && isFiltered && (
           <p className="text-xs text-adm-warn-text">
             Clear search and status filters to drag-and-drop reorder {entityPlural}.
+          </p>
+        )}
+        {renderGridCard && viewMode === 'visual' && items.length > 1 && (
+          <p className="text-[11px] text-adm-subtle">
+            Switch to <strong>List</strong> view anytime to drag-and-drop display order.
           </p>
         )}
       </div>
@@ -209,6 +227,10 @@ export function AdminSortableList<T extends SortableRecord>({
             <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
             Reset filters
           </Button>
+        </div>
+      ) : renderGridCard && viewMode === 'visual' ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filteredItems.map((item, idx) => renderGridCard(item, idx))}
         </div>
       ) : (
         <div className={`space-y-3 ${isUpdating ? 'opacity-60 pointer-events-none' : ''}`}>

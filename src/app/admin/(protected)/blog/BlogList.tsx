@@ -2,8 +2,10 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import {
+  Calendar,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -14,8 +16,10 @@ import {
   RotateCcw,
   Search,
   Trash2,
+  User,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { AdminViewToggle } from '@/components/admin/AdminCharts'
 import {
   AdminConfirmDialog,
   AdminEmptyState,
@@ -24,12 +28,16 @@ import {
   type StatusFilterValue,
 } from '@/components/admin/AdminStates'
 import { useAdminToast } from '@/components/admin/AdminToast'
+import { isSafeHttpUrl } from '@/lib/url'
 import { deleteBlogPost, duplicateBlogPost, setBlogPostStatus } from './actions'
 
 interface BlogPost {
   id: string
   title?: string | null
   slug?: string | null
+  excerpt?: string | null
+  cover_image_url?: string | null
+  author?: string | null
   status?: string | null
   created_at?: string | null
   published_at?: string | null
@@ -58,6 +66,7 @@ export function BlogList({
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilterValue>('all')
+  const [viewMode, setViewMode] = useState<'visual' | 'list'>('visual')
   const [page, setPage] = useState(1)
   const toast = useAdminToast()
 
@@ -188,14 +197,17 @@ export function BlogList({
             className="adm-input pl-9"
           />
         </div>
-        <AdminStatusFilterTabs
-          value={statusFilter}
-          onChange={(next) => {
-            setStatusFilter(next)
-            setPage(1)
-          }}
-          counts={statusCounts}
-        />
+        <div className="flex flex-wrap items-center gap-2 justify-between lg:justify-end">
+          <AdminStatusFilterTabs
+            value={statusFilter}
+            onChange={(next) => {
+              setStatusFilter(next)
+              setPage(1)
+            }}
+            counts={statusCounts}
+          />
+          <AdminViewToggle mode={viewMode} onChange={setViewMode} variant="grid-list" />
+        </div>
       </div>
 
       {filteredPosts.length === 0 ? (
@@ -214,6 +226,141 @@ export function BlogList({
             <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
             Reset filters
           </Button>
+        </div>
+      ) : viewMode === 'visual' ? (
+        /* Visual Editorial Card Gallery */
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {paginatedPosts.map((post) => {
+            const titleLabel = post.title || 'Untitled Post'
+            const slugLabel = post.slug || ''
+            const cover = post.cover_image_url?.trim() || ''
+            const hasSafeCover =
+              Boolean(cover) &&
+              (isSafeHttpUrl(cover) || (cover.startsWith('/') && !cover.startsWith('//')))
+
+            return (
+              <article
+                key={post.id}
+                className="group adm-visual-card flex flex-col overflow-hidden"
+              >
+                {/* Cover Artwork */}
+                <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-adm-border bg-adm-surface-2">
+                  {hasSafeCover ? (
+                    <Image
+                      src={cover}
+                      alt={titleLabel}
+                      fill
+                      unoptimized
+                      className="object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                  ) : (
+                    <div
+                      className="absolute inset-0 flex items-center justify-center"
+                      style={{
+                        backgroundImage:
+                          'radial-gradient(ellipse 80% 70% at 25% 20%, var(--adm-accent-soft), transparent 70%), linear-gradient(135deg, rgba(139,92,246,0.14), rgba(16,185,129,0.08))',
+                      }}
+                    >
+                      <div className="w-11 h-11 rounded-2xl border border-adm-border bg-adm-surface/80 backdrop-blur-sm flex items-center justify-center text-adm-accent shadow-sm">
+                        <PenSquare className="w-5 h-5" />
+                      </div>
+                    </div>
+                  )}
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/55 to-transparent" />
+                  <div className="absolute top-3 right-3 z-10">
+                    <AdminStatusToggle
+                      status={post.status}
+                      itemLabel={titleLabel}
+                      onToggle={(nextStatus) => handleToggleStatus(post, nextStatus)}
+                    />
+                  </div>
+                  {slugLabel && (
+                    <span className="absolute bottom-2.5 left-3 right-3 truncate text-[11px] font-mono text-white/90 drop-shadow">
+                      /blog/{slugLabel}
+                    </span>
+                  )}
+                </div>
+
+                {/* Card Body */}
+                <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                  <div className="space-y-1.5">
+                    <Link
+                      href={`/admin/blog/${post.id}`}
+                      className="text-base font-semibold text-adm-text group-hover:text-adm-accent transition-colors line-clamp-2 leading-snug"
+                    >
+                      {titleLabel}
+                    </Link>
+                    <p className="text-xs text-adm-muted line-clamp-2 leading-relaxed">
+                      {post.excerpt?.trim() || 'No excerpt added yet — open the editor to add a summary.'}
+                    </p>
+                  </div>
+
+                  <div className="space-y-3 pt-2 border-t border-adm-border">
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-adm-subtle">
+                      <span className="inline-flex items-center gap-1 truncate">
+                        <User className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{post.author?.trim() || 'Abimbola'}</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1 shrink-0 adm-num">
+                        <Calendar className="w-3 h-3" />
+                        {formatDate(post.published_at || post.created_at)}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <Button variant="secondary" size="sm" asChild className="flex-1 h-8 text-xs">
+                        <Link href={`/admin/blog/${post.id}`}>
+                          <Edit className="h-3.5 w-3.5 mr-1.5" />
+                          Edit Post
+                        </Link>
+                      </Button>
+                      <div className="flex items-center gap-1">
+                        {post.status === 'published' && slugLabel && (
+                          <Button variant="outline" size="icon" className="h-8 w-8" asChild>
+                            <a
+                              href={`/blog/${slugLabel}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={`View ${titleLabel}`}
+                              title="Open live article"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                            </a>
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          className="h-8 w-8"
+                          disabled={duplicatingId === post.id}
+                          aria-label={`Duplicate ${titleLabel}`}
+                          title="Duplicate as draft"
+                          onClick={() => handleDuplicate(post)}
+                        >
+                          {duplicatingId === post.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          className="h-8 w-8 text-adm-danger-text hover:bg-adm-danger-bg hover:border-adm-danger-border"
+                          aria-label={`Delete ${titleLabel}`}
+                          onClick={() => setDeleteTarget(post)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            )
+          })}
         </div>
       ) : (
         <>

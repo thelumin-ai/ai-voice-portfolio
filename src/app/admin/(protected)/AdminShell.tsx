@@ -588,7 +588,7 @@ function AdminShellInner({
         <main
           id="admin-main-content"
           tabIndex={-1}
-          className="flex-1 overflow-y-auto custom-scrollbar focus:outline-none pb-20 md:pb-6"
+          className="adm-canvas flex-1 overflow-y-auto custom-scrollbar focus:outline-none pb-20 md:pb-6"
           style={{ padding: 'var(--adm-pad)' }}
         >
           <div className="max-w-6xl mx-auto space-y-6 pb-14 md:pb-4">

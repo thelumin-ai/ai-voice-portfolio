@@ -149,8 +149,63 @@
   }
 
   .adm-surface {
-    @apply rounded-xl border border-adm-border bg-adm-surface text-adm-text;
+    @apply rounded-2xl border border-adm-border bg-adm-surface text-adm-text;
     box-shadow: var(--adm-shadow-card);
+  }
+
+  .adm-surface-elevated {
+    @apply relative overflow-hidden rounded-2xl border border-adm-border bg-adm-surface text-adm-text transition-all duration-200;
+    box-shadow: var(--adm-shadow-card);
+    background-image: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.03) 0%,
+      rgba(255, 255, 255, 0) 48%
+    );
+  }
+
+  .admin-root[data-mode="light"] .adm-surface-elevated {
+    background-image: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.9) 0%,
+      rgba(248, 250, 252, 0.65) 100%
+    );
+  }
+
+  .adm-canvas {
+    background-color: var(--adm-bg);
+    background-image:
+      radial-gradient(ellipse 75% 42% at 50% -10%, var(--adm-accent-soft), transparent 72%),
+      radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+    background-size: 100% 100%, 24px 24px;
+    background-position: top center, 0 0;
+  }
+
+  .admin-root[data-mode="light"] .adm-canvas {
+    background-image:
+      radial-gradient(ellipse 75% 42% at 50% -12%, var(--adm-accent-soft), transparent 70%),
+      radial-gradient(rgba(15, 23, 42, 0.055) 1px, transparent 1px);
+    background-size: 100% 100%, 24px 24px;
+  }
+
+  .adm-hero-banner {
+    @apply relative overflow-hidden rounded-2xl border border-adm-border bg-adm-surface text-adm-text;
+    box-shadow: var(--adm-shadow-card);
+    background-image:
+      radial-gradient(ellipse 65% 110% at 96% 12%, var(--adm-accent-soft), transparent 68%),
+      radial-gradient(ellipse 45% 90% at 8% 110%, rgba(16, 185, 129, 0.08), transparent 65%);
+  }
+
+  .adm-visual-card {
+    @apply relative overflow-hidden rounded-2xl border border-adm-border bg-adm-surface text-adm-text transition-all duration-200 hover:-translate-y-0.5 hover:border-adm-accent/45;
+    box-shadow: var(--adm-shadow-card);
+  }
+
+  .adm-visual-card:hover {
+    box-shadow: 0 14px 32px -12px rgba(0, 0, 0, 0.48), 0 0 0 1px var(--adm-accent-soft);
+  }
+
+  .admin-root[data-mode="light"] .adm-visual-card:hover {
+    box-shadow: 0 14px 28px -10px rgba(15, 23, 42, 0.14), 0 0 0 1px var(--adm-accent-soft);
   }
 
   .adm-popover {
