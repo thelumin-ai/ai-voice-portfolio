@@ -1,18 +1,30 @@
 'use client'
 
 import { useState } from 'react'
+import Image from 'next/image'
 import { useForm, useFieldArray, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
-import { Plus, Trash2 } from 'lucide-react'
+import {
+  CheckCircle2,
+  Circle,
+  ExternalLink,
+  Mic,
+  Plus,
+  Sparkles,
+  Trash2,
+  TrendingUp,
+} from 'lucide-react'
 import { useCaseSchema, UseCaseFormValues } from '@/lib/validations/useCase'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { DynamicLucideIcon } from '@/components/DynamicLucideIcon'
 import { AdminImageUpload } from '@/components/admin/AdminImageUpload'
 import { AdminIconPicker } from '@/components/admin/AdminIconPicker'
 import { AdminStickyFormBar } from '@/components/admin/AdminStickyFormBar'
 import { useAdminToast } from '@/components/admin/AdminToast'
 import { getErrorMessage } from '@/lib/errors'
+import { isSafeHttpUrl } from '@/lib/url'
 import { createUseCase, updateUseCase } from './actions'
 
 interface UseCaseFormProps {
@@ -79,11 +91,34 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
     name: 'results',
   })
 
+  const currentName = useWatch({ control: form.control, name: 'name' }) || ''
   const currentSlug = useWatch({ control: form.control, name: 'industry_slug' }) || ''
+  const currentHeadline = useWatch({ control: form.control, name: 'headline' }) || ''
+  const currentSubhead = useWatch({ control: form.control, name: 'subhead' }) || ''
+  const currentProblem = useWatch({ control: form.control, name: 'problem' }) || ''
+  const currentStatus = useWatch({ control: form.control, name: 'status' }) || 'published'
+  const currentVoiceUrl = useWatch({ control: form.control, name: 'voice_agent_url' }) || ''
   const watchedFeatures = useWatch({ control: form.control, name: 'features' })
   const features = Array.isArray(watchedFeatures) ? watchedFeatures : ['']
+  const watchedFlow = useWatch({ control: form.control, name: 'flow' }) || []
+  const watchedResults = useWatch({ control: form.control, name: 'results' }) || []
   const currentIconName = useWatch({ control: form.control, name: 'icon_name' }) || 'Briefcase'
   const currentCoverUrl = useWatch({ control: form.control, name: 'cover_image_url' }) || ''
+
+  const hasSafeCover =
+    Boolean(currentCoverUrl.trim()) &&
+    (isSafeHttpUrl(currentCoverUrl.trim()) ||
+      (currentCoverUrl.trim().startsWith('/') && !currentCoverUrl.trim().startsWith('//')))
+
+  const readinessItems = [
+    { label: 'Name, Headline & Subhead', done: Boolean(currentName.trim() && currentHeadline.trim() && currentSubhead.trim()) },
+    { label: 'Problem Statement', done: Boolean(currentProblem.trim()) },
+    { label: 'Key Capabilities', done: features.some((f) => f.trim().length > 0) },
+    { label: 'Conversation Flow Steps', done: watchedFlow.some((s) => s?.step?.trim()) },
+    { label: 'Expected ROI Outcomes', done: watchedResults.some((r) => r?.stat?.trim() && r?.label?.trim()) },
+    { label: 'Live Voice Agent (Optional)', done: Boolean(currentVoiceUrl.trim()) },
+  ]
+  const completedCount = readinessItems.filter((r) => r.done).length
 
   const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value
@@ -125,7 +160,7 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
   }
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pb-8">
+    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pb-16">
       {error && (
         <div
           role="alert"
@@ -135,323 +170,492 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
         </div>
       )}
 
-      <Card>
-        <CardContent className="pt-6 space-y-5">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label htmlFor="uc-name" className="adm-label">
-                Industry Name <span className="text-adm-danger-text">*</span>
-              </label>
-              <input
-                id="uc-name"
-                {...form.register('name')}
-                onChange={handleNameChange}
-                className="adm-input"
-                placeholder="e.g. Real Estate"
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Main Editorial Studio Column */}
+        <div className="lg:col-span-8 space-y-6">
+          {/* 1. Industry Identity & Hero Story */}
+          <Card>
+            <CardHeader className="pb-3 border-b border-adm-border">
+              <CardTitle className="text-base flex items-center gap-2.5">
+                <span className="w-6 h-6 rounded-lg bg-adm-accent-soft text-adm-accent text-xs font-bold flex items-center justify-center adm-num">
+                  01
+                </span>
+                Industry Identity &amp; Hero Copy
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="pt-5 space-y-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label htmlFor="uc-name" className="adm-label">
+                    Industry Name <span className="text-adm-danger-text">*</span>
+                  </label>
+                  <input
+                    id="uc-name"
+                    {...form.register('name')}
+                    onChange={handleNameChange}
+                    className="adm-input"
+                    placeholder="e.g. Real Estate"
+                  />
+                  {form.formState.errors.name && (
+                    <p className="adm-error">{form.formState.errors.name.message}</p>
+                  )}
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="uc-slug" className="adm-label">
+                    Industry Slug (URL) <span className="text-adm-danger-text">*</span>
+                  </label>
+                  <input
+                    id="uc-slug"
+                    {...form.register('industry_slug', {
+                      onChange: () => setSlugManuallyEdited(true),
+                    })}
+                    className="adm-input font-mono text-xs sm:text-sm"
+                    placeholder="e.g. real-estate"
+                  />
+                  <p className="adm-hint font-mono">
+                    Live URL: /use-cases/{currentSlug || 'your-industry'}
+                  </p>
+                  {form.formState.errors.industry_slug && (
+                    <p className="adm-error">{form.formState.errors.industry_slug.message}</p>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="uc-headline" className="adm-label">
+                  Headline <span className="text-adm-danger-text">*</span>
+                </label>
+                <input
+                  id="uc-headline"
+                  {...form.register('headline')}
+                  className="adm-input"
+                  placeholder="e.g. Convert Property Leads in Under 5 Seconds"
+                />
+                {form.formState.errors.headline && (
+                  <p className="adm-error">{form.formState.errors.headline.message}</p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="uc-subhead" className="adm-label">
+                  Subhead <span className="text-adm-danger-text">*</span>
+                </label>
+                <input
+                  id="uc-subhead"
+                  {...form.register('subhead')}
+                  className="adm-input"
+                  placeholder="Short pitch displayed beneath the page headline..."
+                />
+                {form.formState.errors.subhead && (
+                  <p className="adm-error">{form.formState.errors.subhead.message}</p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="uc-problem" className="adm-label">
+                  The Problem <span className="text-adm-danger-text">*</span>
+                </label>
+                <textarea
+                  id="uc-problem"
+                  {...form.register('problem')}
+                  rows={3}
+                  className="adm-input"
+                  placeholder="Describe the core bottleneck this industry faces before AI automation..."
+                />
+                {form.formState.errors.problem && (
+                  <p className="adm-error">{form.formState.errors.problem.message}</p>
+                )}
+              </div>
+
+              <AdminIconPicker
+                label="Industry Icon"
+                value={currentIconName}
+                onChange={(name) =>
+                  form.setValue('icon_name', name, { shouldValidate: true, shouldDirty: true })
+                }
               />
-              {form.formState.errors.name && (
-                <p className="adm-error">{form.formState.errors.name.message}</p>
+              <input type="hidden" {...form.register('icon_name')} />
+
+              <div className="space-y-1.5 pt-2 border-t border-adm-border">
+                <label htmlFor="uc-voice-agent" className="adm-label flex items-center gap-1.5">
+                  <Mic className="w-3.5 h-3.5 text-adm-accent" />
+                  Interactive Live Voice Agent (Optional)
+                </label>
+                <input
+                  id="uc-voice-agent"
+                  {...form.register('voice_agent_url')}
+                  className="adm-input"
+                  placeholder="Paste ElevenLabs, Retell AI, or Vapi link / Agent ID..."
+                />
+                <p className="adm-hint">
+                  Attach any ElevenLabs, Retell, or Vapi voice agent to embed a live interactive test console directly on this industry page.
+                </p>
+                {form.formState.errors.voice_agent_url && (
+                  <p className="adm-error">{form.formState.errors.voice_agent_url.message}</p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* 2. Key Capabilities & Features */}
+          <Card>
+            <CardHeader className="pb-3 border-b border-adm-border">
+              <div className="flex items-center justify-between gap-2">
+                <CardTitle className="text-base flex items-center gap-2.5">
+                  <span className="w-6 h-6 rounded-lg bg-adm-accent-soft text-adm-accent text-xs font-bold flex items-center justify-center adm-num">
+                    02
+                  </span>
+                  Key Capabilities &amp; Features
+                </CardTitle>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    form.setValue('features', [...features, ''], {
+                      shouldValidate: true,
+                      shouldDirty: true,
+                    })
+                  }}
+                >
+                  <Plus className="w-4 h-4 mr-1.5" />
+                  Add Feature
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="pt-5 space-y-3">
+              {features.map((feature, index) => (
+                <div key={index} className="flex gap-2 items-center">
+                  <span className="w-6 text-center text-xs font-semibold text-adm-subtle adm-num shrink-0">
+                    {index + 1}.
+                  </span>
+                  <input
+                    value={feature}
+                    onChange={(e) => {
+                      const next = [...features]
+                      next[index] = e.target.value
+                      form.setValue('features', next, { shouldValidate: true, shouldDirty: true })
+                    }}
+                    placeholder="e.g. Instant callback in under 5 seconds"
+                    className="adm-input flex-1"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    aria-label="Remove feature"
+                    onClick={() => {
+                      form.setValue(
+                        'features',
+                        features.filter((_, i) => i !== index),
+                        { shouldValidate: true, shouldDirty: true }
+                      )
+                    }}
+                    className="text-adm-danger-text hover:bg-adm-danger-bg hover:border-adm-danger-border shrink-0"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                </div>
+              ))}
+              {form.formState.errors.features && (
+                <p className="adm-error">
+                  {form.formState.errors.features.message ||
+                    form.formState.errors.features.root?.message ||
+                    'Please check your feature entries (max 300 characters each).'}
+                </p>
               )}
-            </div>
-            <div className="space-y-1.5">
-              <label htmlFor="uc-slug" className="adm-label">
-                Industry Slug (URL) <span className="text-adm-danger-text">*</span>
-              </label>
-              <input
-                id="uc-slug"
-                {...form.register('industry_slug', {
-                  onChange: () => setSlugManuallyEdited(true),
-                })}
-                className="adm-input font-mono text-xs sm:text-sm"
-                placeholder="e.g. real-estate"
-              />
-              <p className="adm-hint font-mono">
-                Live URL: /use-cases/{currentSlug || 'your-industry'}
-              </p>
-              {form.formState.errors.industry_slug && (
-                <p className="adm-error">{form.formState.errors.industry_slug.message}</p>
+            </CardContent>
+          </Card>
+
+          {/* 3. Conversation Flow Steps */}
+          <Card>
+            <CardHeader className="pb-3 border-b border-adm-border">
+              <div className="flex items-center justify-between gap-2">
+                <CardTitle className="text-base flex items-center gap-2.5">
+                  <span className="w-6 h-6 rounded-lg bg-adm-accent-soft text-adm-accent text-xs font-bold flex items-center justify-center adm-num">
+                    03
+                  </span>
+                  Conversation Flow Steps
+                </CardTitle>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => appendFlow({ step: '', desc: '' })}
+                >
+                  <Plus className="w-4 h-4 mr-1.5" />
+                  Add Step
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="pt-5 space-y-3.5">
+              {flowFields.map((field, index) => (
+                <div
+                  key={field.id}
+                  className="flex gap-3 items-start border border-adm-border bg-adm-surface-2/40 p-4 rounded-xl"
+                >
+                  <span className="w-7 h-7 rounded-full bg-adm-accent-soft text-adm-accent text-xs font-bold flex items-center justify-center shrink-0 mt-1 adm-num">
+                    {String(index + 1).padStart(2, '0')}
+                  </span>
+                  <div className="flex-1 space-y-2.5">
+                    <input
+                      {...form.register(`flow.${index}.step`)}
+                      placeholder="Step Title (e.g. Lead Captured)"
+                      className="adm-input"
+                    />
+                    {form.formState.errors.flow?.[index]?.step && (
+                      <p className="adm-error">{form.formState.errors.flow[index]?.step?.message}</p>
+                    )}
+                    <input
+                      {...form.register(`flow.${index}.desc`)}
+                      placeholder="Step Description"
+                      className="adm-input"
+                    />
+                    {form.formState.errors.flow?.[index]?.desc && (
+                      <p className="adm-error">{form.formState.errors.flow[index]?.desc?.message}</p>
+                    )}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    aria-label="Remove step"
+                    onClick={() => removeFlow(index)}
+                    className="text-adm-danger-text hover:bg-adm-danger-bg hover:border-adm-danger-border shrink-0"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                </div>
+              ))}
+              {(form.formState.errors.flow?.message || form.formState.errors.flow?.root?.message) && (
+                <p className="adm-error">
+                  {form.formState.errors.flow?.message || form.formState.errors.flow?.root?.message}
+                </p>
               )}
-            </div>
-          </div>
+            </CardContent>
+          </Card>
 
-          <div className="space-y-1.5">
-            <label htmlFor="uc-headline" className="adm-label">
-              Headline <span className="text-adm-danger-text">*</span>
-            </label>
-            <input
-              id="uc-headline"
-              {...form.register('headline')}
-              className="adm-input"
-              placeholder="e.g. Convert Property Leads in Under 5 Seconds"
-            />
-            {form.formState.errors.headline && (
-              <p className="adm-error">{form.formState.errors.headline.message}</p>
-            )}
-          </div>
+          {/* 4. Expected Outcomes */}
+          <Card>
+            <CardHeader className="pb-3 border-b border-adm-border">
+              <div className="flex items-center justify-between gap-2">
+                <CardTitle className="text-base flex items-center gap-2.5">
+                  <span className="w-6 h-6 rounded-lg bg-adm-accent-soft text-adm-accent text-xs font-bold flex items-center justify-center adm-num">
+                    04
+                  </span>
+                  Expected ROI Outcomes
+                </CardTitle>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => appendResult({ stat: '', label: '' })}
+                >
+                  <Plus className="w-4 h-4 mr-1.5" />
+                  Add Outcome
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="pt-5 space-y-3">
+              {resultFields.map((field, index) => (
+                <div
+                  key={field.id}
+                  className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3 items-start"
+                >
+                  <div className="space-y-1">
+                    <input
+                      {...form.register(`results.${index}.stat`)}
+                      placeholder="Stat (e.g. 300%)"
+                      className="adm-input font-semibold"
+                    />
+                    {form.formState.errors.results?.[index]?.stat && (
+                      <p className="adm-error">{form.formState.errors.results[index]?.stat?.message}</p>
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    <input
+                      {...form.register(`results.${index}.label`)}
+                      placeholder="Label (e.g. Connect Rate)"
+                      className="adm-input"
+                    />
+                    {form.formState.errors.results?.[index]?.label && (
+                      <p className="adm-error">{form.formState.errors.results[index]?.label?.message}</p>
+                    )}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    aria-label="Remove result"
+                    onClick={() => removeResult(index)}
+                    className="text-adm-danger-text hover:bg-adm-danger-bg hover:border-adm-danger-border"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                </div>
+              ))}
+              {(form.formState.errors.results?.message ||
+                form.formState.errors.results?.root?.message) && (
+                <p className="adm-error">
+                  {form.formState.errors.results?.message ||
+                    form.formState.errors.results?.root?.message}
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
 
-          <div className="space-y-1.5">
-            <label htmlFor="uc-subhead" className="adm-label">
-              Subhead <span className="text-adm-danger-text">*</span>
-            </label>
-            <input
-              id="uc-subhead"
-              {...form.register('subhead')}
-              className="adm-input"
-              placeholder="Short pitch displayed beneath the page headline..."
-            />
-            {form.formState.errors.subhead && (
-              <p className="adm-error">{form.formState.errors.subhead.message}</p>
-            )}
-          </div>
+        {/* Sticky Right Rail: Publishing, Cover Image, Live Card Preview & Readiness */}
+        <aside className="lg:col-span-4 space-y-5 lg:sticky lg:top-20">
+          <Card>
+            <CardContent className="p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-adm-border">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-adm-subtle">
+                  Publishing
+                </h3>
+                {initialData?.id && currentStatus === 'published' && currentSlug && (
+                  <a
+                    href={`/use-cases/${currentSlug}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-adm-accent hover:underline"
+                  >
+                    View live
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
+              </div>
 
-          <div className="space-y-1.5">
-            <label htmlFor="uc-problem" className="adm-label">
-              The Problem <span className="text-adm-danger-text">*</span>
-            </label>
-            <textarea
-              id="uc-problem"
-              {...form.register('problem')}
-              rows={3}
-              className="adm-input"
-              placeholder="Describe the core bottleneck this industry faces before AI automation..."
-            />
-            {form.formState.errors.problem && (
-              <p className="adm-error">{form.formState.errors.problem.message}</p>
-            )}
-          </div>
+              <div className="space-y-1.5">
+                <label htmlFor="uc-status" className="adm-label">
+                  Status
+                </label>
+                <select id="uc-status" {...form.register('status')} className="adm-input">
+                  <option value="published">Published</option>
+                  <option value="draft">Draft</option>
+                  <option value="archived">Archived</option>
+                </select>
+              </div>
+            </CardContent>
+          </Card>
 
-          <AdminIconPicker
-            label="Industry Icon"
-            value={currentIconName}
-            onChange={(name) =>
-              form.setValue('icon_name', name, { shouldValidate: true, shouldDirty: true })
-            }
-          />
-          <input type="hidden" {...form.register('icon_name')} />
-
-          <div className="space-y-1.5">
-            <label htmlFor="uc-voice-agent" className="adm-label">
-              Interactive Live Voice Agent (Optional)
-            </label>
-            <input
-              id="uc-voice-agent"
-              {...form.register('voice_agent_url')}
-              className="adm-input"
-              placeholder="Paste ElevenLabs, Retell AI, or Vapi link / Agent ID..."
-            />
-            <p className="adm-hint">
-              Attach any ElevenLabs, Retell, or Vapi voice agent to embed a live interactive test console directly on this industry page.
-            </p>
-            {form.formState.errors.voice_agent_url && (
-              <p className="adm-error">{form.formState.errors.voice_agent_url.message}</p>
-            )}
-          </div>
-
-          <div className="max-w-xs space-y-1.5">
-            <label htmlFor="uc-status" className="adm-label">
-              Status
-            </label>
-            <select id="uc-status" {...form.register('status')} className="adm-input">
-              <option value="published">Published</option>
-              <option value="draft">Draft</option>
-              <option value="archived">Archived</option>
-            </select>
-          </div>
-
-          <div className="pt-2 border-t border-adm-border">
-            <AdminImageUpload
-              label="Cover Image (Optional)"
-              hint="Upload a banner image or paste an https:// URL."
-              folder="use-cases"
-              prefix="cover"
-              aspect="video"
-              allowManualUrl
-              value={currentCoverUrl}
-              onChange={(url) =>
-                form.setValue('cover_image_url', url, { shouldValidate: true, shouldDirty: true })
-              }
-              error={form.formState.errors.cover_image_url?.message}
-            />
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">Key Capabilities &amp; Features</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {features.map((feature, index) => (
-            <div key={index} className="flex gap-2">
-              <input
-                value={feature}
-                onChange={(e) => {
-                  const next = [...features]
-                  next[index] = e.target.value
-                  form.setValue('features', next, { shouldValidate: true, shouldDirty: true })
-                }}
-                placeholder="e.g. Instant callback in under 5 seconds"
-                className="adm-input flex-1"
+          <Card>
+            <CardContent className="p-5">
+              <AdminImageUpload
+                label="Cover Image (Optional)"
+                hint="Upload a banner image or paste an https:// URL."
+                folder="use-cases"
+                prefix="cover"
+                aspect="video"
+                allowManualUrl
+                value={currentCoverUrl}
+                onChange={(url) =>
+                  form.setValue('cover_image_url', url, { shouldValidate: true, shouldDirty: true })
+                }
+                error={form.formState.errors.cover_image_url?.message}
               />
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                aria-label="Remove feature"
-                onClick={() => {
-                  form.setValue(
-                    'features',
-                    features.filter((_, i) => i !== index),
-                    { shouldValidate: true, shouldDirty: true }
-                  )
-                }}
-                className="text-adm-danger-text hover:bg-adm-danger-bg hover:border-adm-danger-border shrink-0"
-              >
-                <Trash2 className="w-4 h-4" />
-              </Button>
-            </div>
-          ))}
-          {form.formState.errors.features && (
-            <p className="adm-error">
-              {form.formState.errors.features.message ||
-                form.formState.errors.features.root?.message ||
-                'Please check your feature entries (max 300 characters each).'}
-            </p>
-          )}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              form.setValue('features', [...features, ''], {
-                shouldValidate: true,
-                shouldDirty: true,
-              })
-            }}
-          >
-            <Plus className="w-4 h-4 mr-1.5" />
-            Add Feature
-          </Button>
-        </CardContent>
-      </Card>
+            </CardContent>
+          </Card>
 
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">Conversation Flow Steps</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {flowFields.map((field, index) => (
-            <div
-              key={field.id}
-              className="flex gap-3 items-start border border-adm-border bg-adm-surface-2/40 p-4 rounded-xl"
-            >
-              <div className="flex-1 space-y-2.5">
-                <input
-                  {...form.register(`flow.${index}.step`)}
-                  placeholder="Step Title (e.g. Lead Captured)"
-                  className="adm-input"
-                />
-                {form.formState.errors.flow?.[index]?.step && (
-                  <p className="adm-error">{form.formState.errors.flow[index]?.step?.message}</p>
-                )}
-                <input
-                  {...form.register(`flow.${index}.desc`)}
-                  placeholder="Step Description"
-                  className="adm-input"
-                />
-                {form.formState.errors.flow?.[index]?.desc && (
-                  <p className="adm-error">{form.formState.errors.flow[index]?.desc?.message}</p>
-                )}
+          {/* Live Use Case Card Preview */}
+          <Card>
+            <CardContent className="p-5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wider text-adm-subtle">
+                  Live Card Preview
+                </span>
+                <span className="text-[11px] font-mono text-adm-subtle">/use-cases</span>
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                aria-label="Remove step"
-                onClick={() => removeFlow(index)}
-                className="text-adm-danger-text hover:bg-adm-danger-bg hover:border-adm-danger-border shrink-0"
-              >
-                <Trash2 className="w-4 h-4" />
-              </Button>
-            </div>
-          ))}
-          {(form.formState.errors.flow?.message || form.formState.errors.flow?.root?.message) && (
-            <p className="adm-error">
-              {form.formState.errors.flow?.message || form.formState.errors.flow?.root?.message}
-            </p>
-          )}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => appendFlow({ step: '', desc: '' })}
-          >
-            <Plus className="w-4 h-4 mr-1.5" />
-            Add Step
-          </Button>
-        </CardContent>
-      </Card>
 
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">Expected Outcomes</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {resultFields.map((field, index) => (
-            <div
-              key={field.id}
-              className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3 items-start"
-            >
-              <div className="space-y-1">
-                <input
-                  {...form.register(`results.${index}.stat`)}
-                  placeholder="Stat (e.g. 300%)"
-                  className="adm-input"
-                />
-                {form.formState.errors.results?.[index]?.stat && (
-                  <p className="adm-error">{form.formState.errors.results[index]?.stat?.message}</p>
-                )}
+              <div className="rounded-xl border border-adm-border bg-adm-surface-2/60 overflow-hidden">
+                <div className="relative aspect-video bg-adm-surface border-b border-adm-border flex items-center justify-center overflow-hidden">
+                  {hasSafeCover ? (
+                    <Image
+                      src={currentCoverUrl.trim()}
+                      alt={currentName || 'Cover preview'}
+                      fill
+                      unoptimized
+                      className="object-cover"
+                    />
+                  ) : (
+                    <div className="w-11 h-11 rounded-xl bg-adm-accent-soft text-adm-accent flex items-center justify-center">
+                      <DynamicLucideIcon name={currentIconName} fallback="Layers" className="w-5 h-5" />
+                    </div>
+                  )}
+                  {currentVoiceUrl.trim() && (
+                    <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-emerald-500/90 text-black px-2 py-0.5 text-[10px] font-bold">
+                      <Mic className="w-2.5 h-2.5" />
+                      Live Voice Demo
+                    </span>
+                  )}
+                </div>
+
+                <div className="p-3.5 space-y-2.5">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-adm-accent">
+                    <Sparkles className="w-3 h-3" />
+                    <span className="truncate">{currentName.trim() || 'Industry Name'}</span>
+                  </div>
+                  <h4 className="text-sm font-bold text-adm-text line-clamp-2 leading-snug">
+                    {currentHeadline.trim() || 'Your industry headline appears here'}
+                  </h4>
+                  <p className="text-xs text-adm-muted line-clamp-2">
+                    {currentSubhead.trim() || 'Short pitch displayed beneath the headline.'}
+                  </p>
+                  {watchedResults.filter((r) => r?.stat || r?.label).length > 0 && (
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      {watchedResults
+                        .filter((r) => r?.stat || r?.label)
+                        .slice(0, 2)
+                        .map((r, i) => (
+                          <div
+                            key={i}
+                            className="rounded-lg border border-adm-border bg-adm-surface px-2.5 py-1.5"
+                          >
+                            <p className="text-xs font-bold text-adm-accent truncate adm-num">
+                              {r.stat || '—'}
+                            </p>
+                            <p className="text-[10px] text-adm-subtle truncate">
+                              {r.label || 'Outcome'}
+                            </p>
+                          </div>
+                        ))}
+                    </div>
+                  )}
+                </div>
               </div>
-              <div className="space-y-1">
-                <input
-                  {...form.register(`results.${index}.label`)}
-                  placeholder="Label (e.g. Connect Rate)"
-                  className="adm-input"
-                />
-                {form.formState.errors.results?.[index]?.label && (
-                  <p className="adm-error">{form.formState.errors.results[index]?.label?.message}</p>
-                )}
+            </CardContent>
+          </Card>
+
+          {/* Page Completeness Checklist */}
+          <Card>
+            <CardContent className="p-5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wider text-adm-subtle flex items-center gap-1.5">
+                  <TrendingUp className="w-3.5 h-3.5 text-adm-accent" />
+                  Page Readiness
+                </span>
+                <span className="text-xs font-bold text-adm-text adm-num">
+                  {completedCount}/{readinessItems.length}
+                </span>
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                aria-label="Remove result"
-                onClick={() => removeResult(index)}
-                className="text-adm-danger-text hover:bg-adm-danger-bg hover:border-adm-danger-border"
-              >
-                <Trash2 className="w-4 h-4" />
-              </Button>
-            </div>
-          ))}
-          {(form.formState.errors.results?.message ||
-            form.formState.errors.results?.root?.message) && (
-            <p className="adm-error">
-              {form.formState.errors.results?.message ||
-                form.formState.errors.results?.root?.message}
-            </p>
-          )}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => appendResult({ stat: '', label: '' })}
-          >
-            <Plus className="w-4 h-4 mr-1.5" />
-            Add Outcome
-          </Button>
-        </CardContent>
-      </Card>
+              <ul className="space-y-1.5">
+                {readinessItems.map((item) => (
+                  <li key={item.label} className="flex items-center gap-2 text-xs">
+                    {item.done ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                    ) : (
+                      <Circle className="w-3.5 h-3.5 text-adm-subtle shrink-0" />
+                    )}
+                    <span className={item.done ? 'text-adm-text' : 'text-adm-muted'}>
+                      {item.label}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        </aside>
+      </div>
 
       <AdminStickyFormBar
         isSubmitting={isSubmitting}

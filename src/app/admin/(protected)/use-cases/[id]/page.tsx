@@ -14,7 +14,7 @@ export default async function EditUseCasePage({ params }: { params: Promise<{ id
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="space-y-6">
       <AdminPageHeader
         title="Edit Use Case"
         description={`Updating "${usecase.name || 'Use Case'}"`}

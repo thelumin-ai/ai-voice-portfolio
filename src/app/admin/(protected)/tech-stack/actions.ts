@@ -61,15 +61,19 @@ export async function createTechItem(data: TechStackFormValues) {
 
   const validatedData = parsed.data
 
-  const { error } = await auth.supabase.from('tech_stack').insert([
-    {
-      name: validatedData.name,
-      category: validatedData.category,
-      icon_url: validatedData.icon_url,
-      status: validatedData.status,
-      display_order: validatedData.display_order,
-    },
-  ])
+  const { data: inserted, error } = await auth.supabase
+    .from('tech_stack')
+    .insert([
+      {
+        name: validatedData.name,
+        category: validatedData.category,
+        icon_url: validatedData.icon_url,
+        status: validatedData.status,
+        display_order: validatedData.display_order,
+      },
+    ])
+    .select()
+    .single()
 
   if (error) {
     console.error('Error creating tech item:', error)
@@ -79,7 +83,7 @@ export async function createTechItem(data: TechStackFormValues) {
   invalidatePublicTags(CACHE_TAGS.techStack)
   revalidatePath('/admin/tech-stack')
   revalidatePath('/')
-  return { success: true }
+  return { success: true, data: inserted }
 }
 
 export async function updateTechItem(id: string, data: TechStackFormValues) {
@@ -101,7 +105,7 @@ export async function updateTechItem(id: string, data: TechStackFormValues) {
     .eq('id', id)
     .maybeSingle()
 
-  const { error } = await auth.supabase
+  const { data: updated, error } = await auth.supabase
     .from('tech_stack')
     .update({
       name: validatedData.name,
@@ -111,6 +115,8 @@ export async function updateTechItem(id: string, data: TechStackFormValues) {
       display_order: validatedData.display_order,
     })
     .eq('id', id)
+    .select()
+    .single()
 
   if (error) {
     console.error('Error updating tech item:', error)
@@ -124,7 +130,7 @@ export async function updateTechItem(id: string, data: TechStackFormValues) {
   invalidatePublicTags(CACHE_TAGS.techStack)
   revalidatePath('/admin/tech-stack')
   revalidatePath('/')
-  return { success: true }
+  return { success: true, data: updated }
 }
 
 export async function deleteTechItem(id: string) {

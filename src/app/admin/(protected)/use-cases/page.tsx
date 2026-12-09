@@ -32,9 +32,7 @@ export default async function UseCasesPage() {
 
       {error && <AdminErrorBanner title="Failed to load use cases" message={error} />}
 
-      <div className="adm-surface adm-card-pad">
-        <UseCasesList initialItems={usecases || []} hasFetchError={Boolean(error)} />
-      </div>
+      <UseCasesList initialItems={usecases || []} hasFetchError={Boolean(error)} />
     </div>
   )
 }

@@ -231,3 +231,61 @@ export async function setUseCaseStatus(id: string, status: 'published' | 'draft'
     tags: [CACHE_TAGS.useCases],
   })
 }
+
+export async function duplicateUseCase(id: string) {
+  const auth = await requireAdmin()
+  if (auth.error || !auth.supabase) return { error: 'Unauthorized' }
+
+  const { data: source, error: fetchError } = await auth.supabase
+    .from('use_cases')
+    .select('*')
+    .eq('id', id)
+    .single()
+
+  if (fetchError || !source) {
+    return { error: 'Could not find use case to duplicate' }
+  }
+
+  const baseSlug = (source.industry_slug || 'industry').replace(/-copy(-\d+)?$/, '')
+  const uniqueSuffix = Date.now().toString(36).slice(-4)
+  const copySlug = `${baseSlug}-copy-${uniqueSuffix}`
+
+  const insertPayload = {
+    industry_slug: copySlug,
+    name: `${source.name || 'Use Case'} (Copy)`,
+    headline: source.headline || '',
+    subhead: source.subhead || '',
+    problem: source.problem || '',
+    features: Array.isArray(source.features) ? source.features : [],
+    flow: Array.isArray(source.flow) ? source.flow : [],
+    results: Array.isArray(source.results) ? source.results : [],
+    cover_image_url: source.cover_image_url || '',
+    icon_name: source.icon_name || 'Briefcase',
+    voice_agent_url: source.voice_agent_url || '',
+    status: 'draft',
+    display_order: typeof source.display_order === 'number' ? source.display_order + 1 : 0,
+  }
+
+  let { data: inserted, error } = await auth.supabase
+    .from('use_cases')
+    .insert([insertPayload])
+    .select()
+    .single()
+
+  if (error && /column .*voice_agent_url.* does not exist/i.test(error.message || '')) {
+    const { voice_agent_url: _v, ...withoutVoice } = insertPayload
+    void _v
+    const retry = await auth.supabase.from('use_cases').insert([withoutVoice]).select().single()
+    inserted = retry.data
+    error = retry.error
+  }
+
+  if (error) {
+    console.error('Error duplicating use case:', error)
+    return { error: 'Failed to duplicate use case' }
+  }
+
+  invalidatePublicTags(CACHE_TAGS.useCases)
+  revalidatePath('/admin/use-cases')
+  return { success: true, data: inserted }
+}

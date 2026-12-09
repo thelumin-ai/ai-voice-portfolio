@@ -49,9 +49,7 @@ export default async function TechStackAdminPage() {
         </div>
       )}
 
-      <div className="adm-surface adm-card-pad">
-        <SortableList initialItems={items} hasFetchError={Boolean(error)} />
-      </div>
+      <SortableList initialItems={items} hasFetchError={Boolean(error)} />
     </div>
   )
 }
