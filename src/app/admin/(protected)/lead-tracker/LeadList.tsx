@@ -1,22 +1,38 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   Building,
+  CalendarClock,
   Check,
+  CheckSquare,
   ChevronLeft,
   ChevronRight,
   Copy,
+  DollarSign,
   Download,
+  FileEdit,
+  Loader2,
   Mail,
   Phone,
   RotateCcw,
+  Save,
   Search,
+  Send,
+  Square,
+  StickyNote,
   Trash2,
   Users,
+  X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import {
   AdminConfirmDialog,
   AdminEmptyState,
@@ -24,9 +40,15 @@ import {
 } from '@/components/admin/AdminStates'
 import { useAdminToast } from '@/components/admin/AdminToast'
 import { escapeCsvCell } from '@/lib/csv'
-import { deleteLead, updateLeadStatus } from './actions'
+import {
+  bulkDeleteLeads,
+  bulkUpdateLeadStatus,
+  deleteLead,
+  updateLeadDetails,
+  updateLeadStatus,
+} from './actions'
 
-interface Lead {
+export interface Lead {
   id: string
   name?: string | null
   email?: string | null
@@ -34,6 +56,10 @@ interface Lead {
   company?: string | null
   message?: string | null
   status?: 'new' | 'contacted' | 'closed' | string | null
+  source?: string | null
+  estimated_value?: number | null
+  notes?: string | null
+  next_follow_up_at?: string | null
   created_at?: string | null
 }
 
@@ -45,12 +71,77 @@ function formatLeadDate(raw: string | null | undefined): string {
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString()
 }
 
+function toDatetimeLocalValue(raw?: string | null): string {
+  if (!raw) return ''
+  const d = new Date(raw)
+  if (Number.isNaN(d.getTime())) return ''
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+function inferLeadSource(lead: Lead): 'consultation' | 'estimator' | 'chatbot' | 'other' {
+  const s = (lead.source || '').toLowerCase()
+  if (s === 'estimator' || s.includes('estimate')) return 'estimator'
+  if (s === 'chatbot' || s.includes('chat')) return 'chatbot'
+  if (s === 'consultation' || s.includes('contact')) return 'consultation'
+  const msg = (lead.message || '').toLowerCase()
+  if (msg.includes('estimated investment') || msg.includes('project estimate')) return 'estimator'
+  if (msg.includes('captured via ai assistant') || msg.includes('chatbot')) return 'chatbot'
+  return 'consultation'
+}
+
+const SOURCE_LABELS: Record<string, { label: string; className: string }> = {
+  consultation: {
+    label: 'Consultation',
+    className: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/25',
+  },
+  estimator: {
+    label: 'Estimator',
+    className: 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/25',
+  },
+  chatbot: {
+    label: 'AI Chatbot',
+    className: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25',
+  },
+  other: {
+    label: 'Inbound',
+    className: 'bg-adm-surface-2 text-adm-muted border-adm-border',
+  },
+}
+
+function buildMailtoHref(lead: Lead, template: 'discovery' | 'followup' | 'proposal'): string {
+  const email = (lead.email || '').trim()
+  if (!email) return '#'
+  const firstName = (lead.name || 'there').trim().split(' ')[0]
+  const company = lead.company ? ` for ${lead.company}` : ''
+
+  if (template === 'discovery') {
+    const subject = `AI Voice Strategy Session${company}`
+    const body = `Hi ${firstName},\n\nThanks for reaching out about AI voice automation${company}. I reviewed your inquiry and would love to map out a tailored architecture and ROI plan on a quick 20-minute strategy call.\n\nWhat times work best for you this week?\n\nBest,\nAbimbola`
+    return `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+  }
+  if (template === 'proposal') {
+    const subject = `Your Custom AI Voice Architecture Proposal${company}`
+    const body = `Hi ${firstName},\n\nFollowing up on your scope request${
+      lead.estimated_value ? ` (~$${Number(lead.estimated_value).toLocaleString()} ballpark)` : ''
+    }. I have put together a recommended architecture, timeline, and integration blueprint${company}.\n\nLet me know when you'd like to walk through it live.\n\nBest,\nAbimbola`
+    return `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+  }
+  const subject = `Quick follow-up — AI Voice Automation${company}`
+  const body = `Hi ${firstName},\n\nJust checking in on your AI voice automation inquiry${company}. Happy to share a tailored live demo or answer any technical questions whenever you're ready.\n\nBest,\nAbimbola`
+  return `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+}
+
 export function LeadList({
   initialLeads,
   hasFetchError = false,
+  initialStatusFilter = 'all',
+  initialLeadId = null,
 }: {
   initialLeads: Lead[]
   hasFetchError?: boolean
+  initialStatusFilter?: 'all' | 'new' | 'contacted' | 'closed'
+  initialLeadId?: string | null
 }) {
   const router = useRouter()
   const [leads, setLeads] = useState(initialLeads)
@@ -59,14 +150,102 @@ export function LeadList({
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Lead | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+
+  // Filters & Sorting
   const [searchQuery, setSearchQuery] = useState('')
-  const [statusFilter, setStatusFilter] = useState<'all' | 'new' | 'contacted' | 'closed'>('all')
+  const [statusFilter, setStatusFilter] = useState<'all' | 'new' | 'contacted' | 'closed'>(
+    initialStatusFilter
+  )
+  const [sourceFilter, setSourceFilter] = useState<'all' | 'consultation' | 'estimator' | 'chatbot'>('all')
+  const [sortBy, setSortBy] = useState<'newest' | 'value'>('newest')
   const [page, setPage] = useState(1)
+
+  // Bulk Selection
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [isBulkBusy, setIsBulkBusy] = useState(false)
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false)
+
+  // CRM Detail Drawer / Modal (auto-open if ?lead=<id> was passed)
+  const [activeLead, setActiveLead] = useState<Lead | null>(() => {
+    if (!initialLeadId) return null
+    return initialLeads.find((l) => l.id === initialLeadId) || null
+  })
+  const [crmStatus, setCrmStatus] = useState<'new' | 'contacted' | 'closed'>(
+    activeLead?.status === 'contacted' || activeLead?.status === 'closed'
+      ? activeLead.status
+      : 'new'
+  )
+  const [crmNotes, setCrmNotes] = useState(activeLead?.notes || '')
+  const [crmFollowUp, setCrmFollowUp] = useState(toDatetimeLocalValue(activeLead?.next_follow_up_at))
+  const [crmValue, setCrmValue] = useState(
+    activeLead?.estimated_value != null ? String(activeLead.estimated_value) : ''
+  )
+  const [isSavingDetails, setIsSavingDetails] = useState(false)
+
   const toast = useAdminToast()
 
   if (prevInitial !== initialLeads) {
     setPrevInitial(initialLeads)
     setLeads(initialLeads)
+  }
+
+  const openLeadEditor = (lead: Lead) => {
+    setActiveLead(lead)
+    setCrmStatus(
+      lead.status === 'contacted' || lead.status === 'closed' ? lead.status : 'new'
+    )
+    setCrmNotes(lead.notes || '')
+    setCrmFollowUp(toDatetimeLocalValue(lead.next_follow_up_at))
+    setCrmValue(lead.estimated_value != null ? String(lead.estimated_value) : '')
+  }
+
+  const handleSaveDetails = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!activeLead) return
+    setIsSavingDetails(true)
+    try {
+      const parsedValue = crmValue.trim() ? Number(crmValue) : null
+      if (parsedValue !== null && (!Number.isFinite(parsedValue) || parsedValue < 0)) {
+        toast.error('Deal value must be a valid positive number')
+        setIsSavingDetails(false)
+        return
+      }
+      const nextFollowUpIso = crmFollowUp.trim()
+        ? new Date(crmFollowUp).toISOString()
+        : null
+
+      const res = await updateLeadDetails(activeLead.id, {
+        status: crmStatus,
+        notes: crmNotes,
+        next_follow_up_at: nextFollowUpIso,
+        estimated_value: parsedValue,
+      })
+
+      if (res.success) {
+        setLeads((prev) =>
+          prev.map((l) =>
+            l.id === activeLead.id
+              ? {
+                  ...l,
+                  status: crmStatus,
+                  notes: crmNotes,
+                  next_follow_up_at: nextFollowUpIso,
+                  estimated_value: parsedValue,
+                }
+              : l
+          )
+        )
+        toast.success('CRM details updated')
+        setActiveLead(null)
+        router.refresh()
+      } else {
+        toast.error(res.error || 'Failed to save lead details')
+      }
+    } catch {
+      toast.error('Failed to save lead details')
+    } finally {
+      setIsSavingDetails(false)
+    }
   }
 
   const handleStatusChange = async (id: string, newStatus: 'new' | 'contacted' | 'closed') => {
@@ -107,6 +286,11 @@ export function LeadList({
       const result = await deleteLead(deleteTarget.id)
       if (result.success) {
         setLeads((prev) => prev.filter((lead) => lead.id !== deleteTarget.id))
+        setSelectedIds((prev) => {
+          const next = new Set(prev)
+          next.delete(deleteTarget.id)
+          return next
+        })
         toast.success(`Deleted lead "${deleteTarget.name || deleteTarget.email || ''}"`)
         setDeleteTarget(null)
         router.refresh()
@@ -119,6 +303,71 @@ export function LeadList({
       setIsDeleting(false)
     }
   }
+
+  const handleBulkStatus = async (status: 'new' | 'contacted' | 'closed') => {
+    const ids = Array.from(selectedIds)
+    if (ids.length === 0) return
+    setIsBulkBusy(true)
+    try {
+      const res = await bulkUpdateLeadStatus(ids, status)
+      if (res.success) {
+        setLeads((prev) =>
+          prev.map((lead) => (selectedIds.has(lead.id) ? { ...lead, status } : lead))
+        )
+        setSelectedIds(new Set())
+        toast.success(`Updated ${ids.length} lead${ids.length === 1 ? '' : 's'} to "${status}"`)
+        router.refresh()
+      } else {
+        toast.error(res.error || 'Bulk status update failed')
+      }
+    } finally {
+      setIsBulkBusy(false)
+    }
+  }
+
+  const handleBulkDelete = async () => {
+    const ids = Array.from(selectedIds)
+    if (ids.length === 0) return
+    setIsBulkBusy(true)
+    try {
+      const res = await bulkDeleteLeads(ids)
+      if (res.success) {
+        setLeads((prev) => prev.filter((l) => !selectedIds.has(l.id)))
+        setSelectedIds(new Set())
+        setConfirmBulkDelete(false)
+        toast.success(`Deleted ${ids.length} lead${ids.length === 1 ? '' : 's'}`)
+        router.refresh()
+      } else {
+        toast.error(res.error || 'Bulk delete failed')
+      }
+    } finally {
+      setIsBulkBusy(false)
+    }
+  }
+
+  const filteredLeads = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase()
+    const list = leads.filter((lead) => {
+      const normalizedStatus = (lead.status || 'new').toLowerCase()
+      if (statusFilter !== 'all' && normalizedStatus !== statusFilter) return false
+      if (sourceFilter !== 'all' && inferLeadSource(lead) !== sourceFilter) return false
+      if (!query) return true
+      return (
+        (lead.name || '').toLowerCase().includes(query) ||
+        (lead.email || '').toLowerCase().includes(query) ||
+        (lead.company || '').toLowerCase().includes(query) ||
+        (lead.message || '').toLowerCase().includes(query) ||
+        (lead.notes || '').toLowerCase().includes(query)
+      )
+    })
+
+    if (sortBy === 'value') {
+      return [...list].sort(
+        (a, b) => Number(b.estimated_value || 0) - Number(a.estimated_value || 0)
+      )
+    }
+    return list
+  }, [leads, searchQuery, statusFilter, sourceFilter, sortBy])
 
   if (leads.length === 0) {
     if (hasFetchError) {
@@ -133,7 +382,7 @@ export function LeadList({
         <AdminEmptyState
           icon={Users}
           title="No leads yet"
-          description="Inbound submissions from your website contact form or cost estimator will appear here."
+          description="Inbound submissions from your consultation form, cost estimator, or AI chatbot will appear here."
         />
       </div>
     )
@@ -145,34 +394,38 @@ export function LeadList({
       if (st === 'contacted') acc.contacted += 1
       else if (st === 'closed') acc.closed += 1
       else acc.new += 1
+      acc.pipelineValue += Number(lead.estimated_value || 0)
       return acc
     },
-    { new: 0, contacted: 0, closed: 0 }
+    { new: 0, contacted: 0, closed: 0, pipelineValue: 0 }
   )
 
-  const query = searchQuery.trim().toLowerCase()
-  const filteredLeads = leads.filter((lead) => {
-    const normalizedStatus = (lead.status || 'new').toLowerCase()
-    if (statusFilter !== 'all' && normalizedStatus !== statusFilter) return false
-    if (!query) return true
-    return (
-      (lead.name || '').toLowerCase().includes(query) ||
-      (lead.email || '').toLowerCase().includes(query) ||
-      (lead.company || '').toLowerCase().includes(query) ||
-      (lead.message || '').toLowerCase().includes(query)
-    )
-  })
-
   const handleExportCsv = () => {
-    const header = ['Name', 'Email', 'Phone', 'Company', 'Status', 'Created', 'Message']
+    const header = [
+      'Name',
+      'Email',
+      'Phone',
+      'Company',
+      'Source',
+      'Status',
+      'Estimated Value',
+      'Next Follow-Up',
+      'Created',
+      'Message',
+      'Notes',
+    ]
     const rows = filteredLeads.map((lead) => [
       escapeCsvCell(lead.name),
       escapeCsvCell(lead.email),
       escapeCsvCell(lead.phone),
       escapeCsvCell(lead.company),
+      escapeCsvCell(inferLeadSource(lead)),
       escapeCsvCell(lead.status || 'new'),
+      escapeCsvCell(lead.estimated_value != null ? String(lead.estimated_value) : ''),
+      escapeCsvCell(lead.next_follow_up_at),
       escapeCsvCell(lead.created_at),
       escapeCsvCell(lead.message),
+      escapeCsvCell(lead.notes),
     ])
     const csv = `\uFEFF${[header.join(','), ...rows.map((r) => r.join(','))].join('\n')}`
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
@@ -194,6 +447,30 @@ export function LeadList({
     currentPage * PAGE_SIZE
   )
 
+  const allPageSelected =
+    paginatedLeads.length > 0 && paginatedLeads.every((l) => selectedIds.has(l.id))
+
+  const toggleSelectAllOnPage = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (allPageSelected) {
+        paginatedLeads.forEach((l) => next.delete(l.id))
+      } else {
+        paginatedLeads.forEach((l) => next.add(l.id))
+      }
+      return next
+    })
+  }
+
+  const toggleSelectOne = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
   const filterPills: Array<{ id: 'all' | 'new' | 'contacted' | 'closed'; label: string; count: number }> = [
     { id: 'all', label: 'All', count: leads.length },
     { id: 'new', label: 'New', count: counts.new },
@@ -203,8 +480,9 @@ export function LeadList({
 
   return (
     <div className="space-y-4">
+      {/* Toolbar */}
       <div className="adm-surface p-3.5 space-y-3">
-        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+        <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
           <div className="relative flex-1 min-w-0">
             <Search className="w-4 h-4 text-adm-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -215,50 +493,133 @@ export function LeadList({
                 setSearchQuery(e.target.value)
                 setPage(1)
               }}
-              placeholder="Search leads by name, email, company, or message..."
+              placeholder="Search leads by name, email, company, message, or notes..."
               className="adm-input pl-9"
             />
           </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleExportCsv}
-            disabled={filteredLeads.length === 0}
-            className="shrink-0"
-          >
-            <Download className="w-4 h-4 mr-1.5" />
-            Export CSV ({filteredLeads.length})
-          </Button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <select
+              aria-label="Filter by source"
+              value={sourceFilter}
+              onChange={(e) => {
+                setSourceFilter(e.target.value as typeof sourceFilter)
+                setPage(1)
+              }}
+              className="adm-input w-auto text-xs py-1.5"
+            >
+              <option value="all">All Sources</option>
+              <option value="consultation">Consultation</option>
+              <option value="estimator">Estimator</option>
+              <option value="chatbot">AI Chatbot</option>
+            </select>
+
+            <select
+              aria-label="Sort leads"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as 'newest' | 'value')}
+              className="adm-input w-auto text-xs py-1.5"
+            >
+              <option value="newest">Sort: Newest</option>
+              <option value="value">Sort: Highest Value</option>
+            </select>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleExportCsv}
+              disabled={filteredLeads.length === 0}
+              className="shrink-0"
+            >
+              <Download className="w-4 h-4 mr-1.5" />
+              Export CSV ({filteredLeads.length})
+            </Button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter leads by status">
-          {filterPills.map((pill) => {
-            const active = statusFilter === pill.id
-            return (
-              <button
-                key={pill.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => {
-                  setStatusFilter(pill.id)
-                  setPage(1)
-                }}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
-                  active
-                    ? 'border-adm-accent bg-adm-accent-soft text-adm-accent'
-                    : 'border-adm-border bg-adm-surface-2/60 text-adm-muted hover:text-adm-text'
-                }`}
-              >
-                <span>{pill.label}</span>
-                <span className="text-[11px] opacity-80">({pill.count})</span>
-              </button>
-            )
-          })}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter leads by status">
+            {filterPills.map((pill) => {
+              const active = statusFilter === pill.id
+              return (
+                <button
+                  key={pill.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    setStatusFilter(pill.id)
+                    setPage(1)
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                    active
+                      ? 'border-adm-accent bg-adm-accent-soft text-adm-accent'
+                      : 'border-adm-border bg-adm-surface-2/60 text-adm-muted hover:text-adm-text'
+                  }`}
+                >
+                  <span>{pill.label}</span>
+                  <span className="text-[11px] opacity-80">({pill.count})</span>
+                </button>
+              )
+            })}
+          </div>
+
+          {counts.pipelineValue > 0 && (
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-adm-text bg-adm-surface-2 px-2.5 py-1 rounded-full border border-adm-border">
+              <DollarSign className="w-3.5 h-3.5 text-emerald-500" />
+              Pipeline: ${counts.pipelineValue.toLocaleString()}
+            </span>
+          )}
         </div>
       </div>
+
+      {/* Bulk Action Bar */}
+      {selectedIds.size > 0 && (
+        <div className="rounded-xl border border-adm-accent/40 bg-adm-accent-soft px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2 font-semibold text-adm-accent">
+            <span>{selectedIds.size} selected</span>
+            <button
+              type="button"
+              onClick={() => setSelectedIds(new Set())}
+              className="underline font-medium hover:opacity-80"
+            >
+              Clear
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={isBulkBusy}
+              onClick={() => handleBulkStatus('contacted')}
+            >
+              Mark Contacted
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={isBulkBusy}
+              onClick={() => handleBulkStatus('closed')}
+            >
+              Mark Closed
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={isBulkBusy}
+              onClick={() => setConfirmBulkDelete(true)}
+              className="text-adm-danger-text hover:bg-adm-danger-bg hover:border-adm-danger-border"
+            >
+              <Trash2 className="w-3.5 h-3.5 mr-1.5" />
+              Delete Selected
+            </Button>
+          </div>
+        </div>
+      )}
 
       {filteredLeads.length === 0 ? (
         <div className="adm-surface p-8 text-center space-y-3">
@@ -270,6 +631,7 @@ export function LeadList({
             onClick={() => {
               setSearchQuery('')
               setStatusFilter('all')
+              setSourceFilter('all')
               setPage(1)
             }}
           >
@@ -278,12 +640,34 @@ export function LeadList({
           </Button>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-3">
+          {/* Select all toggle row */}
+          <div className="flex items-center justify-between px-1 text-xs text-adm-muted">
+            <button
+              type="button"
+              onClick={toggleSelectAllOnPage}
+              className="inline-flex items-center gap-2 hover:text-adm-text transition-colors"
+            >
+              {allPageSelected ? (
+                <CheckSquare className="w-4 h-4 text-adm-accent" />
+              ) : (
+                <Square className="w-4 h-4" />
+              )}
+              <span>{allPageSelected ? 'Deselect page' : 'Select all on page'}</span>
+            </button>
+            <span>
+              {filteredLeads.length} matching lead{filteredLeads.length === 1 ? '' : 's'}
+            </span>
+          </div>
+
           {paginatedLeads.map((lead) => {
             const leadName = lead.name?.trim() || 'Unknown Contact'
             const leadEmail = lead.email?.trim() || ''
             const leadStatus =
               lead.status === 'contacted' || lead.status === 'closed' ? lead.status : 'new'
+            const sourceKey = inferLeadSource(lead)
+            const sourceBadge = SOURCE_LABELS[sourceKey] || SOURCE_LABELS.other
+            const isSelected = selectedIds.has(lead.id)
             const barClass =
               leadStatus === 'new'
                 ? 'bg-adm-accent'
@@ -292,66 +676,106 @@ export function LeadList({
                 : 'bg-adm-success-text'
 
             return (
-              <div key={lead.id} className="adm-surface overflow-hidden">
+              <div
+                key={lead.id}
+                className={`adm-surface overflow-hidden transition-colors ${
+                  isSelected ? 'ring-1 ring-adm-accent border-adm-accent/50' : ''
+                }`}
+              >
                 <div className="flex flex-col md:flex-row">
                   <div className={`h-1.5 md:h-auto w-full md:w-1.5 shrink-0 ${barClass}`} />
 
                   <div className="flex-1 p-5 space-y-3 min-w-0">
                     <div className="flex flex-wrap justify-between items-start gap-2">
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          <h3 className="text-lg font-semibold text-adm-text break-words">
-                            {leadName}
-                          </h3>
-                          <AdminStatusBadge status={leadStatus} />
-                        </div>
-                        <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-adm-muted">
-                          {leadEmail && (
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <Mail className="w-3.5 h-3.5 text-adm-subtle shrink-0" />
-                              <a
-                                href={`mailto:${leadEmail}`}
-                                className="hover:text-adm-text transition-colors truncate"
-                              >
-                                {leadEmail}
-                              </a>
-                              <button
-                                type="button"
-                                onClick={() => handleCopyEmail(lead.id, leadEmail)}
-                                aria-label={`Copy ${leadEmail}`}
-                                title="Copy email"
-                                className="p-1 rounded text-adm-subtle hover:text-adm-text hover:bg-adm-surface-2 transition-colors"
-                              >
-                                {copiedId === lead.id ? (
-                                  <Check className="w-3.5 h-3.5 text-adm-success-text" />
-                                ) : (
-                                  <Copy className="w-3.5 h-3.5" />
-                                )}
-                              </button>
-                            </div>
+                      <div className="flex items-start gap-3 min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => toggleSelectOne(lead.id)}
+                          aria-label={isSelected ? `Deselect ${leadName}` : `Select ${leadName}`}
+                          className="mt-1 text-adm-muted hover:text-adm-accent shrink-0"
+                        >
+                          {isSelected ? (
+                            <CheckSquare className="w-4 h-4 text-adm-accent" />
+                          ) : (
+                            <Square className="w-4 h-4" />
                           )}
-                          {lead.phone && (
-                            <div className="flex items-center gap-1.5">
-                              <Phone className="w-3.5 h-3.5 text-adm-subtle shrink-0" />
-                              <a
-                                href={`tel:${lead.phone}`}
-                                className="hover:text-adm-text transition-colors"
-                              >
-                                {lead.phone}
-                              </a>
-                            </div>
-                          )}
-                          {lead.company && (
-                            <div className="flex items-center gap-1.5">
-                              <Building className="w-3.5 h-3.5 text-adm-subtle shrink-0" />
-                              <span className="text-adm-text">{lead.company}</span>
-                            </div>
-                          )}
+                        </button>
+
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="text-lg font-semibold text-adm-text break-words">
+                              {leadName}
+                            </h3>
+                            <AdminStatusBadge status={leadStatus} />
+                            <span
+                              className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${sourceBadge.className}`}
+                            >
+                              {sourceBadge.label}
+                            </span>
+                            {lead.estimated_value != null && Number(lead.estimated_value) > 0 && (
+                              <span className="inline-flex items-center text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25">
+                                ${Number(lead.estimated_value).toLocaleString()}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-adm-muted">
+                            {leadEmail && (
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <Mail className="w-3.5 h-3.5 text-adm-subtle shrink-0" />
+                                <a
+                                  href={`mailto:${leadEmail}`}
+                                  className="hover:text-adm-text transition-colors truncate"
+                                >
+                                  {leadEmail}
+                                </a>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyEmail(lead.id, leadEmail)}
+                                  aria-label={`Copy ${leadEmail}`}
+                                  title="Copy email"
+                                  className="p-1 rounded text-adm-subtle hover:text-adm-text hover:bg-adm-surface-2 transition-colors"
+                                >
+                                  {copiedId === lead.id ? (
+                                    <Check className="w-3.5 h-3.5 text-adm-success-text" />
+                                  ) : (
+                                    <Copy className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+                              </div>
+                            )}
+                            {lead.phone && (
+                              <div className="flex items-center gap-1.5">
+                                <Phone className="w-3.5 h-3.5 text-adm-subtle shrink-0" />
+                                <a
+                                  href={`tel:${lead.phone}`}
+                                  className="hover:text-adm-text transition-colors"
+                                >
+                                  {lead.phone}
+                                </a>
+                              </div>
+                            )}
+                            {lead.company && (
+                              <div className="flex items-center gap-1.5">
+                                <Building className="w-3.5 h-3.5 text-adm-subtle shrink-0" />
+                                <span className="text-adm-text">{lead.company}</span>
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
-                      <span className="text-xs font-mono text-adm-muted bg-adm-surface-2 px-2 py-1 rounded border border-adm-border shrink-0">
-                        {formatLeadDate(lead.created_at)}
-                      </span>
+
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        <span className="text-xs font-mono text-adm-muted bg-adm-surface-2 px-2 py-1 rounded border border-adm-border">
+                          {formatLeadDate(lead.created_at)}
+                        </span>
+                        {lead.next_follow_up_at && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                            <CalendarClock className="w-3 h-3" />
+                            Follow-up: {formatLeadDate(lead.next_follow_up_at)}
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     {lead.message && (
@@ -359,9 +783,16 @@ export function LeadList({
                         {lead.message}
                       </div>
                     )}
+
+                    {lead.notes && (
+                      <div className="p-3 rounded-lg bg-amber-500/5 border border-amber-500/20 text-xs text-adm-text flex items-start gap-2">
+                        <StickyNote className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                        <p className="whitespace-pre-wrap break-words">{lead.notes}</p>
+                      </div>
+                    )}
                   </div>
 
-                  <div className="bg-adm-surface-2/40 p-4 sm:p-5 flex flex-col sm:flex-row md:flex-col items-stretch sm:items-end md:items-stretch justify-between md:justify-center gap-3 border-t md:border-t-0 md:border-l border-adm-border md:w-52 shrink-0">
+                  <div className="bg-adm-surface-2/40 p-4 sm:p-5 flex flex-col sm:flex-row md:flex-col items-stretch sm:items-end md:items-stretch justify-between md:justify-center gap-2.5 border-t md:border-t-0 md:border-l border-adm-border md:w-56 shrink-0">
                     <div className="w-full space-y-1.5">
                       <label
                         htmlFor={`lead-status-${lead.id}`}
@@ -386,6 +817,17 @@ export function LeadList({
                         <option value="closed">Closed / Won</option>
                       </select>
                     </div>
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => openLeadEditor(lead)}
+                      className="w-full"
+                    >
+                      <FileEdit className="w-3.5 h-3.5 mr-1.5" />
+                      CRM Notes &amp; Reply
+                    </Button>
 
                     <Button
                       type="button"
@@ -439,6 +881,155 @@ export function LeadList({
         </div>
       )}
 
+      {/* Mini-CRM Lead Details & Quick Reply Dialog */}
+      <Dialog
+        open={Boolean(activeLead)}
+        onOpenChange={(open) => {
+          if (!open) setActiveLead(null)
+        }}
+      >
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-xl rounded-2xl border border-adm-border bg-adm-surface text-adm-text shadow-2xl p-6 max-h-[90vh] overflow-y-auto">
+          {activeLead && (
+            <div className="space-y-5">
+              <div className="flex items-start justify-between gap-3 border-b border-adm-border pb-3">
+                <div>
+                  <DialogTitle className="text-lg font-bold text-adm-text">
+                    {activeLead.name || 'Unknown Contact'}
+                  </DialogTitle>
+                  <DialogDescription className="text-xs text-adm-muted mt-0.5">
+                    {activeLead.email || 'No email'} {activeLead.company ? `• ${activeLead.company}` : ''}
+                  </DialogDescription>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveLead(null)}
+                  className="p-1.5 rounded-lg text-adm-muted hover:text-adm-text hover:bg-adm-surface-2"
+                  aria-label="Close lead details"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Quick Email Reply Templates */}
+              {activeLead.email && (
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-adm-muted">
+                    One-Click Email Reply Templates
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <a
+                      href={buildMailtoHref(activeLead, 'discovery')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-adm-border bg-adm-surface-2 hover:border-adm-accent text-xs font-medium text-adm-text transition-colors"
+                    >
+                      <Send className="w-3 h-3 text-adm-accent" />
+                      Discovery Call Invite
+                    </a>
+                    <a
+                      href={buildMailtoHref(activeLead, 'proposal')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-adm-border bg-adm-surface-2 hover:border-adm-accent text-xs font-medium text-adm-text transition-colors"
+                    >
+                      <Send className="w-3 h-3 text-adm-accent" />
+                      Proposal Ready
+                    </a>
+                    <a
+                      href={buildMailtoHref(activeLead, 'followup')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-adm-border bg-adm-surface-2 hover:border-adm-accent text-xs font-medium text-adm-text transition-colors"
+                    >
+                      <Send className="w-3 h-3 text-adm-accent" />
+                      Gentle Follow-Up
+                    </a>
+                  </div>
+                </div>
+              )}
+
+              <form onSubmit={handleSaveDetails} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label htmlFor="crm-status" className="adm-label">
+                      Pipeline Status
+                    </label>
+                    <select
+                      id="crm-status"
+                      value={crmStatus}
+                      onChange={(e) =>
+                        setCrmStatus(e.target.value as 'new' | 'contacted' | 'closed')
+                      }
+                      className="adm-input"
+                    >
+                      <option value="new">New Lead</option>
+                      <option value="contacted">Contacted</option>
+                      <option value="closed">Closed / Won</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label htmlFor="crm-value" className="adm-label">
+                      Estimated Deal Value (USD)
+                    </label>
+                    <input
+                      id="crm-value"
+                      type="number"
+                      min="0"
+                      step="50"
+                      value={crmValue}
+                      onChange={(e) => setCrmValue(e.target.value)}
+                      placeholder="e.g. 2500"
+                      className="adm-input"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="crm-followup" className="adm-label">
+                    Next Follow-Up Reminder
+                  </label>
+                  <input
+                    id="crm-followup"
+                    type="datetime-local"
+                    value={crmFollowUp}
+                    onChange={(e) => setCrmFollowUp(e.target.value)}
+                    className="adm-input"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="crm-notes" className="adm-label">
+                    Internal CRM Notes
+                  </label>
+                  <textarea
+                    id="crm-notes"
+                    rows={4}
+                    value={crmNotes}
+                    onChange={(e) => setCrmNotes(e.target.value)}
+                    placeholder="Call summary, CRM stack, budget signals, next actions..."
+                    className="adm-input"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2 border-t border-adm-border">
+                  <Button type="button" variant="outline" onClick={() => setActiveLead(null)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={isSavingDetails}>
+                    {isSavingDetails ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
+                        Saving...
+                      </>
+                    ) : (
+                      <>
+                        <Save className="w-4 h-4 mr-1.5" />
+                        Save CRM Details
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </form>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
       <AdminConfirmDialog
         open={Boolean(deleteTarget)}
         title="Delete lead?"
@@ -447,6 +1038,17 @@ export function LeadList({
         loading={isDeleting}
         onConfirm={handleConfirmDelete}
         onCancel={() => setDeleteTarget(null)}
+      />
+
+      <AdminConfirmDialog
+        open={confirmBulkDelete}
+        title={`Delete ${selectedIds.size} selected lead${selectedIds.size === 1 ? '' : 's'}?`}
+        description="This action cannot be undone and will permanently remove all selected leads."
+        confirmLabel="Delete Selected"
+        destructive
+        loading={isBulkBusy}
+        onConfirm={handleBulkDelete}
+        onCancel={() => setConfirmBulkDelete(false)}
       />
     </div>
   )

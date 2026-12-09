@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
 import { Calendar, Eye, EyeOff, Globe, KeyRound, Palette, RotateCcw } from 'lucide-react'
@@ -78,7 +78,7 @@ export function SettingsForm({
         github: initialData.social_links?.github ?? '',
       },
       profile_image_url: initialData.profile_image_url ?? '',
-      consultation_provider: initialData.consultation_provider ?? 'upwork',
+      consultation_provider: initialData.consultation_provider ?? 'internal',
       consultation_link_upwork: initialData.consultation_link_upwork ?? '',
       consultation_link_fiverr: initialData.consultation_link_fiverr ?? '',
       consultation_link_calendly: initialData.consultation_link_calendly ?? '',
@@ -92,7 +92,8 @@ export function SettingsForm({
     },
   })
 
-  const activeProvider = form.watch('consultation_provider')
+  const watchedValues = useWatch({ control: form.control })
+  const activeProvider = watchedValues.consultation_provider || 'internal'
 
   const onSubmit = async (values: SettingsFormValues) => {
     setIsSubmitting(true)
@@ -151,7 +152,7 @@ export function SettingsForm({
     placeholder: string,
     hint?: string
   ) => {
-    const val = (form.watch(field) || '').trim()
+    const val = (watchedValues[field] || '').trim()
     const isMarkedClear = Boolean(clearSecrets[field])
     const isSaved = Boolean(savedSecrets[field]) && !isMarkedClear
     const isConfigured = isSaved || val.length > 0
@@ -303,7 +304,7 @@ export function SettingsForm({
             prefix="logo"
             aspect="square"
             allowManualUrl
-            value={form.watch('admin_logo_url') || ''}
+            value={watchedValues.admin_logo_url || ''}
             onChange={(url) =>
               form.setValue('admin_logo_url', url, { shouldValidate: true, shouldDirty: true })
             }
@@ -415,7 +416,7 @@ export function SettingsForm({
             prefix="avatar"
             aspect="avatar"
             allowManualUrl
-            value={form.watch('profile_image_url') || ''}
+            value={watchedValues.profile_image_url || ''}
             onChange={(url) =>
               form.setValue('profile_image_url', url, { shouldValidate: true, shouldDirty: true })
             }
@@ -442,10 +443,16 @@ export function SettingsForm({
               {...form.register('consultation_provider')}
               className="adm-input"
             >
+              <option value="internal">On-Site Consultation Form (/#consultation)</option>
+              <option value="calendly">Calendly</option>
               <option value="upwork">Upwork</option>
               <option value="fiverr">Fiverr</option>
-              <option value="calendly">Calendly</option>
             </select>
+            {activeProvider === 'internal' && (
+              <p className="adm-hint">
+                Primary CTAs route visitors directly to your on-site consultation form; any external links below remain available as a secondary booking option.
+              </p>
+            )}
           </div>
 
           <div className="space-y-1.5">
@@ -562,7 +569,7 @@ export function SettingsForm({
               <label htmlFor="set-vapi-pk" className="adm-label">
                 Vapi Public Key
               </label>
-              <KeyStatusPill configured={(form.watch('vapi_public_key') || '').trim().length > 0} />
+              <KeyStatusPill configured={(watchedValues.vapi_public_key || '').trim().length > 0} />
             </div>
             <input
               id="set-vapi-pk"

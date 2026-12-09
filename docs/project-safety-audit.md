@@ -1,82 +1,43 @@
-# Project Safety Audit
+# Project Safety & Architecture Reference
 
-This document outlines the safety architecture of the **AI Voice Portfolio & SaaS Platform**, identifying the framework, routes, auth, database integrations, styling, and structural components.
+> **Updated:** December 2026 (Next.js 16.5, React 19, Tailwind CSS v4, Supabase SSR).
+
+This document summarizes the active routes, security boundaries, and hardening controls of the **AI Voice Automation Portfolio & CMS**.
 
 ---
 
 ## 1. Technical Stack
 
-* **Framework**: Next.js 16.1.6 (App Router)
-* **Library**: React 19.2.3
-* **Database / Backend**: Supabase SSR (`@supabase/ssr` v0.10.3) & `@supabase/supabase-js` v2.105.3
-* **Styling System**: Tailwind CSS v4.0.0 with `@tailwindcss/postcss` & `@tailwindcss/typography`
-* **Rich Text Editor**: Tiptap Editor (`@tiptap/react`, `@tiptap/starter-kit`, `@tiptap/extension-link`)
-* **Voice Agent Clients**: Vapi Web SDK (`@vapi-ai/web`), Retell JS SDK (`retell-client-js-sdk`)
-* **Drag-and-Drop system**: `@dnd-kit/core`, `@dnd-kit/sortable`, `@dnd-kit/utilities`
+- **Framework:** Next.js 16.5 (App Router, `src/proxy.ts` edge proxy)
+- **UI & Styling:** React 19, Tailwind CSS v4, Radix UI (`Dialog`), Lucide icons
+- **Backend / Database:** Supabase SSR (`@supabase/ssr`), `@supabase/supabase-js`, server-only data layer (`src/lib/data/public.ts`)
+- **Voice AI Engines:** Vapi (`@vapi-ai/web`), Retell AI (`retell-client-js-sdk`), ElevenLabs (`@elevenlabs/client`)
+- **Security Libraries:** `sanitize-html` (AST sanitizer), `zod` v4, Node `crypto` AES-256-GCM + HMAC-SHA256, `server-only`
 
 ---
 
 ## 2. Active Application Routes
 
-| Path | Component Type | Authentication | Description |
-| :--- | :--- | :--- | :--- |
-| `/` | Public Static | None | Main agency and voice portfolio landing page |
-| `/blog` | Public Static | None | Blog post list |
-| `/blog/[slug]` | Public Dynamic | None | Dynamic blog post reading route |
-| `/portfolio` | Public Static | None | Portfolio case studies list |
-| `/playground` | Public Static | None | Interactive playground/live testing voice agents |
-| `/privacy` | Public Static | None | Privacy Policy page |
-| `/admin/login` | Public Static | Non-Auth Redirect | Login page for administrator panel |
-| `/admin/dashboard` | Admin Dashboard | Supabase Auth Required | Panel for portfolio settings and analytics |
-| `/admin/blog` | Admin Dashboard | Supabase Auth Required | Managing blog posts (list, add, edit) |
-| `/admin/lead-tracker` | Admin Dashboard | Supabase Auth Required | Managing client contact entries and lead statuses |
-| `/admin/settings` | Admin Dashboard | Supabase Auth Required | Core site settings (Abimbola's details, socials) |
-| `/admin/use-cases` | Admin Dashboard | Supabase Auth Required | Managing industry use cases |
-| `/templates/charity_gainlove` | Template Preview | None | Preview sandbox for the Gainlove non-profit theme |
-| `/api/*` | API Endpoints | Mixed | Auth callbacks, playground sync, lead submissions |
+| Path | Access | Notes |
+| :--- | :--- | :--- |
+| `/` | Public ISR (60s) | Landing page, Estimator, ROI Calculator, Portfolio preview, Insights, FAQ, Consultation form |
+| `/portfolio`, `/portfolio/[slug]` | Public ISR (300s) | Filterable project index + shareable/indexable case study pages |
+| `/playground` | Public ISR (300s) | Live multi-engine voice sandbox (`?agent=` deep links) |
+| `/use-cases`, `/use-cases/[industry]` | Public ISR (300s–3600s) | Industry blueprints with live voice agents + `FAQPage` JSON-LD |
+| `/blog`, `/blog/[slug]`, `/rss.xml` | Public ISR (300s–3600s) | Searchable/paginated blog, TOC reader, RSS 2.0 feed |
+| `/privacy`, `/terms` | Public Static | Legal disclosures & AI demo disclaimers |
+| `/opengraph-image`, `/apple-icon`, `/manifest.webmanifest` | Public Edge/Static | Dynamic OG card, touch icon, PWA manifest |
+| `/api/health` | Public Dynamic | Live Supabase probe + env readiness check |
+| `/api/leads`, `/api/estimate`, `/api/chat`, `/api/analytics` | Public API | CSRF origin check, multi-bucket rate limits, optional Turnstile |
+| `/api/retell/create-web-call`, `/api/elevenlabs/signed-url` | Public Voice Proxy | Server-side allowlisted agent verification + secret lookup |
+| `/admin/login` | Public | Multi-bucket brute-force throttling + uniform error messages |
+| `/admin/*` (`dashboard`, `content`, `services`, `process-steps`, `tech-stack`, `testimonials`, `portfolio`, `use-cases`, `playground`, `blog`, `media`, `lead-tracker`, `webhooks`, `seo`, `settings`) | Admin Only | Protected by `src/proxy.ts` + `requireAdmin()` + strict CSP |
 
 ---
 
-## 3. Core Architectures
+## 3. Core Security Controls
 
-### Authentication System
-* Managed by **Supabase Auth** & `@supabase/ssr` cookies handler.
-* Middleware file `src/middleware.ts` intercepts `/admin/*` and `/saas/*` paths:
-  * Redirects unauthenticated requests to `/admin/login` or `/saas/login`.
-  * Redirects authenticated users accessing login routes back to the respective dashboards.
-
-### Subdomain Dynamic Publishing System
-* Subdomain routing is defined in `src/middleware.ts` (lines 68-116).
-* Standard main domains are defined inside `mainDomains` array:
-  * `abimbola-ai-portfolio.vercel.app`
-  * `abimbola.ai`
-  * `localhost:3000`
-* Requests coming from other hostnames (e.g. `client.abimbola.ai`) are rewritten internally to `/sites/[subdomain]`.
-* Excluded paths (e.g. `/_next`, `/api`, `/admin`, `/saas`, `/blog`, `/privacy`, files with extensions) bypass the subdomain rewrite.
-
-### Database Integration
-* Connects to Supabase PostgreSQL database using server-side cookies validation and client-side anonymous keys:
-  * Server client helper: `src/lib/supabase/server.ts`
-  * Browser client helper: `src/lib/supabase/client.ts`
-  * Public client helper: `src/lib/supabase/public.ts`
-
----
-
-## 4. Protected vs. Safely Editable Files
-
-> [!WARNING]
-> Editing protected files can disrupt production routing, break existing administration consoles, or leak client domain connections.
-
-### Safely Editable Scopes
-* A new template directory under `src/templates/[template-id]/` (or `src/app/templates/[template-id]/`).
-* Scoped style sheets e.g. `src/templates/[template-id]/styles/template.module.css`.
-* Dynamic preview wrappers specific to a single template ID.
-* The template registry (via incremental addition of new keys).
-
-### Protected Scopes (Do Not Modify)
-* `src/middleware.ts`: Controls all dynamic route rewrites, host mappings, and admin authentication guards.
-* `src/app/admin/`: Code base for the administrative control panel.
-* `src/components/`: Core shared modules (e.g. `Navbar.tsx`, `Footer.tsx`, voice client components `RetellVoiceDemo.tsx`, `WebRTCVoiceDemo.tsx`).
-* `src/lib/supabase/`: Client database credentials wrappers.
-* `src/app/globals.css`: Global styles.
-* `package.json` / `next.config.ts`: Dependency settings.
+1. **Fail-Closed Admin Auth (`src/lib/auth/admin.ts`, `src/proxy.ts`):** Requires a confirmed email AND either `app_metadata.role === 'admin'` or membership in `ADMIN_EMAILS`. Supports optional MFA (`ADMIN_REQUIRE_MFA=true` requiring `aal2`).
+2. **Consolidated RLS (`supabase/migrations/20261209_001_master_hardening_and_pro_upgrades.sql`):** Dynamically drops all legacy permissive policies, enforces `public.is_admin()` (`SET search_path = ''`), restricts secret `site_settings` keys, and scopes `portfolio_media` storage writes to admins.
+3. **Secret Protection (`src/lib/server/crypto.ts`, `src/lib/server/secrets.ts`):** Write-only UI fields for API keys & webhook secrets, optional AES-256-GCM encryption at rest (`SECRETS_ENCRYPTION_KEY`), and 30s server-side cache with immediate invalidation on update.
+4. **SSRF, XSS, CSRF & CSP Defense:** Full IPv6-expanded SSRF blocking + port 443 enforcement (`src/lib/server/safeFetch.ts`), AST-backed `sanitize-html` (`src/lib/sanitizeHtml.ts`), fail-closed same-origin CSRF checks (`src/lib/server/csrf.ts`), and split strict admin vs. public CSP headers in `next.config.ts`.

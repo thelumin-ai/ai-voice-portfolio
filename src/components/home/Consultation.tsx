@@ -1,19 +1,71 @@
 "use client";
 
-import { Calendar, ArrowRight } from "lucide-react";
-import { useState } from "react";
+import { Calendar, ArrowRight, Sparkles, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { sanitizeHref } from "@/lib/url";
+import { trackEvent } from "@/lib/analytics";
+
+interface SecondaryExternalLink {
+    label: string;
+    href: string;
+}
 
 export default function Consultation({
-    consultationLink = "https://www.upwork.com/services/product/development-it-abimbola-1889268991195383021",
+    consultationLink,
+    secondaryExternalLink,
 }: {
     consultationLink?: string;
+    secondaryExternalLink?: SecondaryExternalLink | null;
 }) {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitStatus, setSubmitStatus] = useState<"idle" | "success" | "error">("idle");
     const [errorMessage, setErrorMessage] = useState<string>("");
-    const safeConsultationLink = sanitizeHref(consultationLink, "https://www.upwork.com");
-    const isExternalConsult = safeConsultationLink.startsWith("http");
+    const [messageText, setMessageText] = useState<string>("");
+    const [isPrefilled, setIsPrefilled] = useState(false);
+
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            try {
+                const stored = window.sessionStorage.getItem("consultation_prefill");
+                if (stored && stored.trim()) {
+                    setMessageText(stored.trim());
+                    setIsPrefilled(true);
+                }
+            } catch {
+                // ignore storage errors
+            }
+        }, 0);
+
+        const onPrefill = (ev: Event) => {
+            const detail = (ev as CustomEvent<string>).detail;
+            if (typeof detail === "string" && detail.trim()) {
+                setMessageText(detail.trim());
+                setIsPrefilled(true);
+            }
+        };
+        window.addEventListener("consultation:prefill", onPrefill);
+        return () => {
+            window.clearTimeout(timer);
+            window.removeEventListener("consultation:prefill", onPrefill);
+        };
+    }, []);
+
+    // Resolve an external secondary button only if a real external URL is configured
+    const resolvedExternal: SecondaryExternalLink | null = (() => {
+        if (secondaryExternalLink?.href) {
+            const safe = sanitizeHref(secondaryExternalLink.href, "");
+            if (safe.startsWith("http")) {
+                return { label: secondaryExternalLink.label || "Schedule Directly", href: safe };
+            }
+        }
+        if (consultationLink) {
+            const safe = sanitizeHref(consultationLink, "");
+            if (safe.startsWith("http")) {
+                return { label: "Schedule Directly", href: safe };
+            }
+        }
+        return null;
+    })();
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -27,8 +79,9 @@ export default function Consultation({
             email: String(formData.get("email") || "").trim(),
             company: String(formData.get("company") || "").trim(),
             phone: String(formData.get("phone") || "").trim(),
-            message: String(formData.get("message") || "").trim(),
+            message: messageText.trim(),
             website: String(formData.get("website") || "").trim(),
+            source: "consultation",
         };
 
         try {
@@ -40,6 +93,14 @@ export default function Consultation({
 
             if (res.ok) {
                 setSubmitStatus("success");
+                setMessageText("");
+                setIsPrefilled(false);
+                try {
+                    window.sessionStorage.removeItem("consultation_prefill");
+                } catch {
+                    // ignore
+                }
+                trackEvent("consultation_submitted", "consultation-form");
             } else {
                 const payload = await res.json().catch(() => ({}));
                 setErrorMessage(
@@ -84,7 +145,7 @@ export default function Consultation({
                                 <div role="status" aria-live="polite" className="text-center p-6 bg-emerald-500/10 border border-emerald-500/25 rounded-lg space-y-4">
                                     <h3 className="text-xl font-bold text-emerald-300">Message Sent!</h3>
                                     <p className="text-emerald-100 text-sm">
-                                        Thanks for reaching out. I&apos;ll get back to you shortly to schedule our strategy session.
+                                        Thanks for reaching out. I&apos;ll get back to you within 24 hours to schedule our strategy session.
                                     </p>
                                     <button
                                         type="button"
@@ -107,6 +168,31 @@ export default function Consultation({
                                             autoComplete="off"
                                         />
                                     </div>
+
+                                    {isPrefilled && (
+                                        <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-blue-500/15 border border-blue-400/30 text-xs text-blue-200">
+                                            <span className="inline-flex items-center gap-1.5">
+                                                <Sparkles className="w-3.5 h-3.5 text-blue-300 shrink-0" aria-hidden="true" />
+                                                Your ROI / scope numbers were pre-filled below.
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setMessageText("");
+                                                    setIsPrefilled(false);
+                                                    try {
+                                                        window.sessionStorage.removeItem("consultation_prefill");
+                                                    } catch {
+                                                        // ignore
+                                                    }
+                                                }}
+                                                className="p-1 hover:text-white transition-colors"
+                                                aria-label="Clear pre-filled message"
+                                            >
+                                                <X className="w-3.5 h-3.5" aria-hidden="true" />
+                                            </button>
+                                        </div>
+                                    )}
 
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div className="space-y-1">
@@ -174,8 +260,10 @@ export default function Consultation({
                                             id="consultation-message"
                                             name="message"
                                             rows={3}
+                                            value={messageText}
+                                            onChange={(e) => setMessageText(e.target.value)}
                                             className="w-full px-3 py-2 bg-white/5 border border-white/20 rounded-md text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-blue-400"
-                                            placeholder="Tell me about your current bottlenecks..."
+                                            placeholder="Tell me about your current bottlenecks, call volume, or CRM stack..."
                                         />
                                     </div>
 
@@ -185,17 +273,20 @@ export default function Consultation({
                                             disabled={isSubmitting}
                                             className="w-full min-h-[52px] inline-flex items-center justify-center rounded-lg bg-blue-600 px-6 py-3 font-bold text-white shadow-[0_0_40px_-10px_rgba(59,130,246,0.6)] hover:bg-blue-500 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
                                         >
-                                            {isSubmitting ? "Sending..." : "Request Consultation"}
+                                            {isSubmitting ? "Sending..." : "Request Strategy Session"}
                                         </button>
-                                        <a
-                                            href={safeConsultationLink}
-                                            target={isExternalConsult ? "_blank" : undefined}
-                                            rel={isExternalConsult ? "noopener noreferrer" : undefined}
-                                            className="w-full min-h-[52px] flex items-center justify-center px-6 py-3 border border-white/20 rounded-lg text-white hover:bg-white/10 font-bold transition-all text-center whitespace-nowrap"
-                                        >
-                                            Schedule Directly
-                                            <ArrowRight className="ml-2 h-5 w-5 shrink-0" aria-hidden="true" />
-                                        </a>
+                                        {resolvedExternal && (
+                                            <a
+                                                href={resolvedExternal.href}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                onClick={() => trackEvent("cta_clicked", resolvedExternal.label)}
+                                                className="w-full min-h-[52px] flex items-center justify-center px-6 py-3 border border-white/20 rounded-lg text-white hover:bg-white/10 font-bold transition-all text-center whitespace-nowrap"
+                                            >
+                                                {resolvedExternal.label}
+                                                <ArrowRight className="ml-2 h-5 w-5 shrink-0" aria-hidden="true" />
+                                            </a>
+                                        )}
                                     </div>
                                     {submitStatus === "error" && (
                                         <p role="alert" className="text-red-300 text-sm mt-2">

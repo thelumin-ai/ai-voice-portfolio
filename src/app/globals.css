@@ -103,6 +103,26 @@
   }
 }
 
+/* GPU-composited voice waveform bars (avoids layout-thrashing CSS height animations) */
+@keyframes voiceWavePulse {
+  0%,
+  100% {
+    transform: scaleY(0.22);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.voice-wave-bar {
+  animation-name: voiceWavePulse;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
 /* Swiper Pagination Styles */
 .swiper-pagination-bullet {
   background: rgba(59, 130, 246, 0.35) !important;

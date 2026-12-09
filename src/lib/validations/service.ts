@@ -1,29 +1,11 @@
-import * as z from 'zod'
-
-const optionalRouteOrUrlSchema = z
-  .string()
-  .trim()
-  .refine(
-    (val) => {
-      if (!val) return true
-      if (val.startsWith('/') && !val.startsWith('//')) return true
-      try {
-        const parsed = new URL(val)
-        return parsed.protocol === 'https:' || parsed.protocol === 'http:'
-      } catch {
-        return false
-      }
-    },
-    { message: 'Must be a relative route (e.g. /use-cases/sales) or http(s) URL' }
-  )
-  .optional()
-  .or(z.literal(''))
+import { z } from 'zod'
+import { optionalRouteOrHttpUrlSchema } from './url.ts'
 
 export const serviceSchema = z.object({
-  title: z.string().min(1, 'Title is required'),
-  description: z.string().min(1, 'Description is required'),
-  icon_name: z.string().min(1, 'Icon name is required'),
-  link: optionalRouteOrUrlSchema,
+  title: z.string().trim().min(1, 'Title is required').max(140),
+  description: z.string().trim().min(1, 'Description is required').max(1200),
+  icon_name: z.string().trim().min(1, 'Icon name is required').max(60),
+  link: optionalRouteOrHttpUrlSchema,
   status: z.enum(['published', 'draft', 'archived']),
   display_order: z.number().int().optional(),
 })

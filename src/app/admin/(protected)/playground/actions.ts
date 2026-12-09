@@ -1,18 +1,15 @@
 'use server'
 
-import { createPublicClient } from '@/lib/supabase/public'
 import { playgroundAppSchema, PlaygroundAppFormValues } from '@/lib/validations/playground'
-import { reorderItemsSchema } from '@/lib/validations/reorder'
 import { requireAdmin } from '@/lib/auth/admin'
+import { reorderAdminTableItems } from '@/lib/server/reorder'
+import { CACHE_TAGS, invalidatePublicTags } from '@/lib/data/cacheTags'
 import { revalidatePath } from 'next/cache'
 
 const ICON_MAP_SETTING_KEY = 'playground_app_icons'
+type SupabaseLike = NonNullable<Awaited<ReturnType<typeof requireAdmin>>['supabase']>
 
-type SupabaseLike = Awaited<ReturnType<typeof requireAdmin>>['supabase']
-
-async function readPlaygroundIconMap(
-  supabase: ReturnType<typeof createPublicClient> | NonNullable<SupabaseLike>
-): Promise<Record<string, string>> {
+async function readPlaygroundIconMap(supabase: SupabaseLike): Promise<Record<string, string>> {
   try {
     const { data, error } = await supabase
       .from('site_settings')
@@ -24,13 +21,13 @@ async function readPlaygroundIconMap(
       return data.setting_value as Record<string, string>
     }
   } catch {
-    // Gracefully return empty map if site_settings isn't initialized yet
+    // Gracefully return empty map
   }
   return {}
 }
 
 async function writePlaygroundIconEntry(
-  supabase: NonNullable<SupabaseLike>,
+  supabase: SupabaseLike,
   appId: string,
   iconName?: string | null
 ) {
@@ -61,35 +58,6 @@ function isMissingIconColumnError(message?: string | null): boolean {
   return lower.includes('icon_name') && (lower.includes('column') || lower.includes('schema cache'))
 }
 
-export async function getPublishedPlaygroundApps() {
-  try {
-    const supabase = createPublicClient()
-    const [{ data, error }, iconMap] = await Promise.all([
-      supabase
-        .from('playground_apps')
-        .select('*')
-        .eq('status', 'published')
-        .order('display_order', { ascending: true }),
-      readPlaygroundIconMap(supabase),
-    ])
-
-    if (error) {
-      console.error('Error fetching published playground apps:', error)
-      return { error: 'Failed to fetch playground apps' }
-    }
-
-    const hydrated = (data || []).map((row) => ({
-      ...row,
-      icon_name: (row as { icon_name?: string | null }).icon_name || iconMap[row.id] || '',
-    }))
-
-    return { data: hydrated }
-  } catch (error) {
-    console.error('Error fetching published playground apps:', error)
-    return { error: 'Failed to fetch playground apps' }
-  }
-}
-
 export async function getPlaygroundApps() {
   const auth = await requireAdmin()
   if (auth.error || !auth.supabase) {
@@ -106,7 +74,7 @@ export async function getPlaygroundApps() {
 
   if (error) {
     console.error('Error fetching playground apps:', error)
-    return { error: error.message || 'Failed to fetch playground apps' }
+    return { error: 'Failed to fetch playground apps' }
   }
 
   const hydrated = (data || []).map((row) => ({
@@ -130,7 +98,7 @@ export async function getPlaygroundApp(id: string) {
 
   if (error) {
     console.error('Error fetching playground app:', error)
-    return { error: error.message || 'Failed to fetch playground app' }
+    return { error: 'Failed to fetch playground app' }
   }
 
   return {
@@ -164,7 +132,6 @@ export async function createPlaygroundApp(data: PlaygroundAppFormValues) {
     display_order: validatedData.display_order,
   }
 
-  let createdId: string | null = null
   let insertResult = await auth.supabase
     .from('playground_apps')
     .insert([{ ...basePayload, icon_name: validatedData.icon_name || null }])
@@ -181,14 +148,15 @@ export async function createPlaygroundApp(data: PlaygroundAppFormValues) {
 
   if (insertResult.error) {
     console.error('Error creating playground app:', insertResult.error)
-    return { error: insertResult.error.message }
+    return { error: 'Failed to create playground app' }
   }
 
-  createdId = insertResult.data?.id || null
+  const createdId = insertResult.data?.id || null
   if (createdId && validatedData.icon_name) {
     await writePlaygroundIconEntry(auth.supabase, createdId, validatedData.icon_name)
   }
 
+  invalidatePublicTags(CACHE_TAGS.playground)
   revalidatePath('/admin/playground')
   revalidatePath('/playground')
   return { success: true }
@@ -221,20 +189,18 @@ export async function updatePlaygroundApp(id: string, data: PlaygroundAppFormVal
     .eq('id', id)
 
   if (error && isMissingIconColumnError(error.message)) {
-    const retry = await auth.supabase
-      .from('playground_apps')
-      .update(basePayload)
-      .eq('id', id)
+    const retry = await auth.supabase.from('playground_apps').update(basePayload).eq('id', id)
     error = retry.error
   }
 
   if (error) {
     console.error('Error updating playground app:', error)
-    return { error: error.message }
+    return { error: 'Failed to update playground app' }
   }
 
   await writePlaygroundIconEntry(auth.supabase, id, validatedData.icon_name || '')
 
+  invalidatePublicTags(CACHE_TAGS.playground)
   revalidatePath('/admin/playground')
   revalidatePath('/playground')
   return { success: true }
@@ -247,46 +213,24 @@ export async function deletePlaygroundApp(id: string) {
   }
 
   const { error } = await auth.supabase.from('playground_apps').delete().eq('id', id)
-
   if (error) {
     console.error('Error deleting playground app:', error)
-    return { error: error.message }
+    return { error: 'Failed to delete playground app' }
   }
 
   await writePlaygroundIconEntry(auth.supabase, id, '')
 
+  invalidatePublicTags(CACHE_TAGS.playground)
   revalidatePath('/admin/playground')
   revalidatePath('/playground')
   return { success: true }
 }
 
 export async function updatePlaygroundOrder(items: { id: string; display_order: number }[]) {
-  const auth = await requireAdmin()
-  if (auth.error || !auth.supabase) {
-    return { error: 'Unauthorized' }
-  }
-
-  const parsed = reorderItemsSchema.safeParse(items)
-  if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message || 'Invalid reorder payload' }
-  }
-
-  const results = await Promise.all(
-    parsed.data.map((item) =>
-      auth.supabase!
-        .from('playground_apps')
-        .update({ display_order: item.display_order })
-        .eq('id', item.id)
-    )
-  )
-
-  const failed = results.find((r) => r.error)
-  if (failed?.error) {
-    console.error('Error updating order:', failed.error)
-    return { error: failed.error.message || 'Failed to update order' }
-  }
-
-  revalidatePath('/admin/playground')
-  revalidatePath('/playground')
-  return { success: true }
+  return reorderAdminTableItems({
+    table: 'playground_apps',
+    items,
+    revalidatePaths: ['/admin/playground', '/playground'],
+    tags: [CACHE_TAGS.playground],
+  })
 }

@@ -1,11 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
 import Image from 'next/image'
-import { useForm, useFieldArray } from 'react-hook-form'
+import { useForm, useFieldArray, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
 import { useRouter } from 'next/navigation'
 import { Bot, Loader2, Plus, Sparkles, Trash2, UploadCloud } from 'lucide-react'
 import { portfolioSchema, PortfolioFormValues } from '@/lib/validations/portfolio'
@@ -15,6 +14,7 @@ import { AdminImageUpload } from '@/components/admin/AdminImageUpload'
 import { AdminStickyFormBar } from '@/components/admin/AdminStickyFormBar'
 import { useAdminToast } from '@/components/admin/AdminToast'
 import { createClient } from '@/lib/supabase/client'
+import { generateAndUploadAiCover } from '@/lib/admin/aiCoverUpload'
 import { isSafeHttpUrl } from '@/lib/url'
 import { getErrorMessage } from '@/lib/errors'
 import type { PortfolioProject } from '@/lib/types'
@@ -67,7 +67,7 @@ const ALLOWED_MEDIA_MIMES = new Set([
 ])
 
 const MAX_IMAGE_OR_JSON_BYTES = 5 * 1024 * 1024
-const MAX_AV_BYTES = 50 * 1024 * 1024
+const MAX_AV_BYTES = 25 * 1024 * 1024
 
 function validatePortfolioUploadFile(
   file: File,
@@ -77,8 +77,8 @@ function validatePortfolioUploadFile(
   if (!ALLOWED_MEDIA_EXTENSIONS.has(ext)) {
     return `Unsupported file type ".${ext || 'unknown'}". SVG, HTML, and script files are blocked.`
   }
-  if (file.type && !ALLOWED_MEDIA_MIMES.has(file.type)) {
-    return `Unsupported MIME type "${file.type}".`
+  if (!file.type || !ALLOWED_MEDIA_MIMES.has(file.type)) {
+    return `Unsupported or missing MIME type "${file.type || 'unknown'}".`
   }
   const isAudio = file.type.startsWith('audio/') || ['mp3', 'wav', 'ogg', 'm4a'].includes(ext)
   const isVideo = file.type.startsWith('video/') || ['mp4', 'webm', 'mov'].includes(ext)
@@ -94,8 +94,6 @@ function validatePortfolioUploadFile(
   }
   return null
 }
-
-type PortfolioFormInput = z.input<typeof portfolioSchema>
 
 interface PortfolioFormProps {
   initialData?: Partial<PortfolioProject> & { id?: string }
@@ -115,7 +113,7 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
   const [imageAiPrompt, setImageAiPrompt] = useState('')
   const [isGeneratingImage, setIsGeneratingImage] = useState(false)
 
-  const supabase = createClient()
+  const supabase = useMemo(() => createClient(), [])
 
   const normalizedProjectType =
     initialData?.project_type === 'webrtc' ||
@@ -137,10 +135,11 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
       ? initialData.status
       : 'published'
 
-  const form = useForm<PortfolioFormInput, unknown, PortfolioFormValues>({
+  const form = useForm<PortfolioFormValues>({
     resolver: zodResolver(portfolioSchema),
     defaultValues: {
       id: initialData?.id,
+      slug: initialData?.slug ?? '',
       title: initialData?.title ?? '',
       industry_tag: initialData?.industry_tag ?? '',
       short_description: initialData?.short_description ?? '',
@@ -151,6 +150,7 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
       project_type: normalizedProjectType,
       media_url: initialData?.media_url ?? '',
       api_key: initialData?.api_key ?? '',
+      clear_api_key: false,
       cover_image_url: initialData?.cover_image_url ?? '',
       status: normalizedStatus,
       is_featured: Boolean(initialData?.is_featured),
@@ -174,34 +174,12 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
     setIsGeneratingImage(true)
     setAiCoverError(null)
     try {
-      const response = await fetch('/api/generate-image', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: imageAiPrompt }),
+      const { publicUrl } = await generateAndUploadAiCover({
+        supabase,
+        prompt: imageAiPrompt,
+        folder: 'covers',
       })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.error || 'Failed to generate')
-
-      const res = await fetch(`data:${data.mimeType};base64,${data.base64}`)
-      const blob = await res.blob()
-      const mimeExt =
-        (data.mimeType?.split('/')[1] || 'jpeg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg'
-      const file = new File(
-        [blob],
-        `ai-cover-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${mimeExt}`,
-        { type: data.mimeType }
-      )
-
-      const filePath = `covers/${file.name}`
-      const { error: uploadError } = await supabase.storage
-        .from('portfolio_media')
-        .upload(filePath, file)
-      if (uploadError) throw uploadError
-
-      const { data: publicData } = supabase.storage
-        .from('portfolio_media')
-        .getPublicUrl(filePath)
-      form.setValue('cover_image_url', publicData.publicUrl, { shouldValidate: true, shouldDirty: true })
+      form.setValue('cover_image_url', publicUrl, { shouldValidate: true, shouldDirty: true })
       setShowImageAi(false)
       toast.success('AI cover image generated')
     } catch (err: unknown) {
@@ -327,10 +305,17 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
     }
   }
 
-  const descLength = (form.watch('short_description') || '').length
-  const projectType = form.watch('project_type')
-  const voicePlatform = form.watch('voice_platform')
-  const mediaUrl = form.watch('media_url')
+  const shortDescVal = useWatch({ control: form.control, name: 'short_description' }) || ''
+  const descLength = shortDescVal.length
+  const projectType = useWatch({ control: form.control, name: 'project_type' })
+  const voicePlatform = useWatch({ control: form.control, name: 'voice_platform' }) || 'vapi'
+  const mediaUrl = useWatch({ control: form.control, name: 'media_url' }) || ''
+  const industryTagVal = useWatch({ control: form.control, name: 'industry_tag' }) || ''
+  const coverImageUrlVal = useWatch({ control: form.control, name: 'cover_image_url' }) || ''
+  const caseStudyBodyVal = useWatch({ control: form.control, name: 'case_study_body' }) || ''
+  const watchedMediaFiles = useWatch({ control: form.control, name: 'media_files' }) || []
+  const watchedIntegrations = useWatch({ control: form.control, name: 'integrations' }) || []
+  const slugVal = useWatch({ control: form.control, name: 'slug' }) || ''
 
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pb-16">
@@ -369,7 +354,7 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
               </label>
               <CategorySelect
                 id="pf-category"
-                value={form.watch('industry_tag')}
+                value={industryTagVal}
                 onChange={(val) =>
                   form.setValue('industry_tag', val, { shouldValidate: true, shouldDirty: true })
                 }
@@ -380,6 +365,24 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
                 </p>
               )}
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="pf-slug" className="adm-label">
+              Case Study URL Slug (Optional)
+            </label>
+            <input
+              id="pf-slug"
+              {...form.register('slug')}
+              className="adm-input font-mono text-xs sm:text-sm"
+              placeholder="auto-generated-from-title"
+            />
+            <p className="adm-hint font-mono">
+              Shareable page: /portfolio/{slugVal || 'auto-generated-slug'}
+            </p>
+            {form.formState.errors.slug && (
+              <p className="adm-error">{String(form.formState.errors.slug.message || '')}</p>
+            )}
           </div>
 
           <div className="space-y-1.5">
@@ -512,19 +515,44 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
             {projectType === 'webrtc' && (
               <div className="space-y-1.5">
                 <label htmlFor="pf-api-key" className="adm-label flex items-center gap-2">
-                  <span>Custom API Key</span>
+                  <span>
+                    {voicePlatform === 'vapi' ? 'Custom Vapi Public Key' : 'Custom Secret API Key'}
+                  </span>
                   <span className="text-[11px] bg-adm-surface-2 border border-adm-border px-2 py-0.5 rounded text-adm-muted">
                     Optional
                   </span>
+                  {voicePlatform !== 'vapi' && initialData?.has_api_key && (
+                    <span className="text-[11px] bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded text-emerald-700 dark:text-emerald-400 font-semibold">
+                      Key Saved
+                    </span>
+                  )}
                 </label>
                 <input
                   id="pf-api-key"
+                  type={voicePlatform === 'vapi' ? 'text' : 'password'}
+                  autoComplete="new-password"
                   {...form.register('api_key')}
                   className="adm-input"
-                  placeholder="Leave blank to use default key"
+                  placeholder={
+                    voicePlatform !== 'vapi' && initialData?.has_api_key
+                      ? '•••••••••••• (leave blank to keep existing key)'
+                      : 'Leave blank to use default key from Settings'
+                  }
                 />
+                {voicePlatform !== 'vapi' && initialData?.has_api_key && (
+                  <label className="inline-flex items-center gap-2 text-xs text-adm-muted pt-1 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      {...form.register('clear_api_key')}
+                      className="adm-checkbox"
+                    />
+                    Clear saved project API key on save
+                  </label>
+                )}
                 <p className="adm-hint">
-                  If this agent lives on a client account, provide its public key here.
+                  {voicePlatform === 'vapi'
+                    ? 'If this Vapi agent lives on a client account, provide its public key here.'
+                    : 'Stored write-only on the server and never sent back to browsers.'}
                 </p>
               </div>
             )}
@@ -614,7 +642,7 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
             folder="covers"
             prefix="cover"
             aspect="video"
-            value={form.watch('cover_image_url') || ''}
+            value={coverImageUrlVal}
             onChange={(url) => {
               setAiCoverError(null)
               form.setValue('cover_image_url', url, { shouldValidate: true, shouldDirty: true })
@@ -667,8 +695,9 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
 
           <div className="space-y-3">
             {mediaFields.map((field, index) => {
-              const fileType = form.watch(`media_files.${index}.type`)
-              const fileUrl = form.watch(`media_files.${index}.url`) || ''
+              const currentMedia = watchedMediaFiles[index]
+              const fileType = currentMedia?.type
+              const fileUrl = currentMedia?.url || ''
               const safeImg =
                 fileType === 'image' &&
                 (isSafeHttpUrl(fileUrl) || (fileUrl.startsWith('/') && !fileUrl.startsWith('//')))
@@ -749,7 +778,7 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
         <CardContent className="p-6 space-y-3">
           <label className="adm-label">Case Study Body</label>
           <TipTapEditor
-            content={form.watch('case_study_body') || ''}
+            content={caseStudyBodyVal}
             onChange={(content) => form.setValue('case_study_body', content, { shouldDirty: true })}
           />
         </CardContent>
@@ -825,7 +854,7 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
                 Add Integration
               </Button>
             </div>
-            {(form.watch('integrations') || []).map((integration: string, index: number) => (
+            {watchedIntegrations.map((integration: string, index: number) => (
               <div key={index} className="flex gap-2 items-start">
                 <input
                   value={integration}

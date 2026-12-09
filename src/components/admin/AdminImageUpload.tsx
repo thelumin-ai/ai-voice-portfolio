@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import Image from 'next/image'
 import { Trash2, UploadCloud } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
@@ -40,7 +40,7 @@ export function AdminImageUpload({
   const [isUploading, setIsUploading] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
   const [uploadError, setUploadError] = useState<string | null>(null)
-  const supabase = createClient()
+  const supabase = useMemo(() => createClient(), [])
 
   const trimmedValue = (value || '').trim()
   const isRenderable =

@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft, ShieldCheck, Mail, Calendar, Eye, Database, Share2, Lock } from "lucide-react";
-import { getSiteSettings } from "@/app/admin/(protected)/settings/actions";
-import { getSeoSettings } from "@/app/admin/(protected)/seo/actions";
+import { getPublicSeoByPath, getPublicSiteAndContent } from "@/lib/data/public";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { getSiteUrl } from "@/lib/seo/site";
 import { serializeJsonLd } from "@/lib/seo/jsonLd";
@@ -10,14 +9,13 @@ export const revalidate = 3600;
 
 export async function generateMetadata() {
   try {
-    const { data: settings } = await getSeoSettings();
-    const seo = settings?.find((s: { page_path?: string }) => s.page_path === "/privacy");
+    const seo = await getPublicSeoByPath("/privacy");
     if (seo) {
       return buildPageMetadata({
-        title: seo.title || "Privacy Policy | Abimbola Akinsanmi - AI Voice Automation",
+        title: seo.title || "Privacy Policy",
         description:
           seo.description ||
-          "Privacy Policy and data practices for Abimbola Akinsanmi's AI Voice Automation portfolio, consulting, and voice agents.",
+          "Privacy Policy and data practices for our AI Voice Automation portfolio, consulting, and voice agents.",
         canonicalPath: "/privacy",
         keywords: seo.keywords,
         ogImageUrl: seo.og_image_url,
@@ -28,16 +26,18 @@ export async function generateMetadata() {
   }
 
   return buildPageMetadata({
-    title: "Privacy Policy | Abimbola Akinsanmi - AI Voice Automation",
+    title: "Privacy Policy",
     description:
-      "Privacy Policy and data practices for Abimbola Akinsanmi's AI Voice Automation portfolio, consulting, and voice agents.",
+      "Privacy Policy and data practices for our AI Voice Automation portfolio, consulting, and voice agents.",
     canonicalPath: "/privacy",
   });
 }
 
 export default async function PrivacyPage() {
-  const { data: settings } = await getSiteSettings().catch(() => ({ data: undefined }));
+  const { settings, about } = await getPublicSiteAndContent();
   const contactEmail = settings?.contact_email?.trim() || "contact@abimbola.ai";
+  const ownerName = about?.name?.trim() || "Abimbola Akinsanmi";
+  const ownerTitle = about?.title?.trim() || "AI Voice Automation Engineer";
   const siteUrl = getSiteUrl();
 
   const privacyJsonLd = {
@@ -89,7 +89,7 @@ export default async function PrivacyPage() {
           <div className="flex flex-wrap items-center gap-6 text-sm text-gray-600 dark:text-gray-400">
             <div className="flex items-center gap-2">
               <Calendar className="w-4 h-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
-              <span>Last updated: March 2026</span>
+              <span>Last updated: December 2026</span>
             </div>
             <div className="flex items-center gap-2">
               <Lock className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
@@ -137,7 +137,7 @@ export default async function PrivacyPage() {
         {/* Detailed Policy */}
         <section className="prose prose-lg dark:prose-invert prose-blue max-w-none prose-headings:font-bold prose-headings:text-black dark:prose-headings:text-white prose-a:text-blue-700 dark:prose-a:text-blue-400 hover:prose-a:text-blue-600 transition-colors">
           <p>
-            Welcome to the AI Voice Automation Portfolio of <strong>Abimbola Akinsanmi</strong> (&ldquo;we&rdquo;, &ldquo;us&rdquo;, or &ldquo;our&rdquo;). We are committed to protecting your privacy and ensuring transparency in how we handle data.
+            Welcome to the AI Voice Automation Portfolio of <strong>{ownerName}</strong> (&ldquo;we&rdquo;, &ldquo;us&rdquo;, or &ldquo;our&rdquo;). We are committed to protecting your privacy and ensuring transparency in how we handle data.
           </p>
           <p>
             This Privacy Policy details how we collect, utilize, and protect your information when you visit our website, schedule consulting sessions, or test our live AI voice agent demos and playground solutions.
@@ -214,7 +214,7 @@ export default async function PrivacyPage() {
           <div className="not-prose mt-8 p-6 rounded-2xl bg-blue-50/50 dark:bg-blue-950/10 border border-blue-100/50 dark:border-blue-900/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <p className="font-bold text-black dark:text-white text-base">Direct Privacy Contact</p>
-              <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">Abimbola Akinsanmi — AI Voice Automation Engineer</p>
+              <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">{ownerName} — {ownerTitle}</p>
             </div>
             <a
               href={`mailto:${contactEmail}`}

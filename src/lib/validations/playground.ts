@@ -4,6 +4,7 @@ import { parseVoiceAgentInput } from '../voiceAgentUrl.ts'
 const optionalVoiceEmbedOrUrlSchema = z
   .string()
   .trim()
+  .max(2048)
   .refine(
     (val) => {
       if (!val) return true
@@ -24,9 +25,9 @@ const optionalVoiceEmbedOrUrlSchema = z
 
 export const playgroundAppSchema = z.object({
   id: z.string().optional(),
-  title: z.string().min(1, 'Title is required'),
-  description: z.string().min(1, 'Description is required'),
-  category: z.string().min(1, 'Category is required'),
+  title: z.string().trim().min(1, 'Title is required').max(120),
+  description: z.string().trim().min(1, 'Description is required').max(1000),
+  category: z.string().trim().min(1, 'Category is required').max(80),
   icon_name: z.string().trim().max(40).optional().or(z.literal('')),
   embed_url: optionalVoiceEmbedOrUrlSchema,
   status: z.enum(['published', 'draft', 'archived']),

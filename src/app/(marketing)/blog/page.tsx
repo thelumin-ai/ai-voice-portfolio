@@ -1,13 +1,11 @@
-import { getPublishedBlogIndex } from "@/app/admin/(protected)/blog/actions"
+import { getPublicPublishedBlogIndex, getPublicSeoByPath } from "@/lib/data/public"
 import Link from "next/link"
-import Image from "next/image"
-import { Calendar, ChevronRight, User } from "lucide-react"
-import { format } from "date-fns"
-import { getSeoSettings } from "@/app/admin/(protected)/seo/actions"
+import { ChevronRight, Rss } from "lucide-react"
 import { isSafeHttpUrl } from "@/lib/url"
 import { buildPageMetadata } from "@/lib/seo/metadata"
 import { getSiteUrl } from "@/lib/seo/site"
 import { serializeJsonLd } from "@/lib/seo/jsonLd"
+import { BlogIndexClient, type BlogIndexItem } from "@/components/blog/BlogIndexClient"
 import type { BlogPostRecord } from "@/lib/types"
 
 export const revalidate = 300;
@@ -26,7 +24,7 @@ function formatSafeDate(raw?: string | null): string {
     if (!raw) return '';
     const d = new Date(raw);
     if (Number.isNaN(d.getTime())) return '';
-    return format(d, 'MMM d, yyyy');
+    return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(d);
 }
 
 function isSafeImage(src?: string | null): boolean {
@@ -37,12 +35,11 @@ function isSafeImage(src?: string | null): boolean {
 
 export async function generateMetadata() {
     try {
-        const { data: settings } = await getSeoSettings();
-        const seo = settings?.find((s: { page_path?: string }) => s.page_path === '/blog');
+        const seo = await getPublicSeoByPath('/blog');
 
         if (seo) {
             return buildPageMetadata({
-                title: seo.title || "Blog & Insights | Abimbola.AI",
+                title: seo.title || "Blog & Insights",
                 description:
                     seo.description ||
                     "Read the latest insights, architectures, and case studies on AI Voice automation.",
@@ -56,7 +53,7 @@ export async function generateMetadata() {
     }
 
     return buildPageMetadata({
-        title: "Blog & Insights | Abimbola.AI",
+        title: "Blog & Insights",
         description:
             "Read the latest insights, architectures, and case studies on AI Voice automation.",
         canonicalPath: '/blog',
@@ -64,9 +61,21 @@ export async function generateMetadata() {
 }
 
 export default async function BlogIndexPage() {
-    const { data: posts } = await getPublishedBlogIndex()
-    const publishedPosts = posts || []
+    const { data: posts } = await getPublicPublishedBlogIndex()
+    const publishedPosts = (posts || []) as Partial<BlogPostRecord>[]
     const siteUrl = getSiteUrl()
+
+    const indexItems: BlogIndexItem[] = publishedPosts
+        .filter((p) => Boolean(p.slug && p.title))
+        .map((post, idx) => ({
+            id: post.id || post.slug || `post-${idx}`,
+            title: post.title || 'Untitled Article',
+            slug: post.slug!,
+            excerpt: stripMarkdownPreview(post.excerpt),
+            author: post.author || 'Abimbola Akinsanmi',
+            coverImageUrl: isSafeImage(post.cover_image_url) ? post.cover_image_url!.trim() : null,
+            formattedDate: formatSafeDate(post.published_at || post.created_at),
+        }))
 
     const blogJsonLd = {
         '@context': 'https://schema.org',
@@ -78,6 +87,15 @@ export default async function BlogIndexPage() {
                     'Thoughts, architectures, and deep dives into AI voice automation and workflow engineering.',
                 url: `${siteUrl}/blog`,
                 author: { '@type': 'Person', name: 'Abimbola Akinsanmi' },
+            },
+            {
+                '@type': 'ItemList',
+                itemListElement: indexItems.slice(0, 20).map((item, idx) => ({
+                    '@type': 'ListItem',
+                    position: idx + 1,
+                    name: item.title,
+                    url: `${siteUrl}/blog/${item.slug}`,
+                })),
             },
             {
                 '@type': 'BreadcrumbList',
@@ -104,68 +122,30 @@ export default async function BlogIndexPage() {
                     <span className="text-black dark:text-white bg-black/5 dark:bg-white/10 px-2 py-1 rounded transition-colors duration-300">Blog</span>
                 </nav>
 
-                <div className="mb-12">
-                    <h1 className="text-4xl md:text-5xl font-extrabold text-black dark:text-white mb-4 transition-colors duration-300">
-                        Insights &amp; <span className="text-blue-600 dark:text-blue-500">Case Studies</span>
-                    </h1>
-                    <p className="text-xl text-gray-600 dark:text-gray-400 transition-colors duration-300">
-                        Thoughts, learnings, and deep dives into AI voice automation.
-                    </p>
+                <div className="mb-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                    <div>
+                        <h1 className="text-4xl md:text-5xl font-extrabold text-black dark:text-white mb-4 transition-colors duration-300">
+                            Insights &amp; <span className="text-blue-600 dark:text-blue-500">Case Studies</span>
+                        </h1>
+                        <p className="text-lg sm:text-xl text-gray-600 dark:text-gray-400 transition-colors duration-300">
+                            Architectures, engineering teardowns, and production lessons from AI voice deployments.
+                        </p>
+                    </div>
+                    <Link
+                        href="/rss.xml"
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-zinc-900 text-xs font-semibold text-gray-700 dark:text-zinc-300 hover:border-orange-500/40 hover:text-orange-600 dark:hover:text-orange-400 transition-colors self-start sm:self-auto"
+                    >
+                        <Rss className="w-3.5 h-3.5 text-orange-500" aria-hidden="true" />
+                        <span>RSS Feed</span>
+                    </Link>
                 </div>
 
-                {publishedPosts.length === 0 ? (
+                {indexItems.length === 0 ? (
                     <div className="text-center py-20 bg-white dark:bg-zinc-900 border border-black/5 dark:border-white/5 rounded-2xl">
                         <p className="text-gray-600 dark:text-gray-400">No published posts yet. Check back later!</p>
                     </div>
                 ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                        {(publishedPosts as Partial<BlogPostRecord>[]).map((post) => {
-                            const formattedDate = formatSafeDate(post.published_at || post.created_at);
-                            const cleanExcerpt = stripMarkdownPreview(post.excerpt);
-                            const hasCover = isSafeImage(post.cover_image_url);
-                            return (
-                                <Link href={`/blog/${post.slug}`} key={post.id || post.slug} className="group flex flex-col bg-white dark:bg-zinc-900 border border-black/5 dark:border-white/5 rounded-2xl overflow-hidden hover:border-blue-500/30 transition-all duration-300 shadow-sm dark:shadow-none focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
-                                    {hasCover ? (
-                                        <div className="relative w-full h-48 overflow-hidden bg-gray-100 dark:bg-zinc-800">
-                                            <Image
-                                                src={post.cover_image_url!.trim()}
-                                                alt={post.title || 'Blog post cover'}
-                                                fill
-                                                sizes="(max-width: 768px) 100vw, 50vw"
-                                                className="object-cover group-hover:scale-105 transition-transform duration-500"
-                                            />
-                                        </div>
-                                    ) : (
-                                        <div className="w-full h-48 bg-gradient-to-br from-blue-600/10 via-indigo-500/10 to-purple-500/10 flex items-center justify-center">
-                                            <span className="text-blue-700/50 dark:text-blue-400/50 text-4xl font-bold tracking-tight" aria-hidden="true">AI</span>
-                                        </div>
-                                    )}
-
-                                    <div className="p-6 flex flex-col flex-grow">
-                                        <h2 className="text-2xl font-bold text-black dark:text-white mb-3 group-hover:text-blue-700 dark:group-hover:text-blue-400 transition-colors">
-                                            {post.title}
-                                        </h2>
-                                        <p className="text-gray-600 dark:text-gray-400 mb-6 flex-grow line-clamp-3">
-                                            {cleanExcerpt}
-                                        </p>
-
-                                        <div className="flex items-center justify-between text-sm text-gray-600 dark:text-gray-400 mt-auto pt-4 border-t border-black/5 dark:border-white/5">
-                                            <div className="flex items-center">
-                                                <User className="w-4 h-4 mr-2" aria-hidden="true" />
-                                                {post.author || 'Abimbola Akinsanmi'}
-                                            </div>
-                                            {formattedDate && (
-                                                <div className="flex items-center">
-                                                    <Calendar className="w-4 h-4 mr-2" aria-hidden="true" />
-                                                    {formattedDate}
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-                                </Link>
-                            );
-                        })}
-                    </div>
+                    <BlogIndexClient posts={indexItems} />
                 )}
             </div>
         </div>

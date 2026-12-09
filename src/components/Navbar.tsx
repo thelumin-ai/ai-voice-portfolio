@@ -8,9 +8,11 @@ import { ThemeToggle } from './ThemeToggle';
 import { sanitizeHref } from '@/lib/url';
 
 export default function Navbar({
-  consultationLink = "https://www.upwork.com/services/product/development-it-abimbola-1889268991195383021",
+  consultationLink = "/#consultation",
+  brandName = "Abimbola.AI",
 }: {
   consultationLink?: string;
+  brandName?: string;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const pathname = usePathname();
@@ -53,7 +55,16 @@ export default function Navbar({
               href="/"
               className="text-xl font-bold tracking-tighter text-black dark:text-white whitespace-nowrap"
             >
-              Abimbola<span className="text-blue-600 dark:text-blue-500">.AI</span>
+              {brandName.includes(".") ? (
+                <>
+                  {brandName.split(".")[0]}
+                  <span className="text-blue-600 dark:text-blue-500">
+                    .{brandName.split(".").slice(1).join(".")}
+                  </span>
+                </>
+              ) : (
+                brandName
+              )}
             </Link>
           </div>
 

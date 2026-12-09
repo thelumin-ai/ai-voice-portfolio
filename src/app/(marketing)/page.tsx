@@ -1,35 +1,45 @@
 import nextDynamic from 'next/dynamic';
 import Hero from "@/components/home/Hero";
-import { getSeoSettings } from "@/app/admin/(protected)/seo/actions";
-import { getSiteSettings } from "@/app/admin/(protected)/settings/actions";
-import { getContentSettings } from "@/app/admin/(protected)/content/actions";
-import { getTestimonials } from "@/app/admin/(protected)/testimonials/actions";
-import { getPublishedServices } from "@/app/admin/(protected)/services/actions";
+import Problem from "@/components/home/Problem";
+import Solutions from "@/components/home/Solutions";
+import UseCases, { type UseCaseCardDto } from "@/components/home/UseCases";
+import HowItWorks from "@/components/home/HowItWorks";
+import TechStack from "@/components/home/TechStack";
+import About from "@/components/home/About";
+import LatestInsights from "@/components/home/LatestInsights";
+import HomeFaq, { HOME_FAQ_ITEMS } from "@/components/home/HomeFaq";
 import {
-  getHiddenUseCaseSlugs,
-  getPublishedUseCases,
-} from "@/app/admin/(protected)/use-cases/actions";
-import { getPublicPortfolioProjects } from "@/app/admin/(protected)/portfolio/actions";
-import { getPublishedProcessSteps } from "@/app/admin/(protected)/process-steps/actions";
-import { getPublishedTechStack } from "@/app/admin/(protected)/tech-stack/actions";
+  getPublicHiddenUseCaseSlugs,
+  getPublicPortfolioProjects,
+  getPublicPublishedBlogIndex,
+  getPublicPublishedProcessSteps,
+  getPublicPublishedServices,
+  getPublicPublishedTechStack,
+  getPublicPublishedTestimonials,
+  getPublicPublishedUseCases,
+  getPublicSeoByPath,
+  getPublicSiteAndContent,
+} from "@/lib/data/public";
 import type { PortfolioProject } from "@/lib/types";
 import {
   defaultHeroContent,
   defaultAboutContent,
   defaultProblemContent,
-} from "@/app/admin/(protected)/content/defaults";
+} from "@/lib/content/defaults";
 import { mergePublishedUseCases } from "@/lib/useCasesData";
 import { serializeJsonLd } from "@/lib/seo/jsonLd";
 import { buildPageMetadata } from "@/lib/seo/metadata";
-import { getSiteUrl, resolveConsultationLink } from "@/lib/seo/site";
-import type { UseCaseCardDto } from "@/components/home/UseCases";
+import {
+  getSiteUrl,
+  resolveConsultationLink,
+  resolveSecondaryExternalLink,
+} from "@/lib/seo/site";
 
 export const revalidate = 60;
 
 export async function generateMetadata() {
   try {
-    const { data: settings } = await getSeoSettings();
-    const homeSeo = settings?.find((s: { page_path?: string }) => s.page_path === '/');
+    const homeSeo = await getPublicSeoByPath('/');
 
     if (homeSeo) {
       return buildPageMetadata({
@@ -54,22 +64,15 @@ export async function generateMetadata() {
   });
 }
 
-const Problem = nextDynamic(() => import("@/components/home/Problem"));
-const Solutions = nextDynamic(() => import("@/components/home/Solutions"));
-const UseCases = nextDynamic(() => import("@/components/home/UseCases"));
 const Portfolio = nextDynamic(() => import("@/components/home/Portfolio"));
-const HowItWorks = nextDynamic(() => import("@/components/home/HowItWorks"));
-const TechStack = nextDynamic(() => import("@/components/home/TechStack"));
 const Testimonials = nextDynamic(() => import("@/components/home/Testimonials"));
-const About = nextDynamic(() => import("@/components/home/About"));
 const Consultation = nextDynamic(() => import("@/components/home/Consultation"));
 const Estimator = nextDynamic(() => import("@/components/home/Estimator"));
 const RoiCalculator = nextDynamic(() => import("@/components/home/RoiCalculator"));
 
 export default async function Home() {
   const [
-    settingsRes,
-    contentRes,
+    siteAndContentRes,
     testimonialsRes,
     servicesRes,
     useCasesRes,
@@ -77,23 +80,32 @@ export default async function Home() {
     portfolioRes,
     processStepsRes,
     techStackRes,
+    blogRes,
   ] = await Promise.allSettled([
-    getSiteSettings(),
-    getContentSettings(),
-    getTestimonials(),
-    getPublishedServices(),
-    getPublishedUseCases(),
-    getHiddenUseCaseSlugs(),
-    getPublicPortfolioProjects({ limit: 6 }),
-    getPublishedProcessSteps(),
-    getPublishedTechStack(),
+    getPublicSiteAndContent(),
+    getPublicPublishedTestimonials(),
+    getPublicPublishedServices(),
+    getPublicPublishedUseCases(true),
+    getPublicHiddenUseCaseSlugs(),
+    getPublicPortfolioProjects({ includeBody: false, limit: 6, featuredFirst: true }),
+    getPublicPublishedProcessSteps(),
+    getPublicPublishedTechStack(),
+    getPublicPublishedBlogIndex(),
   ]);
 
-  const settings = settingsRes.status === 'fulfilled' ? settingsRes.value?.data : undefined;
+  const settings =
+    siteAndContentRes.status === 'fulfilled' ? siteAndContentRes.value?.settings : undefined;
   const contentSettings =
-    contentRes.status === 'fulfilled'
-      ? contentRes.value
+    siteAndContentRes.status === 'fulfilled'
+      ? {
+          hero: siteAndContentRes.value.hero,
+          about: siteAndContentRes.value.about,
+          problem: siteAndContentRes.value.problem,
+        }
       : { hero: defaultHeroContent, about: defaultAboutContent, problem: defaultProblemContent };
+
+  const latestPosts =
+    blogRes.status === 'fulfilled' ? (blogRes.value?.data || []).slice(0, 3) : [];
   const testimonials =
     testimonialsRes.status === 'fulfilled' ? testimonialsRes.value?.data || [] : [];
   const services = servicesRes.status === 'fulfilled' ? servicesRes.value?.data || [] : [];
@@ -120,6 +132,7 @@ export default async function Home() {
   const techStack = techStackRes.status === 'fulfilled' ? techStackRes.value?.data || [] : [];
 
   const consultationLink = resolveConsultationLink(settings);
+  const secondaryExternalLink = resolveSecondaryExternalLink(settings);
   const siteUrl = getSiteUrl();
   const personName = contentSettings.about?.name || 'Abimbola Akinsanmi';
   const sameAsLinks = [
@@ -150,6 +163,17 @@ export default async function Home() {
         url: siteUrl,
         provider: { '@id': `${siteUrl}/#person` },
       },
+      {
+        '@type': 'FAQPage',
+        mainEntity: HOME_FAQ_ITEMS.map((faq) => ({
+          '@type': 'Question',
+          name: faq.question,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: faq.answer,
+          },
+        })),
+      },
     ],
   };
 
@@ -172,13 +196,18 @@ export default async function Home() {
       <Testimonials initialTestimonials={testimonials} />
       <HowItWorks initialSteps={processSteps} />
       <TechStack initialTechStack={techStack} />
+      <LatestInsights posts={latestPosts} />
       <About
         profileImageUrl={settings?.profile_image_url}
         consultationLink={consultationLink}
         socialLinks={settings?.social_links}
         content={contentSettings.about}
       />
-      <Consultation consultationLink={consultationLink} />
+      <HomeFaq />
+      <Consultation
+        consultationLink={consultationLink}
+        secondaryExternalLink={secondaryExternalLink}
+      />
     </div>
   );
 }

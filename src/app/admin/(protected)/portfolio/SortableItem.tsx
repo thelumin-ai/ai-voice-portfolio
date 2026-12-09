@@ -15,6 +15,7 @@ import { deletePortfolioProject } from './actions'
 
 export interface PortfolioItem {
   id: string
+  slug?: string | null
   title?: string | null
   industry_tag?: string | null
   short_description?: string | null
@@ -22,14 +23,15 @@ export interface PortfolioItem {
   metrics?: PortfolioMetric[] | string
   integrations?: string[]
   media_files?: PortfolioMediaFile[]
-  project_type?: 'webrtc' | 'audio' | 'video' | 'iframe'
+  project_type?: string | null
   media_url?: string | null
   api_key?: string | null
+  has_api_key?: boolean
   cover_image_url?: string | null
   voice_platform?: string | null
   status?: string | null
   is_featured?: boolean | null
-  display_order: number
+  display_order?: number
 }
 
 interface Props {

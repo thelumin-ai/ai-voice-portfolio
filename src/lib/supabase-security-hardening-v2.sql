@@ -6,7 +6,7 @@
 --
 --   UPDATE auth.users
 --   SET raw_app_meta_data = COALESCE(raw_app_meta_data, '{}'::jsonb) || '{"role":"admin"}'::jsonb
---   WHERE lower(email) = 'automationluminous@gmail.com';
+--   WHERE lower(email) = 'your-admin-email@example.com';
 --
 -- Also turn OFF public signups in Supabase Dashboard → Authentication → Providers → Email
 -- ("Allow new users to sign up" = OFF).

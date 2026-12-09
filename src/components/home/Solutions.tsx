@@ -1,14 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronUp } from "lucide-react";
 import { DynamicLucideIcon } from "@/components/DynamicLucideIcon";
 import { sanitizeHref } from "@/lib/url";
+import { DEFAULT_SERVICES_SEED } from "@/lib/content/defaults";
 import type { ServiceRecord } from "@/lib/types";
-import { Swiper, SwiperSlide } from "swiper/react";
-import { A11y, Keyboard, Pagination } from "swiper/modules";
-import "swiper/css";
-import "swiper/css/pagination";
 
 interface SolutionItem
     extends Pick<ServiceRecord, "id" | "title" | "description" | "icon_name" | "link"> {
@@ -50,69 +48,30 @@ export function resolveSolutionHref(solution: SolutionItem): string {
     return sanitizeHref(explicit, "/use-cases");
 }
 
-function chunkArray<T>(arr: T[], size: number): T[][] {
-    const result: T[][] = [];
-    for (let i = 0; i < arr.length; i += size) {
-        result.push(arr.slice(i, i + size));
-    }
-    return result;
-}
-
-const defaultSolutions: SolutionItem[] = [
-    {
-        title: "Inbound Customer Support AI",
-        description: "Deploy 24/7 voice agents that handle Tier-1 support, check order statuses via API, and intelligently route complex issues to human agents.",
-        icon_name: "Headphones",
-        href: "/use-cases/customer-support"
-    },
-    {
-        title: "Outbound Sales & Qualification",
-        description: "High-volume AI dialers that call leads within 5 seconds of form submission, qualify them against your criteria, and book appointments.",
-        icon_name: "PhoneOutgoing",
-        href: "/use-cases/sales"
-    },
-    {
-        title: "Interactive Voice Response (IVR) 2.0",
-        description: "Replace frustrating phone menus with conversational AI that understands natural language and solves problems instantly.",
-        icon_name: "MessageSquare",
-        href: "/use-cases/ivr"
-    },
-    {
-        title: "Automated Appointment Scheduling",
-        description: "AI agents that call prospects, find a time that works for everyone, and book directly into your Google Calendar or Calendly.",
-        icon_name: "Calendar",
-        href: "/use-cases/scheduling"
-    },
-    {
-        title: "CRM & ERP Integrations",
-        description: "Seamlessly connect AI voice agents to your existing CRM, ERP, or helpdesk systems for real-time data sync and workflow automation.",
-        icon_name: "Database",
-        href: "/use-cases/crm-integration"
-    },
-    {
-        title: "Multi-Language Support",
-        description: "Communicate with your global audience effortlessly. Our agents can fluidly switch between over 30 languages in real-time.",
-        icon_name: "Globe",
-        href: "/use-cases/multi-language"
-    },
-    {
-        title: "Custom AI Dashboards",
-        description: "Get real-time visibility into your agent's performance, view call transcripts, and analyze sentiment with custom analytics dashboards.",
-        icon_name: "BarChart",
-        href: "/use-cases/custom-dashboards"
-    }
-];
+const defaultSolutions: SolutionItem[] = DEFAULT_SERVICES_SEED.map((s) => ({
+    title: s.title,
+    description: s.description,
+    icon_name: s.icon_name,
+    link: s.link,
+    href: s.link,
+}));
 
 export default function Solutions({ initialServices }: { initialServices?: ServiceRecord[] }) {
+    const [showAll, setShowAll] = useState(false);
+
     const solutions: SolutionItem[] =
         Array.isArray(initialServices) && initialServices.length > 0
             ? (initialServices as SolutionItem[])
             : defaultSolutions;
 
-    const slides = chunkArray(solutions, 6);
+    const visibleSolutions = showAll ? solutions : solutions.slice(0, 6);
+    const hiddenCount = Math.max(0, solutions.length - 6);
 
     return (
-        <section className="py-24 bg-gray-50 dark:bg-zinc-950 relative border-t border-black/5 dark:border-white/5 transition-colors duration-300" id="solutions">
+        <section
+            className="py-24 bg-gray-50 dark:bg-zinc-950 relative border-t border-black/5 dark:border-white/5 transition-colors duration-300"
+            id="solutions"
+        >
             <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-[1400px]">
                 <div className="text-center max-w-3xl mx-auto mb-16">
                     <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-black dark:text-white mb-6 transition-colors duration-300">
@@ -123,61 +82,72 @@ export default function Solutions({ initialServices }: { initialServices?: Servi
                     </p>
                 </div>
 
-                <div className="relative pb-14">
-                    <Swiper
-                        modules={[Pagination, Keyboard, A11y]}
-                        spaceBetween={30}
-                        slidesPerView={1}
-                        keyboard={{ enabled: true }}
-                        pagination={{ clickable: true }}
-                        a11y={{
-                            enabled: true,
-                            prevSlideMessage: "Previous automation solutions",
-                            nextSlideMessage: "Next automation solutions",
-                            paginationBulletMessage: "Go to solutions page {{index}}",
-                        }}
-                        className="w-full"
-                    >
-                        {slides.map((slideItems, slideIndex) => (
-                            <SwiperSlide key={slideIndex}>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8 auto-rows-fr">
-                                    {slideItems.map((solution, index) => {
-                                        const href = resolveSolutionHref(solution);
-                                        return (
-                                            <div
-                                                key={solution.id || index}
-                                                className="bg-white dark:bg-black border border-black/10 dark:border-white/10 rounded-3xl p-6 md:p-8 flex flex-col group hover:border-blue-500/50 hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 relative overflow-hidden"
-                                            >
-                                                <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/5 rounded-bl-full pointer-events-none transition-transform group-hover:scale-150 duration-500" aria-hidden="true" />
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8 auto-rows-fr">
+                    {visibleSolutions.map((solution, index) => {
+                        const href = resolveSolutionHref(solution);
+                        return (
+                            <div
+                                key={solution.id || `${solution.title}-${index}`}
+                                className="bg-white dark:bg-black border border-black/10 dark:border-white/10 rounded-3xl p-6 md:p-8 flex flex-col group hover:border-blue-500/50 hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 relative overflow-hidden"
+                            >
+                                <div
+                                    className="absolute top-0 right-0 w-32 h-32 bg-blue-500/5 rounded-bl-full pointer-events-none transition-transform group-hover:scale-150 duration-500"
+                                    aria-hidden="true"
+                                />
 
-                                                <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-900/20 flex items-center justify-center text-blue-700 dark:text-blue-400 mb-6 group-hover:bg-blue-600 group-hover:text-white transition-colors duration-300">
-                                                    <DynamicLucideIcon name={solution.icon_name} fallback="Cpu" className="h-7 w-7" />
-                                                </div>
-
-                                                <h3 className="text-xl font-bold text-black dark:text-white mb-4 transition-colors duration-300">
-                                                    {solution.title}
-                                                </h3>
-
-                                                <p className="text-gray-600 dark:text-gray-400 text-sm md:text-base leading-relaxed mb-8 flex-grow transition-colors duration-300">
-                                                    {solution.description}
-                                                </p>
-
-                                                <Link
-                                                    href={href}
-                                                    className="inline-flex items-center text-sm font-bold text-blue-700 dark:text-blue-400 group-hover:text-blue-800 dark:group-hover:text-blue-300 transition-colors mt-auto"
-                                                >
-                                                    Learn more
-                                                    <span className="sr-only"> about {solution.title}</span>
-                                                    <ArrowRight className="ml-2 h-4 w-4 group-hover:translate-x-1 transition-transform" aria-hidden="true" />
-                                                </Link>
-                                            </div>
-                                        );
-                                    })}
+                                <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-900/20 flex items-center justify-center text-blue-700 dark:text-blue-400 mb-6 group-hover:bg-blue-600 group-hover:text-white transition-colors duration-300">
+                                    <DynamicLucideIcon
+                                        name={solution.icon_name}
+                                        fallback="Cpu"
+                                        className="h-7 w-7"
+                                    />
                                 </div>
-                            </SwiperSlide>
-                        ))}
-                    </Swiper>
+
+                                <h3 className="text-xl font-bold text-black dark:text-white mb-4 transition-colors duration-300">
+                                    {solution.title}
+                                </h3>
+
+                                <p className="text-gray-600 dark:text-gray-400 text-sm md:text-base leading-relaxed mb-8 flex-grow transition-colors duration-300">
+                                    {solution.description}
+                                </p>
+
+                                <Link
+                                    href={href}
+                                    className="inline-flex items-center text-sm font-bold text-blue-700 dark:text-blue-400 group-hover:text-blue-800 dark:group-hover:text-blue-300 transition-colors mt-auto"
+                                >
+                                    Learn more
+                                    <span className="sr-only"> about {solution.title}</span>
+                                    <ArrowRight
+                                        className="ml-2 h-4 w-4 group-hover:translate-x-1 transition-transform"
+                                        aria-hidden="true"
+                                    />
+                                </Link>
+                            </div>
+                        );
+                    })}
                 </div>
+
+                {hiddenCount > 0 && (
+                    <div className="mt-10 text-center">
+                        <button
+                            type="button"
+                            onClick={() => setShowAll((prev) => !prev)}
+                            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-zinc-900 text-sm font-semibold text-gray-900 dark:text-white hover:border-blue-500/40 transition-colors"
+                        >
+                            {showAll ? (
+                                <>
+                                    <span>Show fewer solutions</span>
+                                    <ChevronUp className="w-4 h-4" aria-hidden="true" />
+                                </>
+                            ) : (
+                                <>
+                                    <span>Show {hiddenCount} more {hiddenCount === 1 ? "solution" : "solutions"}</span>
+                                    <ChevronDown className="w-4 h-4" aria-hidden="true" />
+                                </>
+                            )}
+                        </button>
+                    </div>
+                )}
             </div>
         </section>
     );

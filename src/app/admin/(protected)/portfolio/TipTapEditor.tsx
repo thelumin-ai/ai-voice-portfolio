@@ -6,11 +6,16 @@ import StarterKit from '@tiptap/starter-kit'
 import Link from '@tiptap/extension-link'
 import {
   Bold,
+  Code2,
   Heading2,
+  Heading3,
   Italic,
   Link as LinkIcon,
   List,
   ListOrdered,
+  Quote,
+  Redo2,
+  Undo2,
   Unlink,
 } from 'lucide-react'
 import { useAdminPreferences } from '@/components/admin/AdminPreferencesContext'
@@ -53,6 +58,15 @@ export function TipTapEditor({ content, onChange }: TipTapEditorProps) {
       },
     },
   })
+
+  // Keep external prop resets / async loads in sync without disturbing active typing
+  useEffect(() => {
+    if (!editor) return
+    const next = content || ''
+    if (next !== editor.getHTML()) {
+      editor.commands.setContent(next, { emitUpdate: false })
+    }
+  }, [editor, content])
 
   useEffect(() => {
     if (!editor) return
@@ -109,7 +123,7 @@ export function TipTapEditor({ content, onChange }: TipTapEditorProps) {
   }
 
   const toolbarBtn = (active: boolean) =>
-    `p-2 rounded-lg transition-colors ${
+    `p-2 rounded-lg transition-colors disabled:opacity-40 ${
       active
         ? 'bg-adm-accent-soft text-adm-accent'
         : 'text-adm-muted hover:text-adm-text hover:bg-adm-surface-2'
@@ -144,6 +158,14 @@ export function TipTapEditor({ content, onChange }: TipTapEditorProps) {
         </button>
         <button
           type="button"
+          onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
+          aria-label="Heading 3"
+          className={toolbarBtn(editor.isActive('heading', { level: 3 }))}
+        >
+          <Heading3 className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
           onClick={() => editor.chain().focus().toggleBulletList().run()}
           aria-label="Bullet List"
           className={toolbarBtn(editor.isActive('bulletList'))}
@@ -160,12 +182,49 @@ export function TipTapEditor({ content, onChange }: TipTapEditorProps) {
         </button>
         <button
           type="button"
+          onClick={() => editor.chain().focus().toggleBlockquote().run()}
+          aria-label="Blockquote"
+          className={toolbarBtn(editor.isActive('blockquote'))}
+        >
+          <Quote className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => editor.chain().focus().toggleCodeBlock().run()}
+          aria-label="Code Block"
+          className={toolbarBtn(editor.isActive('codeBlock'))}
+        >
+          <Code2 className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
           onClick={toggleLinkBar}
           aria-label="Insert or edit link"
           className={toolbarBtn(editor.isActive('link') || showLinkInput)}
         >
           <LinkIcon className="w-4 h-4" />
         </button>
+
+        <div className="ml-auto flex items-center gap-1 border-l border-adm-border pl-2">
+          <button
+            type="button"
+            onClick={() => editor.chain().focus().undo().run()}
+            disabled={!editor.can().undo()}
+            aria-label="Undo"
+            className={toolbarBtn(false)}
+          >
+            <Undo2 className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => editor.chain().focus().redo().run()}
+            disabled={!editor.can().redo()}
+            aria-label="Redo"
+            className={toolbarBtn(false)}
+          >
+            <Redo2 className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       {showLinkInput && (

@@ -1,23 +1,5 @@
-import * as z from 'zod'
-
-const optionalSafeCoverUrlSchema = z
-  .string()
-  .trim()
-  .refine(
-    (val) => {
-      if (!val) return true
-      if (val.startsWith('/') && !val.startsWith('//')) return true
-      try {
-        const parsed = new URL(val)
-        return parsed.protocol === 'https:' || parsed.protocol === 'http:'
-      } catch {
-        return false
-      }
-    },
-    { message: 'Cover image must be a valid http:// or https:// URL' }
-  )
-  .optional()
-  .or(z.literal(''))
+import { z } from 'zod'
+import { optionalRouteOrHttpUrlSchema } from './url.ts'
 
 export const useCaseSchema = z.object({
   industry_slug: z
@@ -25,7 +7,10 @@ export const useCaseSchema = z.object({
     .trim()
     .min(1, 'Industry slug is required')
     .max(100, 'Industry slug is too long')
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lowercase letters, numbers, and single hyphens (e.g. dental-clinics)'),
+    .regex(
+      /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+      'Use lowercase letters, numbers, and single hyphens (e.g. dental-clinics)'
+    ),
   name: z.string().trim().min(1, 'Industry name is required').max(120),
   headline: z.string().trim().min(1, 'Headline is required').max(240),
   subhead: z.string().trim().min(1, 'Subhead is required').max(600),
@@ -49,8 +34,18 @@ export const useCaseSchema = z.object({
     )
     .max(8)
     .optional(),
-  cover_image_url: optionalSafeCoverUrlSchema,
+  cover_image_url: optionalRouteOrHttpUrlSchema,
   icon_name: z.string().trim().max(60).optional(),
+  voice_agent_url: z
+    .string()
+    .trim()
+    .max(2048)
+    .refine(
+      (val) => !val || !/^\s*(javascript|data|vbscript|file):/i.test(val),
+      { message: 'Voice agent link uses an unsupported protocol' }
+    )
+    .optional()
+    .or(z.literal('')),
   status: z.enum(['published', 'draft', 'archived']),
   display_order: z.number().int().optional(),
 })

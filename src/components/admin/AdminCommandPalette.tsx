@@ -15,6 +15,7 @@ import {
   FileText,
   FolderOpen,
   Globe,
+  Image as ImageIcon,
   Layers,
   LayoutDashboard,
   ListOrdered,
@@ -151,6 +152,15 @@ export function AdminCommandPalette({ open, onClose }: AdminCommandPaletteProps)
         keywords: ['posts', 'articles', 'ai writer', 'news', 'rss', 'content'],
         icon: FileText,
         href: '/admin/blog',
+      },
+      {
+        id: 'nav-media',
+        label: 'Media Library',
+        hint: 'Storage uploads & unused asset cleanup',
+        group: 'Navigate',
+        keywords: ['media', 'images', 'uploads', 'storage', 'files', 'orphans'],
+        icon: ImageIcon,
+        href: '/admin/media',
       },
       {
         id: 'nav-leads',

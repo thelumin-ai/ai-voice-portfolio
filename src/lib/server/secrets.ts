@@ -1,8 +1,16 @@
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 import { createPublicClient } from '@/lib/supabase/public'
 import { parseVoiceAgentInput } from '@/lib/voiceAgentUrl'
+import { decryptSecret } from '@/lib/server/crypto'
 
 let warnedMissingServiceRole = false
+
+const KEYS_CACHE_TTL_MS = 30_000
+let cachedKeys: { value: ServerApiKeys; expiresAt: number } | null = null
+
+export function invalidateServerApiKeysCache(): void {
+  cachedKeys = null
+}
 
 /**
  * Server-only Supabase client that uses SUPABASE_SERVICE_ROLE_KEY when available
@@ -21,7 +29,7 @@ export function createServerSupabaseAdminClient() {
   if (process.env.NODE_ENV === 'production' && !warnedMissingServiceRole) {
     warnedMissingServiceRole = true
     console.warn(
-      '[security] SUPABASE_SERVICE_ROLE_KEY is not set in production. Falling back to anon Supabase client; secret site_settings, leads inserts, and server-side voice credentials require SUPABASE_SERVICE_ROLE_KEY once RLS hardening v2 is applied.'
+      '[security] SUPABASE_SERVICE_ROLE_KEY is not set in production. Falling back to anon Supabase client; secret site_settings, leads inserts, and server-side voice credentials require SUPABASE_SERVICE_ROLE_KEY once RLS hardening is applied.'
     )
   }
 
@@ -39,61 +47,55 @@ export interface ServerApiKeys {
 }
 
 /**
- * Server-only loader for AI & Voice platform API keys. Checks environment variables first
- * and falls back to site_settings rows stored in Supabase.
+ * Server-only loader for AI & Voice platform API keys.
+ * Checks environment variables first, caches merged DB fallbacks for 30s,
+ * and transparently decrypts AES-256-GCM stored secrets.
  */
 export async function getServerApiKeys(): Promise<ServerApiKeys> {
-  const keys: ServerApiKeys = {
-    openai_api_key: process.env.OPENAI_API_KEY || '',
-    anthropic_api_key: process.env.ANTHROPIC_API_KEY || '',
-    gemini_api_key: process.env.GEMINI_API_KEY || '',
-    openrouter_api_key: process.env.OPENROUTER_API_KEY || '',
-    vapi_public_key: process.env.NEXT_PUBLIC_VAPI_PUBLIC_KEY || '',
-    retell_api_key: process.env.RETELL_API_KEY || '',
-    elevenlabs_api_key: process.env.ELEVENLABS_API_KEY || '',
+  const envKeys: ServerApiKeys = {
+    openai_api_key: (process.env.OPENAI_API_KEY || '').trim(),
+    anthropic_api_key: (process.env.ANTHROPIC_API_KEY || '').trim(),
+    gemini_api_key: (process.env.GEMINI_API_KEY || '').trim(),
+    openrouter_api_key: (process.env.OPENROUTER_API_KEY || '').trim(),
+    vapi_public_key: (process.env.NEXT_PUBLIC_VAPI_PUBLIC_KEY || '').trim(),
+    retell_api_key: (process.env.RETELL_API_KEY || '').trim(),
+    elevenlabs_api_key: (process.env.ELEVENLABS_API_KEY || '').trim(),
   }
+
+  // Skip Supabase round-trip entirely when all keys are already provided via env
+  const missingKeys = (Object.keys(envKeys) as Array<keyof ServerApiKeys>).filter(
+    (k) => !envKeys[k]
+  )
+  if (missingKeys.length === 0) {
+    return envKeys
+  }
+
+  const now = Date.now()
+  if (cachedKeys && cachedKeys.expiresAt > now) {
+    return { ...cachedKeys.value }
+  }
+
+  const keys: ServerApiKeys = { ...envKeys }
 
   try {
     const supabase = createServerSupabaseAdminClient()
     const { data, error } = await supabase
       .from('site_settings')
       .select('setting_key, setting_value')
-      .in('setting_key', [
-        'openai_api_key',
-        'anthropic_api_key',
-        'gemini_api_key',
-        'openrouter_api_key',
-        'vapi_public_key',
-        'retell_api_key',
-        'elevenlabs_api_key',
-      ])
+      .in('setting_key', missingKeys)
 
     if (!error && data) {
       for (const row of data) {
-        const val = row.setting_value ? String(row.setting_value).trim() : ''
+        const rawVal = row.setting_value ? String(row.setting_value).trim() : ''
+        if (!rawVal) continue
+        const keyName = row.setting_key as keyof ServerApiKeys
+        const val = keyName === 'vapi_public_key' ? rawVal : decryptSecret(rawVal)
         if (!val) continue
-        if (row.setting_key === 'openai_api_key' && !keys.openai_api_key) {
-          keys.openai_api_key = val
-        }
-        if (row.setting_key === 'anthropic_api_key' && !keys.anthropic_api_key) {
-          keys.anthropic_api_key = val
-        }
-        if (row.setting_key === 'gemini_api_key' && !keys.gemini_api_key) {
-          keys.gemini_api_key = val
-        }
-        if (row.setting_key === 'openrouter_api_key' && !keys.openrouter_api_key) {
-          keys.openrouter_api_key = val
-        }
-        if (row.setting_key === 'vapi_public_key' && !keys.vapi_public_key) {
-          keys.vapi_public_key = val
-        }
-        if (row.setting_key === 'retell_api_key' && !keys.retell_api_key) {
-          keys.retell_api_key = val
-        }
-        if (row.setting_key === 'elevenlabs_api_key' && !keys.elevenlabs_api_key) {
-          keys.elevenlabs_api_key = val
+        if (keyName in keys && !keys[keyName]) {
+          keys[keyName] = val
         }
       }
+      cachedKeys = { value: { ...keys }, expiresAt: now + KEYS_CACHE_TTL_MS }
     }
   } catch (err) {
     console.error('Error reading server API keys:', err)
@@ -120,11 +122,12 @@ export function extractElevenLabsAgentId(input: string): string {
  * Server-only lookup for Retell web call creation.
  * Resolves the secret Retell API key (from project, env RETELL_API_KEY, or site_settings)
  * and verifies the requested agentId belongs to a published portfolio project,
- * published playground app, or configured env allowlist.
+ * published playground app, published use case, or configured env allowlist.
  */
 export async function resolveServerRetellCredentials(params: {
   projectId?: string
   playgroundAppId?: string
+  useCaseId?: string
   agentId?: string
 }): Promise<{ agentId: string; apiKey: string } | { error: string; status: number }> {
   const serverKeys = await getServerApiKeys()
@@ -145,7 +148,7 @@ export async function resolveServerRetellCredentials(params: {
     }
 
     const resolvedAgentId = extractRetellAgentId(project.media_url || '')
-    const resolvedKey = (project.api_key || '').trim() || fallbackRetellKey
+    const resolvedKey = decryptSecret(project.api_key) || fallbackRetellKey
 
     if (!resolvedAgentId) {
       return { error: 'Project has no configured Retell agent ID', status: 400 }
@@ -187,7 +190,34 @@ export async function resolveServerRetellCredentials(params: {
     return { agentId: resolvedAgentId, apiKey: fallbackRetellKey }
   }
 
-  // 3. Fallback: verify agentId matches env allowlist, published portfolio project, or published playground app
+  // 2b. Lookup by published useCaseId
+  if (params.useCaseId) {
+    const { data: uc, error } = await supabase
+      .from('use_cases')
+      .select('voice_agent_url, status')
+      .eq('id', params.useCaseId)
+      .eq('status', 'published')
+      .maybeSingle()
+
+    if (error || !uc) {
+      return { error: 'Published use case voice agent not found', status: 404 }
+    }
+
+    const resolvedAgentId = extractRetellAgentId(uc.voice_agent_url || '')
+    if (!resolvedAgentId) {
+      return { error: 'Use case has no configured Retell agent ID', status: 400 }
+    }
+    if (!fallbackRetellKey) {
+      return {
+        error: 'Retell API key is not configured. Add it in Admin → Settings → Voice AI Platform Keys.',
+        status: 500,
+      }
+    }
+
+    return { agentId: resolvedAgentId, apiKey: fallbackRetellKey }
+  }
+
+  // 3. Fallback: verify agentId matches env allowlist, published portfolio project, playground app, or use case
   if (!params.agentId || typeof params.agentId !== 'string') {
     return { error: 'Missing projectId, playgroundAppId, or agentId', status: 400 }
   }
@@ -212,7 +242,7 @@ export async function resolveServerRetellCredentials(params: {
     return { agentId: requestedAgentId, apiKey: fallbackRetellKey }
   }
 
-  const [{ data: projects }, { data: apps }] = await Promise.all([
+  const [{ data: projects }, { data: apps }, { data: useCases }] = await Promise.all([
     supabase
       .from('portfolio_projects')
       .select('media_url, api_key, voice_platform')
@@ -221,13 +251,18 @@ export async function resolveServerRetellCredentials(params: {
       .from('playground_apps')
       .select('embed_url')
       .eq('status', 'published'),
+    supabase
+      .from('use_cases')
+      .select('voice_agent_url')
+      .eq('status', 'published')
+      .then((res) => (res.error ? { data: [] as Array<{ voice_agent_url?: string | null }> } : res)),
   ])
 
   const matchedProject = projects?.find(
     (p) => extractRetellAgentId(p.media_url || '') === requestedAgentId
   )
   if (matchedProject) {
-    const resolvedKey = (matchedProject.api_key || '').trim() || fallbackRetellKey
+    const resolvedKey = decryptSecret(matchedProject.api_key) || fallbackRetellKey
     if (!resolvedKey) {
       return {
         error: 'Retell API key is not configured. Add it in Admin → Settings → Voice AI Platform Keys.',
@@ -240,7 +275,10 @@ export async function resolveServerRetellCredentials(params: {
   const matchedApp = apps?.find(
     (a) => extractRetellAgentId(a.embed_url || '') === requestedAgentId
   )
-  if (matchedApp) {
+  const matchedUseCase = useCases?.find(
+    (u) => extractRetellAgentId(u.voice_agent_url || '') === requestedAgentId
+  )
+  if (matchedApp || matchedUseCase) {
     if (!fallbackRetellKey) {
       return {
         error: 'Retell API key is not configured. Add it in Admin → Settings → Voice AI Platform Keys.',
@@ -255,12 +293,11 @@ export async function resolveServerRetellCredentials(params: {
 
 /**
  * Server-only verification for ElevenLabs signed URL generation.
- * Ensures the ElevenLabs API key can only mint signed URLs for published
- * playground apps, portfolio projects, or env-allowlisted agents.
  */
 export async function resolveServerElevenLabsCredentials(params: {
   projectId?: string
   playgroundAppId?: string
+  useCaseId?: string
   agentId?: string
 }): Promise<
   | { agentId: string; apiKey: string }
@@ -286,7 +323,7 @@ export async function resolveServerElevenLabsCredentials(params: {
       return { error: 'Published voice project not found', status: 404 }
     }
     resolvedAgentId = extractElevenLabsAgentId(project.media_url || '')
-    projectKey = (project.api_key || '').trim()
+    projectKey = decryptSecret(project.api_key)
   } else if (params.playgroundAppId) {
     const { data: app } = await supabase
       .from('playground_apps')
@@ -299,6 +336,18 @@ export async function resolveServerElevenLabsCredentials(params: {
       return { error: 'Published playground app not found', status: 404 }
     }
     resolvedAgentId = extractElevenLabsAgentId(app.embed_url || '')
+  } else if (params.useCaseId) {
+    const { data: uc } = await supabase
+      .from('use_cases')
+      .select('voice_agent_url, status')
+      .eq('id', params.useCaseId)
+      .eq('status', 'published')
+      .maybeSingle()
+
+    if (!uc) {
+      return { error: 'Published use case voice agent not found', status: 404 }
+    }
+    resolvedAgentId = extractElevenLabsAgentId(uc.voice_agent_url || '')
   } else if (params.agentId) {
     const candidate = extractElevenLabsAgentId(params.agentId)
     if (!candidate) {
@@ -313,7 +362,7 @@ export async function resolveServerElevenLabsCredentials(params: {
     if (allowlist.includes(candidate)) {
       resolvedAgentId = candidate
     } else {
-      const [{ data: projects }, { data: apps }] = await Promise.all([
+      const [{ data: projects }, { data: apps }, { data: useCases }] = await Promise.all([
         supabase
           .from('portfolio_projects')
           .select('media_url, api_key')
@@ -322,6 +371,11 @@ export async function resolveServerElevenLabsCredentials(params: {
           .from('playground_apps')
           .select('embed_url')
           .eq('status', 'published'),
+        supabase
+          .from('use_cases')
+          .select('voice_agent_url')
+          .eq('status', 'published')
+          .then((res) => (res.error ? { data: [] as Array<{ voice_agent_url?: string | null }> } : res)),
       ])
       const matchedProject = projects?.find(
         (p) => extractElevenLabsAgentId(p.media_url || '') === candidate
@@ -329,11 +383,14 @@ export async function resolveServerElevenLabsCredentials(params: {
       const matchedApp = apps?.find(
         (a) => extractElevenLabsAgentId(a.embed_url || '') === candidate
       )
-      if (!matchedProject && !matchedApp) {
+      const matchedUseCase = useCases?.find(
+        (u) => extractElevenLabsAgentId(u.voice_agent_url || '') === candidate
+      )
+      if (!matchedProject && !matchedApp && !matchedUseCase) {
         return { error: 'Unauthorized or unknown ElevenLabs agent ID', status: 403 }
       }
       resolvedAgentId = candidate
-      projectKey = (matchedProject?.api_key || '').trim()
+      projectKey = decryptSecret(matchedProject?.api_key)
     }
   } else {
     return { error: 'Missing agentId', status: 400 }

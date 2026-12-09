@@ -3,6 +3,7 @@ import { requireAdmin } from '@/lib/auth/admin'
 import { verifySameOriginRequest } from '@/lib/server/csrf'
 import { checkRateLimitAsync } from '@/lib/server/rateLimit'
 import { safeFetchPublicHttps } from '@/lib/server/safeFetch'
+import { getSiteUrl } from '@/lib/seo/site'
 import {
   CURATED_NEWS_FEEDS,
   buildGoogleNewsSearchRssUrl,
@@ -10,6 +11,8 @@ import {
   parseRssOrAtomXml,
   type NewsFeedItem,
 } from '@/lib/ai/rss'
+
+export const maxDuration = 30
 
 const MAX_XML_BYTES = 1_500_000
 const MAX_CUSTOM_FEEDS = 8
@@ -27,7 +30,7 @@ async function fetchRssFeed(target: FeedTarget): Promise<{ items: NewsFeedItem[]
   try {
     const { response, text, finalUrl } = await safeFetchPublicHttps(target.url, {
       headers: {
-        'User-Agent': 'AbimbolaAI-EditorialStudio/1.0 (+https://abimbola-ai-portfolio.vercel.app)',
+        'User-Agent': `AbimbolaAI-EditorialStudio/1.0 (+${getSiteUrl()})`,
         Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.5',
       },
       timeoutMs: 7_500,

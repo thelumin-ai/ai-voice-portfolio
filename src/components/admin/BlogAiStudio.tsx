@@ -31,6 +31,10 @@ import {
   type AiProviderId,
 } from '@/lib/ai/models'
 import type { NewsFeedItem } from '@/lib/ai/rss'
+import {
+  getAdminCustomRssFeeds,
+  saveAdminCustomRssFeeds,
+} from '@/app/admin/(protected)/settings/actions'
 
 const CUSTOM_RSS_STORAGE_KEY = 'admin_blog_custom_rss_feeds_v1'
 
@@ -210,11 +214,30 @@ export function BlogAiStudio({ onDraftGenerated, onClose }: BlogAiStudioProps) {
   )
 
   useEffect(() => {
+    let active = true
     const timerId = window.setTimeout(() => {
       void syncModels(true)
-      void fetchNews({ category: 'all', query: '', timeframe: '7d' })
+      void (async () => {
+        try {
+          const res = await getAdminCustomRssFeeds()
+          if (active && Array.isArray(res.data) && res.data.length > 0) {
+            setCustomFeeds(res.data)
+            try {
+              window.localStorage.setItem(CUSTOM_RSS_STORAGE_KEY, JSON.stringify(res.data))
+            } catch {}
+            void fetchNews({ category: 'all', query: '', timeframe: '7d', feeds: res.data })
+            return
+          }
+        } catch {
+          // fall back to localStorage feeds
+        }
+        if (active) {
+          void fetchNews({ category: 'all', query: '', timeframe: '7d' })
+        }
+      })()
     }, 0)
     return () => {
+      active = false
       window.clearTimeout(timerId)
       newsAbortRef.current?.abort()
     }
@@ -264,6 +287,10 @@ export function BlogAiStudio({ onDraftGenerated, onClose }: BlogAiStudioProps) {
     try {
       window.localStorage.setItem(CUSTOM_RSS_STORAGE_KEY, JSON.stringify(next))
     } catch {}
+    void saveAdminCustomRssFeeds(next).then((r) => {
+      if (r?.error) toast.error(r.error)
+      else toast.success('Custom RSS feed synced to database')
+    })
     setNewFeedName('')
     setNewFeedUrl('')
     setNewsError(null)
@@ -277,6 +304,7 @@ export function BlogAiStudio({ onDraftGenerated, onClose }: BlogAiStudioProps) {
     try {
       window.localStorage.setItem(CUSTOM_RSS_STORAGE_KEY, JSON.stringify(next))
     } catch {}
+    void saveAdminCustomRssFeeds(next)
   }
 
   const activeModelId = useCustomModel && customModelId.trim() ? customModelId.trim() : model

@@ -1,13 +1,24 @@
-import { createClient } from '@supabase/supabase-js'
 import { after, NextResponse } from 'next/server'
 import { leadSchema } from '@/lib/validations/lead'
 import { fireWebhooks } from '@/lib/server/webhooks'
-import { checkRateLimitAsync, getClientIp } from '@/lib/server/rateLimit'
+import { checkRateLimitBuckets, getClientIp } from '@/lib/server/rateLimit'
+import { verifySameOriginRequest } from '@/lib/server/csrf'
+import { verifyTurnstileToken } from '@/lib/server/turnstile'
+import { createServerSupabaseAdminClient } from '@/lib/server/secrets'
+import { logEvent } from '@/lib/server/logger'
 
 export async function POST(request: Request) {
   try {
+    const csrf = verifySameOriginRequest(request)
+    if (!csrf.ok) {
+      return NextResponse.json({ error: csrf.error }, { status: 403 })
+    }
+
     const ip = getClientIp(request)
-    const rl = await checkRateLimitAsync(`leads:${ip}`, 10, 60_000)
+    const rl = await checkRateLimitBuckets([
+      { key: `leads:ip:${ip}`, limit: 10, windowMs: 60_000 },
+      { key: `leads:ip-day:${ip}`, limit: 40, windowMs: 24 * 60 * 60_000 },
+    ])
     if (!rl.allowed) {
       return NextResponse.json(
         { error: 'Too many submissions. Please wait a minute and try again.' },
@@ -20,6 +31,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true, message: 'Submitted successfully' })
     }
 
+    const turnstile = await verifyTurnstileToken(body?.turnstileToken, ip)
+    if (!turnstile.ok) {
+      return NextResponse.json({ error: turnstile.error }, { status: 400 })
+    }
+
     const parsed = leadSchema.safeParse(body)
     if (!parsed.success) {
       return NextResponse.json(
@@ -29,19 +45,33 @@ export async function POST(request: Request) {
     }
 
     const validatedData = parsed.data
+    const source =
+      typeof body?.source === 'string' && ['consultation', 'chatbot', 'roi_calculator'].includes(body.source)
+        ? body.source
+        : 'consultation'
+    const estimatedValue =
+      typeof body?.estimatedValue === 'number' && Number.isFinite(body.estimatedValue) && body.estimatedValue >= 0
+        ? Math.min(body.estimatedValue, 10_000_000)
+        : null
 
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-    const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    const supabase = createServerSupabaseAdminClient()
 
-    if (!supabaseUrl || !supabaseKey) {
-      return NextResponse.json({ error: 'Supabase credentials not configured' }, { status: 500 })
+    const extendedPayload: Record<string, unknown> = {
+      name: validatedData.name,
+      email: validatedData.email,
+      phone: validatedData.phone || '',
+      company: validatedData.company || '',
+      message: validatedData.message || '',
+      status: 'new',
+      source,
+      ...(estimatedValue !== null ? { estimated_value: estimatedValue } : {}),
     }
 
-    const supabase = createClient(supabaseUrl, supabaseKey)
+    let { error } = await supabase.from('leads').insert([extendedPayload])
 
-    const { error } = await supabase
-      .from('leads')
-      .insert([
+    // Graceful fallback if optional CRM columns (source / estimated_value) haven't been migrated yet
+    if (error && /column .* does not exist/i.test(error.message || '')) {
+      const fallbackRes = await supabase.from('leads').insert([
         {
           name: validatedData.name,
           email: validatedData.email,
@@ -51,9 +81,11 @@ export async function POST(request: Request) {
           status: 'new',
         },
       ])
+      error = fallbackRes.error
+    }
 
     if (error) {
-      console.error('Supabase error inserting lead:', error)
+      logEvent('error', 'api.leads.insert_failed', { error: error.message })
       return NextResponse.json({ error: 'Failed to save lead' }, { status: 500 })
     }
 
@@ -65,16 +97,21 @@ export async function POST(request: Request) {
           phone: validatedData.phone || '',
           company: validatedData.company || '',
           message: validatedData.message || '',
-          source: 'Consultation Form / Chatbot',
+          source,
+          ...(estimatedValue !== null ? { estimated_value: estimatedValue } : {}),
         })
       } catch (webhookErr) {
-        console.error('Error firing webhooks:', webhookErr)
+        logEvent('error', 'api.leads.webhook_error', {
+          error: webhookErr instanceof Error ? webhookErr.message : 'unknown',
+        })
       }
     })
 
     return NextResponse.json({ success: true, message: 'Lead submitted successfully' })
   } catch (error) {
-    console.error('Error processing lead submission:', error)
+    logEvent('error', 'api.leads.error', {
+      error: error instanceof Error ? error.message : 'unknown',
+    })
     return NextResponse.json({ error: 'Invalid data format or missing required fields' }, { status: 400 })
   }
 }

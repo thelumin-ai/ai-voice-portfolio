@@ -3,8 +3,8 @@ import { optionalHttpUrlSchema } from './url.ts'
 
 export const techStackSchema = z.object({
   id: z.string().optional(),
-  name: z.string().min(1, 'Name is required'),
-  category: z.string().min(1, 'Category is required'),
+  name: z.string().trim().min(1, 'Name is required').max(100),
+  category: z.string().trim().min(1, 'Category is required').max(80),
   icon_url: optionalHttpUrlSchema,
   status: z.enum(['published', 'draft', 'archived']),
   display_order: z.number().int(),

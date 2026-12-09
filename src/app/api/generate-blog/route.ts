@@ -3,7 +3,10 @@ import { requireAdmin } from '@/lib/auth/admin'
 import { verifySameOriginRequest } from '@/lib/server/csrf'
 import { checkRateLimitAsync } from '@/lib/server/rateLimit'
 import { getServerApiKeys } from '@/lib/server/secrets'
+import { getSiteUrl } from '@/lib/seo/site'
 import { getDefaultModelForProvider, type AiProviderId } from '@/lib/ai/models'
+
+export const maxDuration = 60
 
 const MODEL_ID_REGEX = /^[a-zA-Z0-9._:/-]{1,120}$/
 
@@ -270,7 +273,7 @@ async function callOpenRouter(params: {
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${apiKey}`,
-      'HTTP-Referer': 'https://abimbola-ai-portfolio.vercel.app',
+      'HTTP-Referer': getSiteUrl(),
       'X-Title': 'Abimbola AI Editorial Studio',
     },
     body: JSON.stringify({

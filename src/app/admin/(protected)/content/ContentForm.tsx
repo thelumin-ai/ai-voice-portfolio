@@ -1,19 +1,19 @@
 'use client'
 
-import { useCallback, useEffect, useState, useTransition } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { AlertTriangle, Loader2, Plus, RotateCcw, Save, Type, User, X } from 'lucide-react'
+import { useCallback, useState, useTransition } from 'react'
+import { AlertTriangle, Plus, RotateCcw, Type, User, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AdminConfirmDialog } from '@/components/admin/AdminStates'
+import { AdminStickyFormBar } from '@/components/admin/AdminStickyFormBar'
 import { useAdminToast } from '@/components/admin/AdminToast'
 import {
-  AboutContent,
-  HeroContent,
-  ProblemContent,
+  type AboutContent,
+  type HeroContent,
+  type ProblemContent,
   defaultAboutContent,
   defaultHeroContent,
   defaultProblemContent,
-} from './defaults'
+} from '@/lib/content/defaults'
 import {
   updateAboutContent,
   updateHeroContent,
@@ -87,19 +87,8 @@ export default function ContentForm({
     [hero, about, problem, toast]
   )
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
-        if (document.querySelector('[role="dialog"], [role="alertdialog"]')) {
-          return
-        }
-        e.preventDefault()
-        if (!isPending) handleSave(activeTab)
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [activeTab, handleSave, isPending])
+  const anyDirty = dirtyMap.hero || dirtyMap.about || dirtyMap.problem
+  const activeTabLabel = tabs.find((t) => t.id === activeTab)?.label || 'Section'
 
   const handleConfirmReset = () => {
     if (!resetConfirmTab) return
@@ -154,17 +143,13 @@ export default function ContentForm({
       </div>
 
       {/* Tab Panel */}
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={activeTab}
-          id={`content-panel-${activeTab}`}
-          role="tabpanel"
-          aria-labelledby={`content-tab-${activeTab}`}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -8 }}
-          transition={{ duration: 0.16 }}
-        >
+      <div
+        key={activeTab}
+        id={`content-panel-${activeTab}`}
+        role="tabpanel"
+        aria-labelledby={`content-tab-${activeTab}`}
+        className="transition-opacity duration-150"
+      >
           {activeTab === 'hero' && (
             <div className="adm-surface adm-card-pad space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-adm-border pb-3">
@@ -498,35 +483,32 @@ export default function ContentForm({
               </button>
             </div>
           )}
-        </motion.div>
-      </AnimatePresence>
+      </div>
 
-      {/* Sticky Save Bar */}
-      <div className="sticky bottom-3 z-20 rounded-xl border border-adm-border bg-adm-surface/95 backdrop-blur-md px-4 py-3 shadow-lg flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-2 text-xs text-adm-muted">
-          {dirtyMap[activeTab] ? (
+      {/* Shared Sticky Save Bar with Cmd/Ctrl+S & Unsaved Changes Guard */}
+      <AdminStickyFormBar
+        isSubmitting={isPending}
+        isDirty={anyDirty}
+        submitLabel={`Save ${activeTabLabel}`}
+        submittingLabel={`Saving ${activeTabLabel}...`}
+        onSubmitClick={() => handleSave(activeTab)}
+        onSaveShortcut={() => handleSave(activeTab)}
+        leftSlot={
+          dirtyMap[activeTab] ? (
             <>
               <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse shrink-0" />
               <span className="font-medium text-adm-text">
-                Unsaved edits in {tabs.find((t) => t.id === activeTab)?.label}
+                Unsaved edits in {activeTabLabel}
               </span>
               <span className="hidden sm:inline text-adm-subtle">• ⌘S / Ctrl+S to save</span>
             </>
           ) : (
-            <span>
-              Editing <strong className="text-adm-text">{tabs.find((t) => t.id === activeTab)?.label}</strong> • ⌘S to save
+            <span className="text-adm-muted">
+              Editing <strong className="text-adm-text">{activeTabLabel}</strong> • ⌘S to save
             </span>
-          )}
-        </div>
-        <Button type="button" onClick={() => handleSave(activeTab)} disabled={isPending}>
-          {isPending ? (
-            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-          ) : (
-            <Save className="w-4 h-4 mr-2" />
-          )}
-          Save {tabs.find((t) => t.id === activeTab)?.label}
-        </Button>
-      </div>
+          )
+        }
+      />
 
       <AdminConfirmDialog
         open={Boolean(resetConfirmTab)}

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
 import { serviceSchema, ServiceFormValues } from '@/lib/validations/service'
@@ -49,7 +49,8 @@ export function ServiceForm({ initialData }: ServiceFormProps) {
     },
   })
 
-  const currentLink = form.watch('link') || ''
+  const currentLink = useWatch({ control: form.control, name: 'link' }) || ''
+  const currentIconName = useWatch({ control: form.control, name: 'icon_name' }) || 'PhoneIncoming'
 
   const onSubmit = async (values: ServiceFormValues) => {
     setIsSubmitting(true)
@@ -133,7 +134,7 @@ export function ServiceForm({ initialData }: ServiceFormProps) {
 
           <AdminIconPicker
             label="Service Card Icon"
-            value={form.watch('icon_name') || 'PhoneIncoming'}
+            value={currentIconName}
             onChange={(name) =>
               form.setValue('icon_name', name, { shouldValidate: true, shouldDirty: true })
             }

@@ -1,7 +1,7 @@
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import dynamic from "next/dynamic";
-import { getSiteSettings } from "../admin/(protected)/settings/actions";
+import { getPublicSiteSettings } from "@/lib/data/public";
 import { resolveConsultationLink } from "@/lib/seo/site";
 import type { SiteSettingsRecord } from "@/lib/types";
 
@@ -14,13 +14,14 @@ interface MarketingLayoutProps {
 export default async function MarketingLayout({ children }: MarketingLayoutProps) {
   let settings: SiteSettingsRecord | null = null;
   try {
-    const res = await getSiteSettings();
+    const res = await getPublicSiteSettings();
     settings = (res?.data as SiteSettingsRecord | undefined) ?? null;
   } catch (error) {
     console.error("Failed to load site settings for marketing layout:", error);
   }
 
   const consultationLink = resolveConsultationLink(settings);
+  const brandName = settings?.admin_brand_name?.trim() || "Abimbola.AI";
 
   return (
     <>
@@ -30,7 +31,7 @@ export default async function MarketingLayout({ children }: MarketingLayoutProps
       >
         Skip to main content
       </a>
-      <Navbar consultationLink={consultationLink} />
+      <Navbar consultationLink={consultationLink} brandName={brandName} />
       <main id="main-content" tabIndex={-1} className="flex-grow focus:outline-none">
         {children}
       </main>

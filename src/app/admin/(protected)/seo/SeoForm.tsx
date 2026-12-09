@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
 import { Globe } from 'lucide-react'
@@ -11,9 +11,10 @@ import { AdminImageUpload } from '@/components/admin/AdminImageUpload'
 import { AdminStickyFormBar } from '@/components/admin/AdminStickyFormBar'
 import { useAdminToast } from '@/components/admin/AdminToast'
 import { getErrorMessage } from '@/lib/errors'
+import { getSiteUrl } from '@/lib/seo/site'
 import { createSeoSetting, updateSeoSetting } from './actions'
 
-const SEO_ROUTE_PRESETS = ['/', '/portfolio', '/playground', '/use-cases', '/blog', '/privacy']
+const SEO_ROUTE_PRESETS = ['/', '/portfolio', '/playground', '/use-cases', '/blog', '/privacy', '/terms']
 
 interface SeoFormProps {
   initialData?: Partial<SeoFormValues> & { id?: string }
@@ -44,9 +45,14 @@ export function SeoForm({ initialData }: SeoFormProps) {
     },
   })
 
-  const pagePath = form.watch('page_path') || '/'
-  const titleVal = form.watch('title') || ''
-  const descVal = form.watch('description') || ''
+  const watchedPagePath = useWatch({ control: form.control, name: 'page_path' })
+  const watchedTitle = useWatch({ control: form.control, name: 'title' })
+  const watchedDesc = useWatch({ control: form.control, name: 'description' })
+  const watchedOgImage = useWatch({ control: form.control, name: 'og_image_url' })
+  const pagePath = watchedPagePath || '/'
+  const titleVal = watchedTitle || ''
+  const descVal = watchedDesc || ''
+  const previewDomain = getSiteUrl().replace(/^https?:\/\//, '')
 
   const onSubmit = async (values: SeoFormValues) => {
     setIsSubmitting(true)
@@ -91,7 +97,7 @@ export function SeoForm({ initialData }: SeoFormProps) {
           </div>
           <div className="rounded-xl border border-adm-border bg-adm-surface-2/50 p-4 space-y-1 max-w-2xl">
             <div className="text-xs text-adm-muted truncate">
-              abimbola-ai-portfolio.vercel.app{pagePath.startsWith('/') ? pagePath : `/${pagePath}`}
+              {previewDomain}{pagePath.startsWith('/') ? pagePath : `/${pagePath}`}
             </div>
             <div className="text-base sm:text-lg font-semibold text-adm-accent truncate">
               {titleVal || 'Page Title Appears Here | Abimbola.AI'}
@@ -201,7 +207,7 @@ export function SeoForm({ initialData }: SeoFormProps) {
               prefix="og"
               aspect="video"
               allowManualUrl
-              value={form.watch('og_image_url') || ''}
+              value={watchedOgImage || ''}
               onChange={(url) =>
                 form.setValue('og_image_url', url, { shouldValidate: true, shouldDirty: true })
               }

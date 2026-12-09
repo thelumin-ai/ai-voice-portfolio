@@ -1,5 +1,6 @@
-import Image from "next/image";
+import { SafeImage } from "@/components/SafeImage";
 import { isSafeHttpUrl } from "@/lib/url";
+import { DEFAULT_TECH_STACK_SEED } from "@/lib/content/defaults";
 import type { TechStackRecord } from "@/lib/types";
 
 interface TechTool {
@@ -12,32 +13,17 @@ interface TechCategory {
     tools: Array<string | TechTool>;
 }
 
-const defaultCategories: TechCategory[] = [
-    {
-        name: "Voice & Chat Infrastructure",
-        tools: ["Vapi.ai", "Retell AI", "ElevenLabs", "Twilio", "LiveKit"],
-    },
-    {
-        name: "Automation Engines",
-        tools: ["Make.com", "n8n", "Zapier", "Custom Webhooks"],
-    },
-    {
-        name: "Voice & Text Generation",
-        tools: ["ElevenLabs", "GPT-5 / GPT-4.1", "Deepgram", "Claude Sonnet"],
-    },
-    {
-        name: "Core Intelligence",
-        tools: ["OpenAI Assistants", "RAG Workflows", "LangChain"],
-    },
-    {
-        name: "CRM & Integrations",
-        tools: ["GoHighLevel", "HubSpot", "Google Calendar", "Slack"],
-    },
-];
+const defaultTechRecords: TechStackRecord[] = DEFAULT_TECH_STACK_SEED.map((item) => ({
+    name: item.name,
+    category: item.category,
+    icon_url: item.icon_url,
+    status: item.status,
+    display_order: item.display_order,
+}));
 
 function groupTechStack(records?: TechStackRecord[]): TechCategory[] {
-    if (!records || records.length === 0) return defaultCategories;
-    const grouped = records.reduce<Record<string, TechCategory>>((acc, curr) => {
+    const source = records && records.length > 0 ? records : defaultTechRecords;
+    const grouped = source.reduce<Record<string, TechCategory>>((acc, curr) => {
         const cat = (curr.category || "Tools").trim();
         if (!acc[cat]) {
             acc[cat] = { name: cat, tools: [] };
@@ -90,7 +76,7 @@ export default function TechStack({ initialTechStack }: { initialTechStack?: Tec
                                                 className="flex items-center text-gray-700 dark:text-gray-300 font-medium transition-colors duration-300 group/item"
                                             >
                                                 {isSafeImage(toolIcon) ? (
-                                                    <Image
+                                                    <SafeImage
                                                         src={toolIcon!.trim()}
                                                         alt=""
                                                         width={20}

@@ -1,91 +1,12 @@
 'use server'
 
-import { cache } from 'react'
-import { createPublicClient } from '@/lib/supabase/public'
-import { createServerSupabaseAdminClient } from '@/lib/server/secrets'
 import { useCaseSchema, UseCaseFormValues } from '@/lib/validations/useCase'
-import { reorderItemsSchema } from '@/lib/validations/reorder'
 import { requireAdmin } from '@/lib/auth/admin'
 import { deleteStorageFileByUrl } from '@/lib/storage'
 import { RICH_USE_CASES } from '@/lib/useCasesData'
+import { reorderAdminTableItems } from '@/lib/server/reorder'
+import { CACHE_TAGS, invalidatePublicTags } from '@/lib/data/cacheTags'
 import { revalidatePath } from 'next/cache'
-
-/**
- * Returns slugs of use cases that exist in the database as `draft` or `archived`
- * so public pages respect admin unpublishing instead of re-injecting built-in presets.
- */
-export const getHiddenUseCaseSlugs = cache(async (): Promise<Set<string>> => {
-  try {
-    if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
-      return new Set()
-    }
-    const supabase = createServerSupabaseAdminClient()
-    const { data, error } = await supabase
-      .from('use_cases')
-      .select('industry_slug')
-      .neq('status', 'published')
-
-    if (error || !data) return new Set()
-    return new Set(
-      data
-        .map((row) => (typeof row.industry_slug === 'string' ? row.industry_slug.trim() : ''))
-        .filter(Boolean)
-    )
-  } catch {
-    return new Set()
-  }
-})
-
-export const getPublishedUseCases = cache(async () => {
-  try {
-    const supabase = createPublicClient()
-    const { data, error } = await supabase
-      .from('use_cases')
-      .select('*')
-      .eq('status', 'published')
-      .order('display_order', { ascending: true })
-
-    if (error) return { error: 'Failed to fetch use cases' }
-    return { data }
-  } catch {
-    return { error: 'Failed to fetch use cases' }
-  }
-})
-
-export const getPublishedUseCaseBySlug = cache(async (slug: string) => {
-  try {
-    const supabase = createPublicClient()
-    const { data, error } = await supabase
-      .from('use_cases')
-      .select('*')
-      .eq('industry_slug', slug)
-      .eq('status', 'published')
-      .maybeSingle()
-
-    if (error) return { error: 'Failed to fetch use case by slug' }
-    return { data }
-  } catch {
-    return { error: 'Failed to fetch use case by slug' }
-  }
-})
-
-export async function getPublishedUseCaseSlugs(): Promise<
-  Array<{ industry_slug: string; updated_at?: string | null; created_at?: string | null }>
-> {
-  try {
-    const supabase = createPublicClient()
-    const { data, error } = await supabase
-      .from('use_cases')
-      .select('industry_slug, updated_at, created_at')
-      .eq('status', 'published')
-      .order('display_order', { ascending: true })
-
-    if (error || !data) return []
-    return data
-  } catch {
-    return []
-  }
-}
 
 export async function getUseCases() {
   const auth = await requireAdmin()
@@ -98,7 +19,7 @@ export async function getUseCases() {
     .select('*')
     .order('display_order', { ascending: true })
 
-  if (error) return { error: error.message || 'Failed to fetch use cases' }
+  if (error) return { error: 'Failed to fetch use cases' }
   return { data }
 }
 
@@ -114,23 +35,7 @@ export async function getUseCase(id: string) {
     .eq('id', id)
     .single()
 
-  if (error) return { error: error.message || 'Failed to fetch use case' }
-  return { data }
-}
-
-export async function getUseCaseBySlug(slug: string) {
-  const auth = await requireAdmin()
-  if (auth.error || !auth.supabase) {
-    return { error: 'Unauthorized' }
-  }
-
-  const { data, error } = await auth.supabase
-    .from('use_cases')
-    .select('*')
-    .eq('industry_slug', slug)
-    .single()
-
-  if (error) return { error: 'Failed to fetch use case by slug' }
+  if (error) return { error: 'Failed to fetch use case' }
   return { data }
 }
 
@@ -146,13 +51,21 @@ export async function createUseCase(data: UseCaseFormValues) {
   }
 
   const validatedData = parsed.data
+  let { error } = await auth.supabase.from('use_cases').insert([{ ...validatedData }])
 
-  const { error } = await auth.supabase
-    .from('use_cases')
-    .insert([{ ...validatedData }])
+  if (error && /column .*voice_agent_url.* does not exist/i.test(error.message || '')) {
+    const { voice_agent_url: _v, ...withoutVoice } = validatedData
+    void _v
+    const retry = await auth.supabase.from('use_cases').insert([withoutVoice])
+    error = retry.error
+  }
 
-  if (error) return { error: error.message }
+  if (error) {
+    console.error('Error creating use case:', error)
+    return { error: 'Failed to create use case' }
+  }
 
+  invalidatePublicTags(CACHE_TAGS.useCases)
   revalidatePath('/admin/use-cases')
   revalidatePath('/use-cases')
   revalidatePath('/')
@@ -180,17 +93,28 @@ export async function updateUseCase(id: string, data: UseCaseFormValues) {
     .eq('id', id)
     .maybeSingle()
 
-  const { error } = await auth.supabase
+  let { error } = await auth.supabase
     .from('use_cases')
     .update({ ...validatedData })
     .eq('id', id)
 
-  if (error) return { error: error.message }
+  if (error && /column .*voice_agent_url.* does not exist/i.test(error.message || '')) {
+    const { voice_agent_url: _v, ...withoutVoice } = validatedData
+    void _v
+    const retry = await auth.supabase.from('use_cases').update(withoutVoice).eq('id', id)
+    error = retry.error
+  }
+
+  if (error) {
+    console.error('Error updating use case:', error)
+    return { error: 'Failed to update use case' }
+  }
 
   if (current?.cover_image_url && current.cover_image_url !== validatedData.cover_image_url) {
     await deleteStorageFileByUrl(auth.supabase, current.cover_image_url)
   }
 
+  invalidatePublicTags(CACHE_TAGS.useCases)
   revalidatePath('/admin/use-cases')
   revalidatePath('/use-cases')
   revalidatePath('/')
@@ -214,17 +138,17 @@ export async function deleteUseCase(id: string) {
     .eq('id', id)
     .maybeSingle()
 
-  const { error } = await auth.supabase
-    .from('use_cases')
-    .delete()
-    .eq('id', id)
-
-  if (error) return { error: error.message }
+  const { error } = await auth.supabase.from('use_cases').delete().eq('id', id)
+  if (error) {
+    console.error('Error deleting use case:', error)
+    return { error: 'Failed to delete use case' }
+  }
 
   if (current?.cover_image_url) {
     await deleteStorageFileByUrl(auth.supabase, current.cover_image_url)
   }
 
+  invalidatePublicTags(CACHE_TAGS.useCases)
   revalidatePath('/admin/use-cases')
   revalidatePath('/use-cases')
   revalidatePath('/')
@@ -236,34 +160,12 @@ export async function deleteUseCase(id: string) {
 }
 
 export async function updateUseCaseOrder(items: { id: string; display_order: number }[]) {
-  const auth = await requireAdmin()
-  if (auth.error || !auth.supabase) {
-    return { error: 'Unauthorized' }
-  }
-
-  const parsed = reorderItemsSchema.safeParse(items)
-  if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message || 'Invalid reorder payload' }
-  }
-
-  const results = await Promise.all(
-    parsed.data.map((item) =>
-      auth.supabase!
-        .from('use_cases')
-        .update({ display_order: item.display_order })
-        .eq('id', item.id)
-    )
-  )
-
-  const failed = results.find((r) => r.error)
-  if (failed?.error) {
-    return { error: failed.error.message || 'Failed to update order' }
-  }
-
-  revalidatePath('/admin/use-cases')
-  revalidatePath('/use-cases')
-  revalidatePath('/')
-  return { success: true }
+  return reorderAdminTableItems({
+    table: 'use_cases',
+    items,
+    revalidatePaths: ['/admin/use-cases', '/use-cases', '/'],
+    tags: [CACHE_TAGS.useCases],
+  })
 }
 
 export async function seedDefaultUseCases() {
@@ -292,9 +194,11 @@ export async function seedDefaultUseCases() {
     .upsert(rows, { onConflict: 'industry_slug', ignoreDuplicates: true })
 
   if (error) {
-    return { error: error.message }
+    console.error('Error seeding use cases:', error)
+    return { error: 'Failed to seed default use cases' }
   }
 
+  invalidatePublicTags(CACHE_TAGS.useCases)
   revalidatePath('/admin/use-cases')
   revalidatePath('/use-cases')
   revalidatePath('/')

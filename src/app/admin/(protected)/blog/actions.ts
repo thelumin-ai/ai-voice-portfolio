@@ -1,12 +1,15 @@
 'use server'
 
-import { cache } from 'react'
-import { createPublicClient } from '@/lib/supabase/public'
 import { blogPostSchema, BlogPostFormValues } from '@/lib/validations/blog'
 import { requireAdmin } from '@/lib/auth/admin'
 import { deleteStorageFileByUrl } from '@/lib/storage'
+import { CACHE_TAGS, invalidatePublicTags } from '@/lib/data/cacheTags'
+import { recordAdminAuditLog } from '@/lib/server/logger'
 import { revalidatePath } from 'next/cache'
 
+/**
+ * Lightweight admin list loader (omits full Markdown `content` payload).
+ */
 export async function getBlogPosts() {
   const auth = await requireAdmin()
   if (auth.error || !auth.supabase) {
@@ -15,12 +18,12 @@ export async function getBlogPosts() {
 
   const { data, error } = await auth.supabase
     .from('blog_posts')
-    .select('*')
+    .select('id, title, slug, excerpt, cover_image_url, author, status, created_at, published_at')
     .order('created_at', { ascending: false })
 
   if (error) {
     console.error('Error fetching blog posts:', error)
-    return { error: error.message || 'Failed to fetch blog posts' }
+    return { error: 'Failed to fetch blog posts' }
   }
 
   return { data }
@@ -40,78 +43,33 @@ export async function getBlogPost(id: string) {
 
   if (error) {
     console.error('Error fetching blog post:', error)
-    return { error: error.message || 'Failed to fetch blog post' }
+    return { error: 'Failed to fetch blog post' }
   }
 
   return { data }
 }
 
-/**
- * Lightweight blog index loader omitting full article markdown `content`.
- */
-export async function getPublishedBlogIndex() {
-  try {
-    const supabase = createPublicClient()
-    const { data, error } = await supabase
-      .from('blog_posts')
-      .select('id, title, slug, excerpt, cover_image_url, author, published_at, created_at')
-      .eq('status', 'published')
-      .order('published_at', { ascending: false })
-
-    if (error) {
-      console.error('Error fetching published blog index:', error)
-      return { error: 'Failed to fetch blog posts' }
+function resolvePublishedAt(
+  status: string,
+  requestedIso?: string | null,
+  previousStatus?: string | null,
+  previousPublishedAt?: string | null
+): string | null {
+  const trimmed = (requestedIso || '').trim()
+  if (trimmed) {
+    const parsed = new Date(trimmed)
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.toISOString()
     }
-
-    return { data }
-  } catch (error) {
-    console.error('Error fetching published blog index:', error)
-    return { error: 'Failed to fetch blog posts' }
   }
+  if (status === 'published') {
+    if (previousStatus === 'published' && previousPublishedAt) {
+      return previousPublishedAt
+    }
+    return previousPublishedAt || new Date().toISOString()
+  }
+  return previousPublishedAt || null
 }
-
-export async function getPublishedBlogPosts() {
-  try {
-    const supabase = createPublicClient()
-    const { data, error } = await supabase
-      .from('blog_posts')
-      .select('*')
-      .eq('status', 'published')
-      .order('published_at', { ascending: false })
-
-    if (error) {
-      console.error('Error fetching published blog posts:', error)
-      return { error: 'Failed to fetch blog posts' }
-    }
-
-    return { data }
-  } catch (error) {
-    console.error('Error fetching published blog posts:', error)
-    return { error: 'Failed to fetch blog posts' }
-  }
-}
-
-export const getBlogPostBySlug = cache(async (slug: string) => {
-  try {
-    const supabase = createPublicClient()
-    const { data, error } = await supabase
-      .from('blog_posts')
-      .select('*')
-      .eq('slug', slug)
-      .eq('status', 'published')
-      .maybeSingle()
-
-    if (error) {
-      console.error('Error fetching blog post by slug:', error)
-      return { error: 'Failed to fetch blog post' }
-    }
-
-    return { data }
-  } catch (error) {
-    console.error('Error fetching blog post by slug:', error)
-    return { error: 'Failed to fetch blog post' }
-  }
-})
 
 export async function createBlogPost(data: BlogPostFormValues) {
   const auth = await requireAdmin()
@@ -125,31 +83,42 @@ export async function createBlogPost(data: BlogPostFormValues) {
   }
 
   const validatedData = parsed.data
+  const published_at = resolvePublishedAt(validatedData.status, validatedData.published_at)
 
-  const { error } = await auth.supabase
-    .from('blog_posts')
-    .insert([
-      {
-        title: validatedData.title,
-        slug: validatedData.slug,
-        excerpt: validatedData.excerpt,
-        content: validatedData.content,
-        cover_image_url: validatedData.cover_image_url,
-        author: validatedData.author,
-        status: validatedData.status,
-        published_at: validatedData.status === 'published' ? new Date().toISOString() : null,
-      },
-    ])
+  const { error } = await auth.supabase.from('blog_posts').insert([
+    {
+      title: validatedData.title,
+      slug: validatedData.slug,
+      excerpt: validatedData.excerpt,
+      content: validatedData.content,
+      cover_image_url: validatedData.cover_image_url,
+      author: validatedData.author,
+      status: validatedData.status,
+      published_at,
+    },
+  ])
 
   if (error) {
     console.error('Error creating blog post:', error)
-    return { error: error.message }
+    return { error: error.code === '23505' ? 'A blog post with this slug already exists.' : 'Failed to create blog post' }
   }
 
+  await recordAdminAuditLog({
+    actorId: auth.user?.id,
+    actorEmail: auth.user?.email,
+    action: 'blog.create',
+    resourceType: 'blog_posts',
+    resourceId: validatedData.slug,
+    metadata: { title: validatedData.title, status: validatedData.status },
+  })
+
+  invalidatePublicTags(CACHE_TAGS.blog)
   revalidatePath('/admin/blog')
   revalidatePath('/blog')
   revalidatePath(`/blog/${validatedData.slug}`)
+  revalidatePath('/rss.xml')
   revalidatePath('/sitemap.xml')
+  revalidatePath('/')
   return { success: true }
 }
 
@@ -172,10 +141,12 @@ export async function updateBlogPost(id: string, data: BlogPostFormValues) {
     .eq('id', id)
     .single()
 
-  let published_at = current?.published_at
-  if (validatedData.status === 'published' && current?.status !== 'published' && !published_at) {
-    published_at = new Date().toISOString()
-  }
+  const published_at = resolvePublishedAt(
+    validatedData.status,
+    validatedData.published_at,
+    current?.status,
+    current?.published_at
+  )
 
   const { error } = await auth.supabase
     .from('blog_posts')
@@ -193,20 +164,32 @@ export async function updateBlogPost(id: string, data: BlogPostFormValues) {
 
   if (error) {
     console.error('Error updating blog post:', error)
-    return { error: error.message }
+    return { error: error.code === '23505' ? 'A blog post with this slug already exists.' : 'Failed to update blog post' }
   }
 
   if (current?.cover_image_url && current.cover_image_url !== validatedData.cover_image_url) {
     await deleteStorageFileByUrl(auth.supabase, current.cover_image_url)
   }
 
+  await recordAdminAuditLog({
+    actorId: auth.user?.id,
+    actorEmail: auth.user?.email,
+    action: 'blog.update',
+    resourceType: 'blog_posts',
+    resourceId: id,
+    metadata: { slug: validatedData.slug, status: validatedData.status },
+  })
+
+  invalidatePublicTags(CACHE_TAGS.blog)
   revalidatePath('/admin/blog')
   revalidatePath('/blog')
   revalidatePath(`/blog/${validatedData.slug}`)
   if (current?.slug && current.slug !== validatedData.slug) {
     revalidatePath(`/blog/${current.slug}`)
   }
+  revalidatePath('/rss.xml')
   revalidatePath('/sitemap.xml')
+  revalidatePath('/')
   return { success: true }
 }
 
@@ -229,18 +212,30 @@ export async function deleteBlogPost(id: string) {
 
   if (error) {
     console.error('Error deleting blog post:', error)
-    return { error: error.message }
+    return { error: 'Failed to delete blog post' }
   }
 
   if (current?.cover_image_url) {
     await deleteStorageFileByUrl(auth.supabase, current.cover_image_url)
   }
 
+  await recordAdminAuditLog({
+    actorId: auth.user?.id,
+    actorEmail: auth.user?.email,
+    action: 'blog.delete',
+    resourceType: 'blog_posts',
+    resourceId: id,
+    metadata: { slug: current?.slug },
+  })
+
+  invalidatePublicTags(CACHE_TAGS.blog)
   revalidatePath('/admin/blog')
   revalidatePath('/blog')
   if (current?.slug) {
     revalidatePath(`/blog/${current.slug}`)
   }
+  revalidatePath('/rss.xml')
   revalidatePath('/sitemap.xml')
+  revalidatePath('/')
   return { success: true }
 }

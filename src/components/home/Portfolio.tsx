@@ -1,13 +1,16 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { PlayCircle, X, ArrowRight, FileJson, Loader2 } from "lucide-react";
-import { useState } from "react";
+import { PlayCircle, X, ArrowRight, FileJson, Loader2, ExternalLink } from "lucide-react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { SafeImage } from "@/components/SafeImage";
+import { ShareUrlButton } from "@/components/ShareUrlButton";
 import { sanitizeHref, isSafeHttpUrl } from "@/lib/url";
 import { sanitizeRichHtml } from "@/lib/sanitizeHtml";
-import { DEFAULT_VAPI_AGENT_ID } from "@/lib/vapiConfig";
+import { DEFAULT_VAPI_AGENT_ID, VAPI_DEMO_AGENTS } from "@/lib/vapiConfig";
+import { buildPortfolioSlug } from "@/lib/slug";
+import { trackEvent } from "@/lib/analytics";
 import type { PortfolioMediaFile, PortfolioMetric, PortfolioProject } from "@/lib/types";
 import type { VoicePlatformHint } from "@/lib/voiceAgentUrl";
 import {
@@ -32,31 +35,37 @@ const UniversalVoiceAgentEmbed = dynamic(
 
 const defaultPortfolioItems: PortfolioProject[] = [
     {
+        slug: "real-estate-appointment-setter",
         title: "Real Estate Appointment Setter",
+        industry_tag: "Real Estate",
         short_description: "An inbound/outbound hybrid agent that calls Facebook lead form submissions within 5 seconds, asks 4 qualification questions, and books directly to Calendly.",
         metrics: [{ value: "34%", label: "Conversion Rate" }, { value: "< 5s", label: "Response Time" }],
         color: "from-blue-500/20 to-indigo-500/20",
         borderClass: "border-black/10 dark:border-blue-500/30",
         project_type: "webrtc",
-        media_url: DEFAULT_VAPI_AGENT_ID,
+        media_url: VAPI_DEMO_AGENTS.realEstate,
     },
     {
+        slug: "customer-support-router-for-e-commerce",
         title: "Customer Support Router for E-commerce",
+        industry_tag: "E-Commerce",
         short_description: "A 24/7 inbound agent that handles 'Where is my order?' queries by checking Shopify via API, and intelligently routes complex issues to human agents.",
         metrics: [{ value: "60%", label: "Ticket Deflection" }, { value: "24/7", label: "Availability" }],
         color: "from-purple-500/20 to-pink-500/20",
         borderClass: "border-black/10 dark:border-purple-500/30",
         project_type: "webrtc",
-        media_url: DEFAULT_VAPI_AGENT_ID,
+        media_url: VAPI_DEMO_AGENTS.support,
     },
     {
+        slug: "solar-pre-qualification-outbound-ai",
         title: "Solar Pre-Qualification Outbound AI",
+        industry_tag: "Solar Energy",
         short_description: "A high-volume outbound dialer designed to verify homeownership, calculate rough shade estimates, and schedule virtual consultations.",
         metrics: [{ value: "400+", label: "Calls/Day" }, { value: "12%", label: "Meeting Set Rate" }],
         color: "from-orange-500/20 to-red-500/20",
         borderClass: "border-black/10 dark:border-orange-500/30",
         project_type: "webrtc",
-        media_url: DEFAULT_VAPI_AGENT_ID,
+        media_url: VAPI_DEMO_AGENTS.solar,
     },
 ];
 
@@ -67,6 +76,8 @@ const colorThemes = [
     { color: "from-green-500/20 to-emerald-500/20", borderClass: "border-black/10 dark:border-green-500/30" },
     { color: "from-pink-500/20 to-rose-500/20", borderClass: "border-black/10 dark:border-pink-500/30" },
 ];
+
+type MediaFilter = "all" | "voice" | "audio" | "video";
 
 function isSafeImageUrl(url?: string | null): boolean {
     if (!url) return false;
@@ -165,11 +176,38 @@ export default function Portfolio({
     initialProjects?: PortfolioProject[];
     initialVapiPublicKey?: string;
 }) {
-    const allItems = mapDisplayProjects(
-        Array.isArray(initialProjects) && initialProjects.length > 0 ? initialProjects : defaultPortfolioItems,
-        showAll
+    const allItems = useMemo(
+        () =>
+            mapDisplayProjects(
+                Array.isArray(initialProjects) && initialProjects.length > 0 ? initialProjects : defaultPortfolioItems,
+                showAll
+            ),
+        [initialProjects, showAll]
     );
+
     const [selectedProject, setSelectedProject] = useState<PortfolioProject | null>(null);
+    const [industryFilter, setIndustryFilter] = useState<string>("All");
+    const [mediaFilter, setMediaFilter] = useState<MediaFilter>("all");
+
+    const industries = useMemo(() => {
+        const set = new Set<string>();
+        allItems.forEach((item) => set.add(getSafeTag(item.industry_tag)));
+        return ["All", ...Array.from(set)];
+    }, [allItems]);
+
+    const filteredItems = useMemo(() => {
+        if (!showAll) return allItems;
+        return allItems.filter((item) => {
+            const matchesIndustry =
+                industryFilter === "All" || getSafeTag(item.industry_tag) === industryFilter;
+            const matchesMedia =
+                mediaFilter === "all" ||
+                (mediaFilter === "voice" && (item.project_type === "webrtc" || item.project_type === "iframe")) ||
+                (mediaFilter === "audio" && item.project_type === "audio") ||
+                (mediaFilter === "video" && item.project_type === "video");
+            return matchesIndustry && matchesMedia;
+        });
+    }, [allItems, showAll, industryFilter, mediaFilter]);
 
     const modalMetrics = selectedProject ? parseProjectMetrics(selectedProject.metrics) : [];
     const safeCaseStudyHtml =
@@ -179,14 +217,22 @@ export default function Portfolio({
     const supplementaryFiles = selectedProject && Array.isArray(selectedProject.media_files)
         ? selectedProject.media_files.filter((f) => f && f.url && sanitizeHref(f.url, ""))
         : [];
+    const selectedSlug = selectedProject ? buildPortfolioSlug(selectedProject) : "";
+
+    const handleOpenProject = (item: PortfolioProject) => {
+        setSelectedProject(item);
+        trackEvent("case_study_viewed", item.title || "portfolio-item");
+    };
 
     return (
         <section
-            className={`py-24 bg-gray-50 dark:bg-zinc-950 relative border-t border-black/5 dark:border-white/5 transition-colors duration-300 ${showAll ? "min-h-screen pt-16" : ""}`}
+            className={`py-24 bg-gray-50 dark:bg-zinc-950 relative transition-colors duration-300 ${
+                showAll ? "min-h-screen pt-12" : "border-t border-black/5 dark:border-white/5"
+            }`}
             id="portfolio"
         >
             <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-[1400px]">
-                <div className="text-center max-w-3xl mx-auto mb-16">
+                <div className="text-center max-w-3xl mx-auto mb-12">
                     {showAll ? (
                         <h1 className="text-3xl md:text-5xl font-bold tracking-tight text-black dark:text-white mb-6 transition-colors duration-300">
                             All <span className="text-blue-600 dark:text-blue-500">Projects</span>
@@ -198,7 +244,7 @@ export default function Portfolio({
                     )}
                     <p className="text-lg text-gray-600 dark:text-gray-400 transition-colors duration-300">
                         {showAll
-                            ? `${allItems.length} ${allItems.length === 1 ? "project" : "projects"} — click any card to explore the demo, call recording, or case study.`
+                            ? `${filteredItems.length} of ${allItems.length} ${allItems.length === 1 ? "project" : "projects"} — open any card for a live preview or jump straight to the dedicated case study.`
                             : "Real-world AI voice architectures driving measurable revenue for my clients."}
                     </p>
                     {!showAll && (
@@ -213,16 +259,91 @@ export default function Portfolio({
                     )}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8 auto-rows-fr">
-                    {allItems.map((item, index) => (
-                        <PortfolioCard
-                            key={item.id || item.title + index}
-                            item={item}
-                            headingLevel={showAll ? "h2" : "h3"}
-                            onClick={() => setSelectedProject(item)}
-                        />
-                    ))}
-                </div>
+                {showAll && allItems.length > 1 && (
+                    <div className="mb-10 flex flex-col gap-4 items-center">
+                        {/* Industry Filter Pills */}
+                        {industries.length > 2 && (
+                            <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="Filter projects by industry">
+                                {industries.map((ind) => {
+                                    const active = industryFilter === ind;
+                                    return (
+                                        <button
+                                            key={ind}
+                                            type="button"
+                                            onClick={() => setIndustryFilter(ind)}
+                                            aria-pressed={active}
+                                            className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all border ${
+                                                active
+                                                    ? "bg-blue-600 text-white border-blue-600 shadow-sm"
+                                                    : "bg-white dark:bg-zinc-900 text-gray-700 dark:text-gray-300 border-black/10 dark:border-white/10 hover:border-blue-500/40"
+                                            }`}
+                                        >
+                                            {ind}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        )}
+
+                        {/* Media Type Filter */}
+                        <div className="inline-flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-white dark:bg-zinc-900 border border-black/10 dark:border-white/10" role="group" aria-label="Filter projects by demo format">
+                            {(
+                                [
+                                    { id: "all", label: "All Formats" },
+                                    { id: "voice", label: "Voice AI" },
+                                    { id: "audio", label: "Audio Calls" },
+                                    { id: "video", label: "Video Demos" },
+                                ] as const
+                            ).map((tab) => {
+                                const active = mediaFilter === tab.id;
+                                return (
+                                    <button
+                                        key={tab.id}
+                                        type="button"
+                                        onClick={() => setMediaFilter(tab.id)}
+                                        aria-pressed={active}
+                                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                                            active
+                                                ? "bg-black text-white dark:bg-white dark:text-black"
+                                                : "text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white"
+                                        }`}
+                                    >
+                                        {tab.label}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                )}
+
+                {filteredItems.length === 0 ? (
+                    <div className="text-center py-16 bg-white dark:bg-zinc-900 border border-black/10 dark:border-white/10 rounded-3xl max-w-xl mx-auto">
+                        <p className="text-gray-700 dark:text-gray-300 font-medium mb-4">
+                            No projects match the current filter combination.
+                        </p>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setIndustryFilter("All");
+                                setMediaFilter("all");
+                            }}
+                            className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-colors"
+                        >
+                            Reset Filters
+                        </button>
+                    </div>
+                ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8 auto-rows-fr">
+                        {filteredItems.map((item, index) => (
+                            <PortfolioCard
+                                key={item.id || item.title + index}
+                                item={item}
+                                headingLevel={showAll ? "h2" : "h3"}
+                                onClick={() => handleOpenProject(item)}
+                            />
+                        ))}
+                    </div>
+                )}
             </div>
 
             {/* Focus-trapped Accessible Portfolio Detail Modal */}
@@ -247,20 +368,29 @@ export default function Portfolio({
                                         {getSafeTag(selectedProject.industry_tag)}
                                     </DialogDescription>
                                 </div>
-                                <button
-                                    type="button"
-                                    onClick={() => setSelectedProject(null)}
-                                    className="p-2.5 min-h-[44px] min-w-[44px] flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/10 rounded-full transition-colors shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                                    aria-label="Close project modal"
-                                >
-                                    <X className="w-5 h-5 text-gray-600 dark:text-gray-300" aria-hidden="true" />
-                                </button>
+                                <div className="flex items-center gap-2 shrink-0">
+                                    {selectedProject.id && (
+                                        <ShareUrlButton
+                                            title={selectedProject.title}
+                                            path={`/portfolio/${selectedSlug}`}
+                                            label="Share"
+                                        />
+                                    )}
+                                    <button
+                                        type="button"
+                                        onClick={() => setSelectedProject(null)}
+                                        className="p-2.5 min-h-[44px] min-w-[44px] flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/10 rounded-full transition-colors shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                                        aria-label="Close project modal"
+                                    >
+                                        <X className="w-5 h-5 text-gray-600 dark:text-gray-300" aria-hidden="true" />
+                                    </button>
+                                </div>
                             </div>
 
                             <div className="p-5 sm:p-8 md:p-10 flex-1 overflow-y-auto custom-scrollbar">
                                 {isSafeImageUrl(selectedProject.cover_image_url) && (
                                     <div className="relative mb-8 rounded-2xl overflow-hidden aspect-[16/9] max-h-80 w-full border border-black/10 dark:border-white/10 bg-zinc-950 shadow-md">
-                                        <Image
+                                        <SafeImage
                                             src={selectedProject.cover_image_url!.trim()}
                                             alt={selectedProject.title}
                                             fill
@@ -456,7 +586,7 @@ export default function Portfolio({
                                                                 className="rounded-xl overflow-hidden border border-black/10 dark:border-white/10 bg-gray-100 dark:bg-zinc-950"
                                                             >
                                                                 <div className="relative aspect-video w-full">
-                                                                    <Image
+                                                                    <SafeImage
                                                                         src={safeUrl}
                                                                         alt={file.name || `Project attachment ${idx + 1}`}
                                                                         fill
@@ -516,14 +646,29 @@ export default function Portfolio({
                                 </div>
                             </div>
 
-                            <div className="p-5 sm:p-6 bg-gray-50 dark:bg-black/60 border-t border-black/5 dark:border-white/5 flex flex-col sm:flex-row items-center justify-between gap-4 shrink-0">
-                                <div className="flex items-center text-sm font-medium text-gray-700 dark:text-gray-300">
-                                    <div className="w-2 h-2 rounded-full bg-emerald-500 mr-2 animate-pulse" aria-hidden="true" />{" "}
-                                    Ready for Deployment
+                            <div className="p-5 sm:p-6 bg-gray-50 dark:bg-black/60 border-t border-black/5 dark:border-white/5 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
+                                <div className="flex items-center gap-4 text-sm font-medium text-gray-700 dark:text-gray-300">
+                                    <span className="inline-flex items-center">
+                                        <span className="w-2 h-2 rounded-full bg-emerald-500 mr-2 animate-pulse" aria-hidden="true" />
+                                        Ready for Deployment
+                                    </span>
+                                    {selectedProject.id && (
+                                        <Link
+                                            href={`/portfolio/${selectedSlug}`}
+                                            onClick={() => setSelectedProject(null)}
+                                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 dark:text-blue-400 hover:underline"
+                                        >
+                                            <span>Open Full Case Study</span>
+                                            <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                                        </Link>
+                                    )}
                                 </div>
                                 <Link
                                     href="/#consultation"
-                                    onClick={() => setSelectedProject(null)}
+                                    onClick={() => {
+                                        trackEvent("cta_clicked", `portfolio_modal:${selectedProject.title}`);
+                                        setSelectedProject(null);
+                                    }}
                                     className="w-full sm:w-auto text-center px-8 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-all hover:shadow-lg hover:shadow-blue-600/20 active:scale-95"
                                 >
                                     Book a Free Consultation
@@ -551,6 +696,8 @@ function PortfolioCard({
     const rawDesc = (item.short_description || "").trim();
     const previewDesc = rawDesc.length > 400 ? `${rawDesc.slice(0, 400)}...` : rawDesc;
     const Heading = headingLevel;
+    const slug = buildPortfolioSlug(item);
+    const hasDedicatedPage = Boolean(item.id);
 
     return (
         <article className="h-full">
@@ -563,7 +710,7 @@ function PortfolioCard({
                     {/* 1. PORTFOLIO IMAGE */}
                     <div className="relative aspect-[16/10] w-full rounded-2xl overflow-hidden bg-zinc-950/80 mb-5 flex-shrink-0 border border-black/5 dark:border-white/10 shadow-inner">
                         {isSafeImageUrl(item.cover_image_url) ? (
-                            <Image
+                            <SafeImage
                                 src={item.cover_image_url!.trim()}
                                 alt={title}
                                 fill
@@ -580,6 +727,19 @@ function PortfolioCard({
                                 {tag}
                             </span>
                         </div>
+                        {item.project_type && (
+                            <div className="absolute top-3 right-3">
+                                <span className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-black/75 backdrop-blur-md text-zinc-200 border border-white/10 uppercase tracking-wider">
+                                    {item.project_type === "webrtc"
+                                        ? "Interactive AI"
+                                        : item.project_type === "audio"
+                                        ? "Audio Call"
+                                        : item.project_type === "video"
+                                        ? "Video Demo"
+                                        : "Live Demo"}
+                                </span>
+                            </div>
+                        )}
                     </div>
 
                     {/* 2. Portfolio Title */}
@@ -594,27 +754,25 @@ function PortfolioCard({
                         </p>
                     </div>
 
-                    {/* 4. Accessible stretched button for entire card */}
+                    {/* 4. Actions: Quick Preview Modal + Dedicated Case Study Page */}
                     <div className="mt-auto pt-4 border-t border-black/5 dark:border-white/5 flex items-center justify-between gap-2">
                         <button
                             type="button"
                             onClick={onClick}
                             className="inline-flex items-center text-sm font-bold text-black dark:text-white group-hover:text-blue-700 dark:group-hover:text-blue-400 transition-colors duration-300 text-left whitespace-nowrap focus:outline-none after:content-[''] after:absolute after:inset-0"
                         >
-                            <span>View Project</span>
+                            <span>Quick Preview</span>
                             <span className="sr-only"> {title}</span>
-                            <ArrowRight className="w-4 h-4 ml-2 transform group-hover:translate-x-1 transition-transform flex-shrink-0" aria-hidden="true" />
+                            <ArrowRight className="w-4 h-4 ml-1.5 transform group-hover:translate-x-1 transition-transform flex-shrink-0" aria-hidden="true" />
                         </button>
-                        {item.project_type && (
-                            <span className="text-[11px] text-gray-600 dark:text-zinc-400 uppercase font-semibold whitespace-nowrap relative z-10 pointer-events-none">
-                                {item.project_type === "webrtc"
-                                    ? "Interactive AI"
-                                    : item.project_type === "audio"
-                                    ? "Audio Call"
-                                    : item.project_type === "video"
-                                    ? "Video Demo"
-                                    : "Live Demo"}
-                            </span>
+                        {hasDedicatedPage && (
+                            <Link
+                                href={`/portfolio/${slug}`}
+                                className="relative z-20 inline-flex items-center gap-1 text-xs font-semibold text-blue-700 dark:text-blue-400 hover:underline whitespace-nowrap py-1 px-2 rounded-lg hover:bg-blue-500/10 transition-colors"
+                            >
+                                <span>Full Case Study</span>
+                                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                            </Link>
                         )}
                     </div>
                 </div>

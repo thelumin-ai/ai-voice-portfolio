@@ -1450,6 +1450,7 @@ export function resolveRichUseCase(
         Array.isArray(dbRecord.results) && dbRecord.results.length > 0
           ? dbRecord.results
           : preset.results,
+      voice_agent_url: dbRecord.voice_agent_url?.trim() || preset.voice_agent_url || null,
     }
   }
 
@@ -1543,6 +1544,7 @@ export function resolveRichUseCase(
         ? custom.results
         : [{ stat: '24/7', label: 'Autonomous coverage' }],
     integrations: ['CRM Webhooks', 'Google Calendar', 'Calendly', 'Twilio SIP', 'n8n'],
+    voice_agent_url: custom.voice_agent_url?.trim() || null,
   }
 }
 

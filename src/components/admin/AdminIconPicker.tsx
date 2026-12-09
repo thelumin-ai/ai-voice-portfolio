@@ -36,8 +36,18 @@ export function AdminIconPicker({
   const [mode, setMode] = useState<'library' | 'url'>(
     allowCustomUrl && isUrlValue ? 'url' : 'library'
   )
+  // Maintain independent controlled draft string so typing partial URLs (e.g. "h", "https:") never snaps back to ""
+  const [customUrlDraft, setCustomUrlDraft] = useState<string>(isUrlValue ? value : '')
+  const [prevValue, setPrevValue] = useState<string>(value)
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<'all' | CuratedIconChoice['category']>('all')
+
+  if (prevValue !== value) {
+    setPrevValue(value)
+    if (isSafeHttpUrl(value) || value.startsWith('/')) {
+      setCustomUrlDraft(value)
+    }
+  }
 
   const normalizedSelected = normalizeLucideIconName(value, 'Sparkles')
   const selectedChoice = CURATED_ICON_CHOICES.find((c) => c.name === normalizedSelected)
@@ -88,19 +98,22 @@ export function AdminIconPicker({
                   : 'text-adm-muted hover:text-adm-text'
               }`}
             >
-              <Shapes className="w-3.5 h-3.5" />
+              <Shapes className="w-3.5 h-3.5" aria-hidden="true" />
               Icon Library
             </button>
             <button
               type="button"
-              onClick={() => setMode('url')}
+              onClick={() => {
+                setMode('url')
+                if (isUrlValue) setCustomUrlDraft(value)
+              }}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-medium transition-colors ${
                 mode === 'url'
                   ? 'bg-adm-accent text-adm-accent-fg'
                   : 'text-adm-muted hover:text-adm-text'
               }`}
             >
-              <ImageIcon className="w-3.5 h-3.5" />
+              <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" />
               Custom URL
             </button>
           </div>
@@ -111,13 +124,17 @@ export function AdminIconPicker({
         <div className="space-y-1.5">
           <input
             type="url"
-            value={isUrlValue ? value : ''}
-            onChange={(e) => onChange(e.target.value)}
+            value={customUrlDraft}
+            onChange={(e) => {
+              const next = e.target.value
+              setCustomUrlDraft(next)
+              onChange(next)
+            }}
             placeholder="https://example.com/icon.svg"
             className="adm-input text-xs sm:text-sm"
           />
           <p className="adm-hint">
-            Paste a direct HTTPS image or SVG icon URL, or switch back to Icon Library.
+            Enter or paste a direct HTTPS image or SVG icon URL, or switch back to Icon Library.
           </p>
         </div>
       ) : (
@@ -141,7 +158,7 @@ export function AdminIconPicker({
             </div>
 
             <div className="relative w-full sm:w-48">
-              <Search className="w-3.5 h-3.5 text-adm-subtle absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-3.5 h-3.5 text-adm-subtle absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
               <input
                 type="text"
                 value={query}
@@ -166,7 +183,10 @@ export function AdminIconPicker({
                   <button
                     key={choice.name}
                     type="button"
-                    onClick={() => onChange(choice.name)}
+                    onClick={() => {
+                      setCustomUrlDraft('')
+                      onChange(choice.name)
+                    }}
                     aria-pressed={isSelected}
                     className={`flex flex-col items-center justify-center gap-1.5 rounded-xl border p-2.5 text-center transition-all ${
                       isSelected

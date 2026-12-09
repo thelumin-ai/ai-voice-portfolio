@@ -1,9 +1,10 @@
 'use server'
 
-import { createPublicClient } from '@/lib/supabase/public'
 import { requireAdmin } from '@/lib/auth/admin'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
+import { CACHE_TAGS, invalidatePublicTags } from '@/lib/data/cacheTags'
+import { recordAdminAuditLog } from '@/lib/server/logger'
 import {
   HeroContent,
   AboutContent,
@@ -11,7 +12,7 @@ import {
   defaultHeroContent,
   defaultAboutContent,
   defaultProblemContent,
-} from './defaults'
+} from '@/lib/content/defaults'
 
 const heroContentSchema = z.object({
   badge: z.string().trim().max(120),
@@ -36,43 +37,6 @@ const problemContentSchema = z.object({
   solution_title: z.string().trim().max(200),
   solution_text: z.string().trim().max(2000),
 })
-
-export async function getContentSettings() {
-  try {
-    const supabase = createPublicClient()
-
-    const { data, error } = await supabase
-      .from('site_settings')
-      .select('setting_key, setting_value')
-      .in('setting_key', ['hero_content', 'about_content', 'problem_content'])
-
-    if (error) {
-      console.error('Error fetching content settings:', error)
-      return { hero: defaultHeroContent, about: defaultAboutContent, problem: defaultProblemContent }
-    }
-
-    let hero = defaultHeroContent
-    let about = defaultAboutContent
-    let problem = defaultProblemContent
-
-    data?.forEach((row) => {
-      if (row.setting_key === 'hero_content' && row.setting_value) {
-        hero = { ...defaultHeroContent, ...row.setting_value }
-      }
-      if (row.setting_key === 'about_content' && row.setting_value) {
-        about = { ...defaultAboutContent, ...row.setting_value }
-      }
-      if (row.setting_key === 'problem_content' && row.setting_value) {
-        problem = { ...defaultProblemContent, ...row.setting_value }
-      }
-    })
-
-    return { hero, about, problem }
-  } catch (error) {
-    console.error('Exception in getContentSettings:', error)
-    return { hero: defaultHeroContent, about: defaultAboutContent, problem: defaultProblemContent }
-  }
-}
 
 export async function getAdminContentSettings(): Promise<{
   hero: HeroContent
@@ -101,7 +65,7 @@ export async function getAdminContentSettings(): Promise<{
       hero: defaultHeroContent,
       about: defaultAboutContent,
       problem: defaultProblemContent,
-      error: error.message || 'Failed to fetch content settings',
+      error: 'Failed to fetch content settings',
     }
   }
 
@@ -151,6 +115,15 @@ export async function updateHeroContent(content: HeroContent) {
     return { error: 'Failed to update hero content' }
   }
 
+  await recordAdminAuditLog({
+    actorId: auth.user?.id,
+    actorEmail: auth.user?.email,
+    action: 'content.update_hero',
+    resourceType: 'site_settings',
+    resourceId: 'hero_content',
+  })
+
+  invalidatePublicTags(CACHE_TAGS.content)
   revalidatePath('/')
   revalidatePath('/admin/content')
   return { success: true }
@@ -183,6 +156,15 @@ export async function updateAboutContent(content: AboutContent) {
     return { error: 'Failed to update about content' }
   }
 
+  await recordAdminAuditLog({
+    actorId: auth.user?.id,
+    actorEmail: auth.user?.email,
+    action: 'content.update_about',
+    resourceType: 'site_settings',
+    resourceId: 'about_content',
+  })
+
+  invalidatePublicTags(CACHE_TAGS.content)
   revalidatePath('/')
   revalidatePath('/admin/content')
   return { success: true }
@@ -215,6 +197,15 @@ export async function updateProblemContent(content: ProblemContent) {
     return { error: 'Failed to update problem content' }
   }
 
+  await recordAdminAuditLog({
+    actorId: auth.user?.id,
+    actorEmail: auth.user?.email,
+    action: 'content.update_problem',
+    resourceType: 'site_settings',
+    resourceId: 'problem_content',
+  })
+
+  invalidatePublicTags(CACHE_TAGS.content)
   revalidatePath('/')
   revalidatePath('/admin/content')
   return { success: true }

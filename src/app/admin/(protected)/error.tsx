@@ -28,7 +28,9 @@ export default function AdminErrorBoundary({
               Something went wrong on this admin page
             </h1>
             <p className="text-sm text-adm-muted break-words">
-              {error.message || 'An unexpected server or rendering error occurred.'}
+              {process.env.NODE_ENV === 'development' && error.message
+                ? error.message
+                : 'An unexpected server or rendering error occurred. Please try again or check your server logs with the digest below.'}
             </p>
             {error.digest && (
               <p className="text-xs font-mono text-adm-subtle">Digest: {error.digest}</p>

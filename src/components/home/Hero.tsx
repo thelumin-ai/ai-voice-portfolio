@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { Mic } from "lucide-react";
-import { HeroContent } from "@/app/admin/(protected)/content/defaults";
+import { Mic, Clock, Radio, CalendarCheck, ShieldCheck } from "lucide-react";
+import type { HeroContent } from "@/lib/content/defaults";
 import { sanitizeHref } from "@/lib/url";
 
 interface HeroProps {
@@ -8,8 +8,15 @@ interface HeroProps {
     content?: HeroContent;
 }
 
+const PROOF_METRICS = [
+    { icon: Clock, value: "< 500ms", label: "Turn Latency" },
+    { icon: Radio, value: "3 Engines", label: "Vapi · Retell · ElevenLabs" },
+    { icon: CalendarCheck, value: "24/7", label: "Booking & CRM Sync" },
+    { icon: ShieldCheck, value: "14 Days", label: "Typical Go-Live" },
+] as const;
+
 export default function Hero({
-    consultationLink = "https://www.upwork.com/services/product/development-it-abimbola-1889268991195383021",
+    consultationLink = "/#consultation",
     content,
 }: HeroProps) {
     const rawBadge = content?.badge || "Next-Gen AI & Voice Automation";
@@ -26,7 +33,7 @@ export default function Hero({
     const isExternalConsult = safeConsultationLink.startsWith("http");
 
     return (
-        <section className="relative overflow-hidden bg-gradient-to-b from-blue-50/70 via-white to-white dark:from-zinc-950 dark:via-black dark:to-black text-gray-950 dark:text-white pt-16 pb-24 lg:pt-24 lg:pb-32 transition-colors duration-300">
+        <section className="relative overflow-hidden bg-gradient-to-b from-blue-50/70 via-white to-white dark:from-zinc-950 dark:via-black dark:to-black text-gray-950 dark:text-white pt-16 pb-20 lg:pt-24 lg:pb-28 transition-colors duration-300">
             {/* Background glow effects */}
             <div className="absolute top-0 left-1/2 w-full -translate-x-1/2 h-[500px] opacity-25 dark:opacity-20 pointer-events-none" aria-hidden="true">
                 <div className="absolute inset-0 bg-gradient-to-b from-blue-500/30 to-transparent blur-3xl rounded-full" />
@@ -68,6 +75,24 @@ export default function Hero({
                         >
                             {ctaSecondary}
                         </Link>
+                    </div>
+
+                    {/* Above-the-fold Engineering Proof Strip */}
+                    <div className="mt-14 pt-8 border-t border-black/5 dark:border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6 max-w-3xl mx-auto">
+                        {PROOF_METRICS.map((item) => {
+                            const Icon = item.icon;
+                            return (
+                                <div key={item.label} className="flex flex-col items-center text-center">
+                                    <div className="inline-flex items-center gap-1.5 text-lg sm:text-xl font-extrabold text-gray-950 dark:text-white">
+                                        <Icon className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" aria-hidden="true" />
+                                        <span>{item.value}</span>
+                                    </div>
+                                    <span className="text-xs font-medium text-gray-600 dark:text-zinc-400 mt-0.5">
+                                        {item.label}
+                                    </span>
+                                </div>
+                            );
+                        })}
                     </div>
                 </div>
             </div>

@@ -1,8 +1,8 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
 import ReactMarkdown from 'react-markdown'
@@ -10,14 +10,18 @@ import remarkGfm from 'remark-gfm'
 import {
   Bold,
   Bot,
+  CalendarClock,
   Code,
+  Columns2,
   Eye,
   Heading2,
+  ImagePlus,
   Italic,
   Link as LinkIcon,
   List,
   Loader2,
   Pencil,
+  RotateCcw,
   Sparkles,
 } from 'lucide-react'
 import { blogPostSchema, BlogPostFormValues } from '@/lib/validations/blog'
@@ -30,7 +34,9 @@ import type { GeneratedBlogDraft } from '@/components/admin/BlogAiStudio'
 import { useAdminPreferences } from '@/components/admin/AdminPreferencesContext'
 import { useAdminToast } from '@/components/admin/AdminToast'
 import { createClient } from '@/lib/supabase/client'
+import { generateAndUploadAiCover } from '@/lib/admin/aiCoverUpload'
 import { getErrorMessage } from '@/lib/errors'
+import { validateImageFile } from '@/lib/url'
 import { createBlogPost, updateBlogPost } from './actions'
 
 const BlogAiStudio = dynamic(
@@ -58,21 +64,41 @@ export function BlogForm({ initialData }: BlogFormProps) {
   const [error, setError] = useState<string | null>(null)
   const [aiCoverError, setAiCoverError] = useState<string | null>(null)
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(Boolean(initialData?.id))
-  const [editorMode, setEditorMode] = useState<'write' | 'preview'>('write')
+  const [editorMode, setEditorMode] = useState<'write' | 'split' | 'preview'>('write')
+  const [isUploadingInlineImage, setIsUploadingInlineImage] = useState(false)
   const contentRef = useRef<HTMLTextAreaElement | null>(null)
-  const supabase = createClient()
+  const inlineImgInputRef = useRef<HTMLInputElement | null>(null)
+  const supabase = useMemo(() => createClient(), [])
 
   const [showAiWriter, setShowAiWriter] = useState(false)
+  const [aiWriterMounted, setAiWriterMounted] = useState(false)
   const [pendingDraft, setPendingDraft] = useState<GeneratedBlogDraft | null>(null)
+  const [restorableDraft, setRestorableDraft] = useState<{
+    title?: string
+    slug?: string
+    excerpt?: string
+    content?: string
+    savedAt?: string
+  } | null>(null)
 
   const [showImageAi, setShowImageAi] = useState(false)
   const [imageAiPrompt, setImageAiPrompt] = useState('')
   const [isGeneratingImage, setIsGeneratingImage] = useState(false)
 
+  const draftStorageKey = `admin:blog-draft:${initialData?.id || 'new'}`
+
   const normalizedStatus =
     initialData?.status === 'published' || initialData?.status === 'archived'
       ? initialData.status
       : 'draft'
+
+  const toLocalDateTimeInput = (iso?: string | null) => {
+    if (!iso) return ''
+    const d = new Date(iso)
+    if (Number.isNaN(d.getTime())) return ''
+    const pad = (n: number) => String(n).padStart(2, '0')
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+  }
 
   const form = useForm<BlogPostFormValues>({
     resolver: zodResolver(blogPostSchema),
@@ -85,13 +111,97 @@ export function BlogForm({ initialData }: BlogFormProps) {
       cover_image_url: initialData?.cover_image_url ?? '',
       author: initialData?.author ?? 'Abimbola Akinsanmi',
       status: normalizedStatus,
+      published_at: toLocalDateTimeInput(initialData?.published_at),
     },
   })
 
-  const contentVal = form.watch('content') || ''
-  const slugVal = form.watch('slug') || ''
+  const contentVal = useWatch({ control: form.control, name: 'content' }) || ''
+  const slugVal = useWatch({ control: form.control, name: 'slug' }) || ''
+  const titleVal = useWatch({ control: form.control, name: 'title' }) || ''
+  const excerptVal = useWatch({ control: form.control, name: 'excerpt' }) || ''
+  const coverImageVal = useWatch({ control: form.control, name: 'cover_image_url' }) || ''
+  const statusVal = useWatch({ control: form.control, name: 'status' }) || 'draft'
   const wordCount = contentVal.trim() ? contentVal.trim().split(/\s+/).length : 0
   const readMinutes = Math.max(1, Math.ceil(wordCount / 220))
+
+  // Check for unsaved localStorage autosave on mount
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        const raw = window.localStorage.getItem(draftStorageKey)
+        if (!raw) return
+        const parsed = JSON.parse(raw) as {
+          title?: string
+          slug?: string
+          excerpt?: string
+          content?: string
+          savedAt?: string
+        }
+        const differs =
+          (parsed.content && parsed.content !== (initialData?.content ?? '')) ||
+          (parsed.title && parsed.title !== (initialData?.title ?? ''))
+        if (differs) {
+          setRestorableDraft(parsed)
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [draftStorageKey, initialData?.content, initialData?.title])
+
+  // Debounced autosave to localStorage while dirty
+  useEffect(() => {
+    if (!form.formState.isDirty) return
+    const timer = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(
+          draftStorageKey,
+          JSON.stringify({
+            title: titleVal,
+            slug: slugVal,
+            excerpt: excerptVal,
+            content: contentVal,
+            savedAt: new Date().toISOString(),
+          })
+        )
+      } catch {
+        // ignore quota errors
+      }
+    }, 1200)
+    return () => window.clearTimeout(timer)
+  }, [draftStorageKey, form.formState.isDirty, titleVal, slugVal, excerptVal, contentVal])
+
+  const handleInlineImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    const validationErr = validateImageFile(file)
+    if (validationErr) {
+      toast.error(validationErr)
+      return
+    }
+    setIsUploadingInlineImage(true)
+    try {
+      const ext = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'png'
+      const uid =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : 'upload'
+      const filePath = `blog/inline-${uid}.${ext}`
+      const { error: uploadError } = await supabase.storage
+        .from('portfolio_media')
+        .upload(filePath, file)
+      if (uploadError) throw uploadError
+      const { data: pub } = supabase.storage.from('portfolio_media').getPublicUrl(filePath)
+      insertMarkdown(`\n![${file.name.replace(/\.[^.]+$/, '')}](${pub.publicUrl})\n`)
+      toast.success('Image inserted into article')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to upload inline image'))
+    } finally {
+      setIsUploadingInlineImage(false)
+    }
+  }
 
   const insertMarkdown = (before: string, after = '', placeholder = '') => {
     const textarea = contentRef.current
@@ -167,34 +277,12 @@ export function BlogForm({ initialData }: BlogFormProps) {
     setIsGeneratingImage(true)
     setAiCoverError(null)
     try {
-      const response = await fetch('/api/generate-image', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: imageAiPrompt }),
+      const { publicUrl } = await generateAndUploadAiCover({
+        supabase,
+        prompt: imageAiPrompt,
+        folder: 'blog',
       })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.error || 'Failed to generate')
-
-      const res = await fetch(`data:${data.mimeType};base64,${data.base64}`)
-      const blob = await res.blob()
-      const mimeExt =
-        (data.mimeType?.split('/')[1] || 'jpeg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg'
-      const file = new File(
-        [blob],
-        `ai-cover-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${mimeExt}`,
-        { type: data.mimeType }
-      )
-
-      const filePath = `covers/${file.name}`
-      const { error: storageError } = await supabase.storage
-        .from('portfolio_media')
-        .upload(filePath, file)
-      if (storageError) throw storageError
-
-      const { data: publicData } = supabase.storage
-        .from('portfolio_media')
-        .getPublicUrl(filePath)
-      form.setValue('cover_image_url', publicData.publicUrl, {
+      form.setValue('cover_image_url', publicUrl, {
         shouldValidate: true,
         shouldDirty: true,
       })
@@ -211,14 +299,24 @@ export function BlogForm({ initialData }: BlogFormProps) {
     setIsSubmitting(true)
     setError(null)
 
+    const payload: BlogPostFormValues = {
+      ...values,
+      published_at: values.published_at ? new Date(values.published_at).toISOString() : '',
+    }
+
     try {
       const result = initialData?.id
-        ? await updateBlogPost(initialData.id, values)
-        : await createBlogPost(values)
+        ? await updateBlogPost(initialData.id, payload)
+        : await createBlogPost(payload)
 
       if (result.error) {
         setError(result.error)
       } else {
+        try {
+          window.localStorage.removeItem(draftStorageKey)
+        } catch {
+          // ignore
+        }
         toast.success(initialData?.id ? 'Blog post updated' : 'Blog post created')
         router.push('/admin/blog')
         router.refresh()
@@ -234,11 +332,58 @@ export function BlogForm({ initialData }: BlogFormProps) {
 
   return (
     <div className="space-y-6 pb-8">
-      {showAiWriter && (
-        <BlogAiStudio
-          onDraftGenerated={handleDraftGenerated}
-          onClose={() => setShowAiWriter(false)}
-        />
+      {restorableDraft && (
+        <div className="rounded-xl border border-adm-warn-border bg-adm-warn-bg p-3.5 flex flex-wrap items-center justify-between gap-3 text-sm text-adm-warn-text">
+          <span>
+            Recovered an unsaved local draft
+            {restorableDraft.savedAt
+              ? ` from ${new Date(restorableDraft.savedAt).toLocaleTimeString()}`
+              : ''}
+            .
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                if (restorableDraft.title) form.setValue('title', restorableDraft.title, { shouldDirty: true })
+                if (restorableDraft.slug) form.setValue('slug', restorableDraft.slug, { shouldDirty: true })
+                if (restorableDraft.excerpt !== undefined) form.setValue('excerpt', restorableDraft.excerpt, { shouldDirty: true })
+                if (restorableDraft.content) form.setValue('content', restorableDraft.content, { shouldDirty: true })
+                setRestorableDraft(null)
+                toast.success('Autosaved draft restored')
+              }}
+            >
+              <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
+              Restore Draft
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                try {
+                  window.localStorage.removeItem(draftStorageKey)
+                } catch {
+                  // ignore
+                }
+                setRestorableDraft(null)
+              }}
+            >
+              Dismiss
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {aiWriterMounted && (
+        <div className={showAiWriter ? 'block' : 'hidden'}>
+          <BlogAiStudio
+            onDraftGenerated={handleDraftGenerated}
+            onClose={() => setShowAiWriter(false)}
+          />
+        </div>
       )}
 
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
@@ -333,6 +478,19 @@ export function BlogForm({ initialData }: BlogFormProps) {
                   </button>
                   <button
                     type="button"
+                    aria-pressed={editorMode === 'split'}
+                    onClick={() => setEditorMode('split')}
+                    className={`hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-medium transition-colors ${
+                      editorMode === 'split'
+                        ? 'bg-adm-surface text-adm-text shadow-sm'
+                        : 'text-adm-muted hover:text-adm-text'
+                    }`}
+                  >
+                    <Columns2 className="w-3.5 h-3.5" />
+                    Split
+                  </button>
+                  <button
+                    type="button"
                     aria-pressed={editorMode === 'preview'}
                     onClick={() => setEditorMode('preview')}
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-medium transition-colors ${
@@ -351,7 +509,10 @@ export function BlogForm({ initialData }: BlogFormProps) {
                   variant="outline"
                   size="sm"
                   aria-expanded={showAiWriter}
-                  onClick={() => setShowAiWriter((prev) => !prev)}
+                  onClick={() => {
+                    setAiWriterMounted(true)
+                    setShowAiWriter((prev) => !prev)
+                  }}
                 >
                   <Sparkles className="w-4 h-4 mr-2 text-adm-accent" />
                   {showAiWriter ? 'Hide AI Writer' : 'AI Writer'}
@@ -360,7 +521,7 @@ export function BlogForm({ initialData }: BlogFormProps) {
             </div>
 
             <div className="rounded-xl border border-adm-border overflow-hidden bg-adm-surface-2/40">
-              {editorMode === 'write' && (
+              {editorMode !== 'preview' && (
                 <div className="flex flex-wrap items-center gap-1 border-b border-adm-border bg-adm-surface px-2 py-1.5">
                   <button
                     type="button"
@@ -416,6 +577,27 @@ export function BlogForm({ initialData }: BlogFormProps) {
                   >
                     <Code className="w-4 h-4" />
                   </button>
+                  <button
+                    type="button"
+                    disabled={isUploadingInlineImage}
+                    onClick={() => inlineImgInputRef.current?.click()}
+                    aria-label="Upload and insert image"
+                    title="Upload and insert image"
+                    className="p-1.5 rounded-md text-adm-muted hover:text-adm-text hover:bg-adm-surface-2 transition-colors disabled:opacity-50"
+                  >
+                    {isUploadingInlineImage ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <ImagePlus className="w-4 h-4" />
+                    )}
+                  </button>
+                  <input
+                    ref={inlineImgInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+                    className="sr-only"
+                    onChange={handleInlineImageUpload}
+                  />
                 </div>
               )}
 
@@ -431,6 +613,31 @@ export function BlogForm({ initialData }: BlogFormProps) {
                   className="w-full bg-transparent px-4 py-3 font-mono text-sm leading-relaxed text-adm-text placeholder:text-adm-subtle focus:outline-none resize-y"
                   placeholder="# Introduction&#10;&#10;Write your post content here using Markdown..."
                 />
+              ) : editorMode === 'split' ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-adm-border">
+                  <textarea
+                    id="blog-content"
+                    {...contentRegister}
+                    ref={(el) => {
+                      contentRegister.ref(el)
+                      contentRef.current = el
+                    }}
+                    rows={16}
+                    className="w-full bg-transparent px-4 py-3 font-mono text-sm leading-relaxed text-adm-text placeholder:text-adm-subtle focus:outline-none resize-y"
+                    placeholder="# Introduction&#10;&#10;Write your post content here using Markdown..."
+                  />
+                  <div
+                    className={`min-h-[360px] max-h-[540px] overflow-y-auto custom-scrollbar p-5 prose prose-sm max-w-none text-adm-text ${
+                      preferences.mode === 'dark' ? 'prose-invert' : ''
+                    }`}
+                  >
+                    {contentVal.trim() ? (
+                      <ReactMarkdown remarkPlugins={[remarkGfm]}>{contentVal}</ReactMarkdown>
+                    ) : (
+                      <p className="text-adm-muted italic">Live Markdown preview appears here...</p>
+                    )}
+                  </div>
+                </div>
               ) : (
                 <div
                   className={`min-h-[340px] max-h-[540px] overflow-y-auto custom-scrollbar p-6 prose prose-sm sm:prose-base max-w-none text-adm-text ${
@@ -507,7 +714,7 @@ export function BlogForm({ initialData }: BlogFormProps) {
               prefix="blog"
               aspect="video"
               allowManualUrl
-              value={form.watch('cover_image_url') || ''}
+              value={coverImageVal}
               onChange={(url) => {
                 setAiCoverError(null)
                 form.setValue('cover_image_url', url, {
@@ -547,6 +754,24 @@ export function BlogForm({ initialData }: BlogFormProps) {
                 <option value="archived">Archived</option>
               </select>
             </div>
+
+            {statusVal === 'published' && (
+              <div className="space-y-1.5">
+                <label htmlFor="blog-published-at" className="adm-label flex items-center gap-1.5">
+                  <CalendarClock className="w-3.5 h-3.5 text-adm-accent" />
+                  Publish Date / Schedule
+                </label>
+                <input
+                  id="blog-published-at"
+                  type="datetime-local"
+                  {...form.register('published_at')}
+                  className="adm-input text-xs sm:text-sm"
+                />
+                <p className="adm-hint">
+                  Leave blank to publish immediately, or choose a future date to schedule publication.
+                </p>
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <label htmlFor="blog-author" className="adm-label">

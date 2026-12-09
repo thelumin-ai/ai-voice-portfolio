@@ -1,7 +1,7 @@
 import Link from "next/link";
-import Image from "next/image";
+import { SafeImage } from "@/components/SafeImage";
 import { CheckCircle2 } from "lucide-react";
-import { AboutContent } from "@/app/admin/(protected)/content/defaults";
+import type { AboutContent } from "@/lib/content/defaults";
 import { isSafeHttpUrl, sanitizeHref } from "@/lib/url";
 
 interface AboutProps {
@@ -26,7 +26,7 @@ function getRealProfileUrl(raw?: string | null): string {
 
 export default function About({
     profileImageUrl,
-    consultationLink = "https://www.upwork.com/services/product/development-it-abimbola-1889268991195383021",
+    consultationLink = "/#consultation",
     socialLinks,
     content,
 }: AboutProps) {
@@ -71,7 +71,7 @@ export default function About({
                             <div className="absolute -bottom-4 -right-4 w-24 h-24 border-b-2 border-r-2 border-blue-500/30 rounded-br-xl pointer-events-none" aria-hidden="true" />
 
                             <div className="aspect-[3/4] rounded-2xl overflow-hidden relative border border-black/10 dark:border-white/10 shadow-sm dark:shadow-none bg-gray-200 dark:bg-zinc-900 transition-colors duration-300 group">
-                                <Image
+                                <SafeImage
                                     src={safeProfileImage}
                                     alt={`${name} — AI Voice Automation Engineer`}
                                     fill

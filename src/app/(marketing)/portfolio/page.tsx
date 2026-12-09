@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import Portfolio from "@/components/home/Portfolio";
-import { getPublicPortfolioProjects } from "@/app/admin/(protected)/portfolio/actions";
-import { getSiteSettings } from "@/app/admin/(protected)/settings/actions";
-import { getSeoSettings } from "@/app/admin/(protected)/seo/actions";
+import {
+    getPublicPortfolioProjects,
+    getPublicSeoByPath,
+    getPublicSiteSettings,
+} from "@/lib/data/public";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { getSiteUrl } from "@/lib/seo/site";
 import { serializeJsonLd } from "@/lib/seo/jsonLd";
@@ -13,11 +15,10 @@ export const revalidate = 300;
 
 export async function generateMetadata() {
     try {
-        const { data: settings } = await getSeoSettings();
-        const seo = settings?.find((s: { page_path?: string }) => s.page_path === "/portfolio");
+        const seo = await getPublicSeoByPath("/portfolio");
         if (seo) {
             return buildPageMetadata({
-                title: seo.title || "Portfolio | Abimbola.AI — AI Voice Systems",
+                title: seo.title || "Portfolio — AI Voice Systems",
                 description:
                     seo.description ||
                     "Explore all AI voice architectures, live WebRTC demos, and automation systems built for industry-leading companies.",
@@ -31,7 +32,7 @@ export async function generateMetadata() {
     }
 
     return buildPageMetadata({
-        title: "Portfolio | Abimbola.AI — AI Voice Systems",
+        title: "Portfolio — AI Voice Systems",
         description:
             "Explore all AI voice architectures, live WebRTC demos, and automation systems built for industry-leading companies.",
         canonicalPath: "/portfolio",
@@ -40,8 +41,8 @@ export async function generateMetadata() {
 
 export default async function PortfolioPage() {
     const [projectsRaw, settingsRes] = await Promise.all([
-        getPublicPortfolioProjects(),
-        getSiteSettings(),
+        getPublicPortfolioProjects({ includeBody: true }),
+        getPublicSiteSettings(),
     ]);
 
     const initialProjects = (projectsRaw || []) as PortfolioProject[];

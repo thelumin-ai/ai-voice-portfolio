@@ -1,12 +1,12 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
 import Link from 'next/link'
-import { Activity, ChevronRight, ShieldCheck, X, Zap } from 'lucide-react'
+import { Activity, ArrowRight, ChevronRight, ShieldCheck, X, Zap } from 'lucide-react'
 import type { ClientVoiceAgentConfig } from '@/lib/voiceAgentUrl'
 import { PlaygroundIcon } from '@/components/PlaygroundIcon'
 import UniversalVoiceAgentEmbed from '@/components/UniversalVoiceAgentEmbed'
+import { trackEvent } from '@/lib/analytics'
 
 export interface PlaygroundAgentClientItem {
   id: string
@@ -24,6 +24,26 @@ interface PlaygroundClientProps {
   consultationLink: string
 }
 
+function matchAgentFromParam(
+  agents: PlaygroundAgentClientItem[],
+  rawParam: string | null
+): PlaygroundAgentClientItem | undefined {
+  if (!rawParam) return undefined
+  const q = rawParam.trim().toLowerCase()
+  if (!q) return undefined
+  return agents.find((a) => {
+    const slugName = a.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+    const slugCat = (a.category || '').toLowerCase().replace(/[^a-z0-9]+/g, '-')
+    return (
+      a.id.toLowerCase() === q ||
+      slugName === q ||
+      slugCat === q ||
+      slugName.includes(q) ||
+      slugCat.includes(q)
+    )
+  })
+}
+
 export function PlaygroundClient({
   initialAgents,
   vapiPublicKey,
@@ -33,10 +53,39 @@ export function PlaygroundClient({
   const [showConsultPopup, setShowConsultPopup] = useState(false)
   const [mobileDescExpanded, setMobileDescExpanded] = useState(false)
 
+  // Support deep-linking via `/playground?agent=real-estate` (or ID / category)
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        const params = new URLSearchParams(window.location.search)
+        const matched = matchAgentFromParam(initialAgents, params.get('agent'))
+        if (matched) {
+          setSelectedAgentId(matched.id)
+        }
+      } catch {
+        // ignore URL errors
+      }
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [initialAgents])
+
   const selectedAgent = useMemo(
     () => initialAgents.find((a) => a.id === selectedAgentId) || initialAgents[0],
     [initialAgents, selectedAgentId]
   )
+
+  const selectAgent = (id: string) => {
+    setSelectedAgentId(id)
+    setMobileDescExpanded(false)
+    setShowConsultPopup(false)
+    try {
+      const url = new URL(window.location.href)
+      url.searchParams.set('agent', id)
+      window.history.replaceState({}, '', url.toString())
+    } catch {
+      // ignore
+    }
+  }
 
   useEffect(() => {
     if (!showConsultPopup) return
@@ -91,10 +140,7 @@ export function PlaygroundClient({
           <select
             id="mobile-agent-select"
             value={selectedAgent?.id || ''}
-            onChange={(e) => {
-              setSelectedAgentId(e.target.value)
-              setMobileDescExpanded(false)
-            }}
+            onChange={(e) => selectAgent(e.target.value)}
             className="w-full min-h-[44px] truncate rounded-xl border border-black/15 dark:border-white/15 bg-gray-50 dark:bg-zinc-900 px-3.5 py-2.5 text-sm font-semibold text-gray-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
             {initialAgents.map((agent) => (
@@ -149,7 +195,7 @@ export function PlaygroundClient({
                       key={agent.id}
                       type="button"
                       aria-pressed={isActive}
-                      onClick={() => setSelectedAgentId(agent.id)}
+                      onClick={() => selectAgent(agent.id)}
                       className={`w-full flex items-center gap-3 p-3.5 rounded-xl transition-all border text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
                         isActive
                           ? 'bg-blue-50 dark:bg-blue-600/20 border-blue-500/60 text-blue-800 dark:text-white shadow-xs'
@@ -210,8 +256,8 @@ export function PlaygroundClient({
                   <span className="text-gray-600 dark:text-gray-400 flex items-center transition-colors duration-300">
                     <ShieldCheck className="w-3.5 h-3.5 mr-2 shrink-0" aria-hidden="true" /> Security
                   </span>
-                  <span className="text-black dark:text-white transition-colors duration-300">
-                    HIPAA / SOC2
+                  <span className="text-black dark:text-white text-xs font-medium transition-colors duration-300">
+                    TLS / HIPAA-Ready Architecture
                   </span>
                 </div>
               </div>
@@ -235,60 +281,63 @@ export function PlaygroundClient({
               />
             )}
 
-            <div className="mt-8 bg-blue-50 dark:bg-blue-900/15 border border-blue-500/25 rounded-xl p-6 text-center lg:hidden block transition-colors duration-300">
-              <p className="text-gray-700 dark:text-gray-300 mb-4 transition-colors duration-300">
-                Want this exact system deployed into your business?
-              </p>
+            {/* Always-visible Conversion CTA Card (Desktop + Mobile) */}
+            <div className="mt-6 max-w-2xl mx-auto bg-blue-50 dark:bg-blue-950/25 border border-blue-500/25 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors duration-300">
+              <div className="text-left">
+                <p className="font-bold text-gray-900 dark:text-white text-sm sm:text-base">
+                  Want this agent connected to your CRM &amp; phone lines?
+                </p>
+                <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-0.5">
+                  Custom scripts, instant lead callbacks, and live calendar booking in 1–3 weeks.
+                </p>
+              </div>
               <Link
                 href={consultationLink}
                 target={isExternalConsult ? '_blank' : undefined}
                 rel={isExternalConsult ? 'noopener noreferrer' : undefined}
-                className="inline-block bg-black dark:bg-white text-white dark:text-black hover:bg-gray-800 dark:hover:bg-gray-200 font-semibold px-6 py-2.5 rounded-lg text-sm transition-colors duration-300"
+                onClick={() => trackEvent('cta_clicked', 'playground_card')}
+                className="inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-2.5 rounded-xl text-sm shrink-0 transition-colors"
               >
-                Book a Consultation
+                Book Strategy Call
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </Link>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Post-Call Consult Popup (positioned above FloatingChatbot on mobile so zero overlap) */}
-      <AnimatePresence>
-        {showConsultPopup && (
-          <motion.div
-            initial={{ opacity: 0, y: 50 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 50 }}
-            className="fixed bottom-24 inset-x-4 sm:inset-x-auto sm:bottom-6 sm:left-6 bg-white dark:bg-zinc-900 border border-black/10 dark:border-white/10 shadow-2xl rounded-2xl p-6 sm:max-w-sm z-40 transition-colors duration-300"
-            role="dialog"
-            aria-label="Consultation invitation"
+      {/* Post-Call Consult Popup (CSS animated, zero framer-motion) */}
+      {showConsultPopup && (
+        <div
+          className="fixed bottom-24 inset-x-4 sm:inset-x-auto sm:bottom-6 sm:left-6 bg-white dark:bg-zinc-900 border border-black/10 dark:border-white/10 shadow-2xl rounded-2xl p-6 sm:max-w-sm z-40 transition-all duration-300"
+          role="dialog"
+          aria-label="Consultation invitation"
+        >
+          <button
+            type="button"
+            onClick={() => setShowConsultPopup(false)}
+            aria-label="Close consultation popup"
+            className="absolute top-3 right-3 p-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
           >
-            <button
-              type="button"
-              onClick={() => setShowConsultPopup(false)}
-              aria-label="Close consultation popup"
-              className="absolute top-3 right-3 p-2 min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
-            >
-              <X className="w-4 h-4" aria-hidden="true" />
-            </button>
-            <h3 className="text-xl font-bold text-black dark:text-white mb-2 pr-8 transition-colors duration-300">
-              Impressed by the Demo?
-            </h3>
-            <p className="text-gray-600 dark:text-gray-400 text-sm mb-6 transition-colors duration-300">
-              Let&apos;s integrate an AI voice agent like this directly into your phone lines and
-              CRM.
-            </p>
-            <Link
-              href={consultationLink}
-              target={isExternalConsult ? '_blank' : undefined}
-              rel={isExternalConsult ? 'noopener noreferrer' : undefined}
-              className="block w-full text-center bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg transition-colors"
-            >
-              Book Consultation
-            </Link>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+          <h3 className="text-xl font-bold text-black dark:text-white mb-2 pr-8 transition-colors duration-300">
+            Impressed by the Demo?
+          </h3>
+          <p className="text-gray-600 dark:text-gray-400 text-sm mb-6 transition-colors duration-300">
+            Let&apos;s integrate an AI voice agent like this directly into your phone lines and CRM.
+          </p>
+          <Link
+            href={consultationLink}
+            target={isExternalConsult ? '_blank' : undefined}
+            rel={isExternalConsult ? 'noopener noreferrer' : undefined}
+            onClick={() => trackEvent('cta_clicked', 'playground_post_call_popup')}
+            className="block w-full text-center bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg transition-colors"
+          >
+            Book Consultation
+          </Link>
+        </div>
+      )}
     </div>
   )
 }

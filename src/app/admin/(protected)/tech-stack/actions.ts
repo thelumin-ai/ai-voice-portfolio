@@ -1,32 +1,12 @@
 'use server'
 
-import { createPublicClient } from '@/lib/supabase/public'
 import { techStackSchema, TechStackFormValues } from '@/lib/validations/techStack'
-import { reorderItemsSchema } from '@/lib/validations/reorder'
 import { requireAdmin } from '@/lib/auth/admin'
 import { deleteStorageFileByUrl } from '@/lib/storage'
+import { reorderAdminTableItems } from '@/lib/server/reorder'
+import { CACHE_TAGS, invalidatePublicTags } from '@/lib/data/cacheTags'
+import { DEFAULT_TECH_STACK_SEED } from '@/lib/content/defaults'
 import { revalidatePath } from 'next/cache'
-
-export async function getPublishedTechStack() {
-  try {
-    const supabase = createPublicClient()
-    const { data, error } = await supabase
-      .from('tech_stack')
-      .select('*')
-      .eq('status', 'published')
-      .order('display_order', { ascending: true })
-
-    if (error) {
-      console.error('Error fetching published tech stack:', error)
-      return { error: 'Failed to fetch tech stack' }
-    }
-
-    return { data }
-  } catch (error) {
-    console.error('Error fetching published tech stack:', error)
-    return { error: 'Failed to fetch tech stack' }
-  }
-}
 
 export async function getTechStack() {
   const auth = await requireAdmin()
@@ -41,7 +21,7 @@ export async function getTechStack() {
 
   if (error) {
     console.error('Error fetching tech stack:', error)
-    return { error: error.message || 'Failed to fetch tech stack' }
+    return { error: 'Failed to fetch tech stack' }
   }
 
   return { data }
@@ -61,7 +41,7 @@ export async function getTechItem(id: string) {
 
   if (error) {
     console.error('Error fetching tech item:', error)
-    return { error: error.message || 'Failed to fetch tech item' }
+    return { error: 'Failed to fetch tech item' }
   }
 
   return { data }
@@ -80,23 +60,22 @@ export async function createTechItem(data: TechStackFormValues) {
 
   const validatedData = parsed.data
 
-  const { error } = await auth.supabase
-    .from('tech_stack')
-    .insert([
-      {
-        name: validatedData.name,
-        category: validatedData.category,
-        icon_url: validatedData.icon_url,
-        status: validatedData.status,
-        display_order: validatedData.display_order,
-      },
-    ])
+  const { error } = await auth.supabase.from('tech_stack').insert([
+    {
+      name: validatedData.name,
+      category: validatedData.category,
+      icon_url: validatedData.icon_url,
+      status: validatedData.status,
+      display_order: validatedData.display_order,
+    },
+  ])
 
   if (error) {
     console.error('Error creating tech item:', error)
-    return { error: error.message }
+    return { error: 'Failed to create tech item' }
   }
 
+  invalidatePublicTags(CACHE_TAGS.techStack)
   revalidatePath('/admin/tech-stack')
   revalidatePath('/')
   return { success: true }
@@ -134,13 +113,14 @@ export async function updateTechItem(id: string, data: TechStackFormValues) {
 
   if (error) {
     console.error('Error updating tech item:', error)
-    return { error: error.message }
+    return { error: 'Failed to update tech item' }
   }
 
   if (current?.icon_url && current.icon_url !== (validatedData.icon_url || '')) {
     await deleteStorageFileByUrl(auth.supabase, current.icon_url)
   }
 
+  invalidatePublicTags(CACHE_TAGS.techStack)
   revalidatePath('/admin/tech-stack')
   revalidatePath('/')
   return { success: true }
@@ -158,52 +138,88 @@ export async function deleteTechItem(id: string) {
     .eq('id', id)
     .maybeSingle()
 
-  const { error } = await auth.supabase
-    .from('tech_stack')
-    .delete()
-    .eq('id', id)
-
+  const { error } = await auth.supabase.from('tech_stack').delete().eq('id', id)
   if (error) {
     console.error('Error deleting tech item:', error)
-    return { error: error.message }
+    return { error: 'Failed to delete tech item' }
   }
 
   if (current?.icon_url) {
     await deleteStorageFileByUrl(auth.supabase, current.icon_url)
   }
 
+  invalidatePublicTags(CACHE_TAGS.techStack)
   revalidatePath('/admin/tech-stack')
   revalidatePath('/')
   return { success: true }
 }
 
 export async function updateTechStackOrder(items: { id: string; display_order: number }[]) {
+  return reorderAdminTableItems({
+    table: 'tech_stack',
+    items,
+    revalidatePaths: ['/admin/tech-stack', '/'],
+    tags: [CACHE_TAGS.techStack],
+  })
+}
+
+export async function seedDefaultTechStack() {
   const auth = await requireAdmin()
   if (auth.error || !auth.supabase) {
     return { error: 'Unauthorized' }
   }
 
-  const parsed = reorderItemsSchema.safeParse(items)
-  if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message || 'Invalid reorder payload' }
+  const { data: existingRows, error: fetchError } = await auth.supabase
+    .from('tech_stack')
+    .select('id, name, category, display_order')
+
+  if (fetchError) {
+    return { error: 'Failed to read existing tech stack items' }
   }
 
-  const results = await Promise.all(
-    parsed.data.map((item) =>
-      auth.supabase!
-        .from('tech_stack')
-        .update({ display_order: item.display_order })
-        .eq('id', item.id)
-    )
+  const existingKeys = new Set(
+    (existingRows || [])
+      .map((r) => {
+        const cat = typeof r.category === 'string' ? r.category.trim().toLowerCase() : ''
+        const name = typeof r.name === 'string' ? r.name.trim().toLowerCase() : ''
+        return `${cat}::${name}`
+      })
+      .filter((k) => k !== '::')
+  )
+  const maxOrder = (existingRows || []).reduce(
+    (max, r) =>
+      typeof r.display_order === 'number' && r.display_order > max ? r.display_order : max,
+    -1
   )
 
-  const failed = results.find((r) => r.error)
-  if (failed?.error) {
-    console.error('Error updating order:', failed.error)
-    return { error: failed.error.message || 'Failed to update order' }
+  const missingDefaults = DEFAULT_TECH_STACK_SEED.filter(
+    (item) =>
+      !existingKeys.has(
+        `${item.category.trim().toLowerCase()}::${item.name.trim().toLowerCase()}`
+      )
+  ).map((item, idx) => ({
+    name: item.name,
+    category: item.category,
+    icon_url: item.icon_url,
+    status: item.status,
+    display_order: maxOrder + 1 + idx,
+  }))
+
+  if (missingDefaults.length === 0) {
+    return { success: true, added: 0 }
   }
 
+  const { error: insertError } = await auth.supabase
+    .from('tech_stack')
+    .insert(missingDefaults)
+
+  if (insertError) {
+    console.error('Error seeding tech stack:', insertError)
+    return { error: 'Failed to import default tech stack tools' }
+  }
+
+  invalidatePublicTags(CACHE_TAGS.techStack)
   revalidatePath('/admin/tech-stack')
   revalidatePath('/')
-  return { success: true }
+  return { success: true, added: missingDefaults.length }
 }

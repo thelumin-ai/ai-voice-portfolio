@@ -1,37 +1,18 @@
-import Image from "next/image";
+import { SafeImage } from "@/components/SafeImage";
 import { DynamicLucideIcon } from "@/components/DynamicLucideIcon";
 import { isSafeHttpUrl } from "@/lib/url";
+import { DEFAULT_PROCESS_STEPS_SEED } from "@/lib/content/defaults";
 import type { ProcessStepRecord } from "@/lib/types";
 
 const DEFAULT_ICONS = ["MessageSquare", "Headphones", "Cpu", "Zap", "Rocket"];
 
-const defaultSteps: ProcessStepRecord[] = [
-    {
-        title: "Consultation & Strategy",
-        description: "We analyze your current sales process, identify bottlenecks, and map out where AI voice agents will have the biggest ROI.",
-        icon_url: "MessageSquare",
-    },
-    {
-        title: "Conversation Design",
-        description: "Crafting the perfect script, objection handling protocols, and dynamic variable routing so the AI sounds human and persuasive.",
-        icon_url: "Headphones",
-    },
-    {
-        title: "Voice Agent Development",
-        description: "Building the core intelligence using LLMs, text-to-speech engines, and connecting it to our ultra-low latency WebRTC infrastructure.",
-        icon_url: "Cpu",
-    },
-    {
-        title: "Testing & Optimization",
-        description: "Rigorous stress testing with hundreds of simulated calls to ensure flawless performance and zero hallucinations.",
-        icon_url: "Zap",
-    },
-    {
-        title: "Deployment & Automation",
-        description: "Connecting the agent to your CRM, calendar, and phone lines. The system goes live and starts handling calls automatically.",
-        icon_url: "Rocket",
-    },
-];
+const defaultSteps: ProcessStepRecord[] = DEFAULT_PROCESS_STEPS_SEED.map((s) => ({
+    title: s.title,
+    description: s.description,
+    icon_url: s.icon_url,
+    status: s.status,
+    display_order: s.display_order,
+}));
 
 function isSafeImageSrc(val?: string | null): boolean {
     if (!val) return false;
@@ -97,7 +78,7 @@ export default function HowItWorks({ initialSteps }: { initialSteps?: ProcessSte
                                         <div className="flex items-center mb-6">
                                             <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-900/20 flex items-center justify-center text-blue-700 dark:text-blue-400 group-hover:bg-blue-600 group-hover:text-white transition-all duration-300 mr-4 shrink-0 overflow-hidden">
                                                 {hasImageIcon ? (
-                                                    <Image
+                                                    <SafeImage
                                                         src={step.icon_url!.trim()}
                                                         alt=""
                                                         width={24}

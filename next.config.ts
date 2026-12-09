@@ -26,9 +26,18 @@ if (process.env.NODE_ENV !== "production") {
   remotePatterns.push({ protocol: "http", hostname: "localhost" });
 }
 
-const baseCspDirectives = [
+const supabaseConnectOrigins = [
+  "https://*.supabase.co",
+  "wss://*.supabase.co",
+  ...(supabaseHost && !supabaseHost.endsWith(".supabase.co")
+    ? [`https://${supabaseHost}`, `wss://${supabaseHost}`]
+    : []),
+].join(" ");
+
+const publicCsp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.daily.co",
+  // Keep Daily.co for Vapi WebRTC; no 'unsafe-eval'
+  "script-src 'self' 'unsafe-inline' https://*.daily.co https://challenges.cloudflare.com",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "media-src 'self' blob: https:",
@@ -36,14 +45,29 @@ const baseCspDirectives = [
   "connect-src 'self' https: wss:",
   "worker-src 'self' blob:",
   "frame-src 'self' https:",
+  "frame-ancestors 'self'",
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",
   "upgrade-insecure-requests",
-];
+].join("; ");
 
-const publicCsp = [...baseCspDirectives, "frame-ancestors 'self'"].join("; ");
-const adminCsp = [...baseCspDirectives, "frame-ancestors 'none'"].join("; ");
+const adminCsp = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' blob: https:",
+  "font-src 'self' data:",
+  `connect-src 'self' ${supabaseConnectOrigins}`,
+  "worker-src 'self' blob:",
+  "frame-src 'self'",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+  "upgrade-insecure-requests",
+].join("; ");
 
 const nextConfig: NextConfig = {
   turbopack: {
@@ -52,8 +76,6 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: [
       "lucide-react",
-      "framer-motion",
-      "date-fns",
       "@radix-ui/react-dialog",
     ],
   },
@@ -76,7 +98,7 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Permissions-Policy",
-            value: 'camera=(), geolocation=(), microphone=(self "https://agent.retellai.com")',
+            value: 'camera=(), geolocation=(), microphone=(self "https://agent.retellai.com" "https://elevenlabs.io" "https://*.daily.co")',
           },
           {
             key: "Content-Security-Policy",
@@ -85,9 +107,41 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // Allow custom third-party voice iframe embeds to request mic on interactive demo routes
+        source: "/playground",
+        headers: [
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), geolocation=(), microphone=*",
+          },
+        ],
+      },
+      {
+        source: "/portfolio/:path*",
+        headers: [
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), geolocation=(), microphone=*",
+          },
+        ],
+      },
+      {
+        source: "/use-cases/:path*",
+        headers: [
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), geolocation=(), microphone=*",
+          },
+        ],
+      },
+      {
         source: "/admin/:path*",
         headers: [
           { key: "X-Frame-Options", value: "DENY" },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), geolocation=(), microphone=()",
+          },
           { key: "Content-Security-Policy", value: adminCsp },
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
         ],

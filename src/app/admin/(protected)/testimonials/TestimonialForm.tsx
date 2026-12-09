@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
 import { Star } from 'lucide-react'
@@ -43,7 +43,8 @@ export function TestimonialForm({ initialData }: TestimonialFormProps) {
     },
   })
 
-  const currentRating = form.watch('rating') ?? 5
+  const currentRating = useWatch({ control: form.control, name: 'rating' }) ?? 5
+  const watchedImageUrl = useWatch({ control: form.control, name: 'image_url' }) || ''
 
   const onSubmit = async (values: TestimonialFormValues) => {
     setIsSubmitting(true)
@@ -207,7 +208,7 @@ export function TestimonialForm({ initialData }: TestimonialFormProps) {
               aspect="avatar"
               allowManualUrl
               placeholderUrl="https://images.unsplash.com/..."
-              value={form.watch('image_url') || ''}
+              value={watchedImageUrl}
               onChange={(url) =>
                 form.setValue('image_url', url, { shouldValidate: true, shouldDirty: true })
               }

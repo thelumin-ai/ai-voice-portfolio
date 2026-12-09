@@ -1,5 +1,5 @@
 import React from "react";
-import { ProblemContent } from "@/app/admin/(protected)/content/defaults";
+import type { ProblemContent } from "@/lib/content/defaults";
 
 interface ProblemProps {
     content?: ProblemContent;

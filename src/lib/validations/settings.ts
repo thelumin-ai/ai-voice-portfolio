@@ -2,8 +2,8 @@ import { z } from 'zod'
 import { optionalHttpUrlSchema } from './url.ts'
 
 export const settingsSchema = z.object({
-  contact_email: z.string().email('Invalid email address').optional().or(z.literal('')),
-  footer_text: z.string().optional(),
+  contact_email: z.string().trim().email('Invalid email address').max(254).optional().or(z.literal('')),
+  footer_text: z.string().trim().max(300).optional(),
   admin_brand_name: z
     .string()
     .trim()
@@ -23,17 +23,17 @@ export const settingsSchema = z.object({
     github: optionalHttpUrlSchema,
   }),
   profile_image_url: optionalHttpUrlSchema,
-  consultation_provider: z.enum(['upwork', 'fiverr', 'calendly']).optional(),
+  consultation_provider: z.enum(['internal', 'upwork', 'fiverr', 'calendly']).optional(),
   consultation_link_upwork: optionalHttpUrlSchema,
   consultation_link_fiverr: optionalHttpUrlSchema,
   consultation_link_calendly: optionalHttpUrlSchema,
-  openai_api_key: z.string().optional().or(z.literal('')),
-  anthropic_api_key: z.string().optional().or(z.literal('')),
-  gemini_api_key: z.string().optional().or(z.literal('')),
-  openrouter_api_key: z.string().optional().or(z.literal('')),
-  vapi_public_key: z.string().optional().or(z.literal('')),
-  retell_api_key: z.string().optional().or(z.literal('')),
-  elevenlabs_api_key: z.string().optional().or(z.literal('')),
+  openai_api_key: z.string().max(512).optional().or(z.literal('')),
+  anthropic_api_key: z.string().max(512).optional().or(z.literal('')),
+  gemini_api_key: z.string().max(512).optional().or(z.literal('')),
+  openrouter_api_key: z.string().max(512).optional().or(z.literal('')),
+  vapi_public_key: z.string().max(512).optional().or(z.literal('')),
+  retell_api_key: z.string().max(512).optional().or(z.literal('')),
+  elevenlabs_api_key: z.string().max(512).optional().or(z.literal('')),
 })
 
 export type SettingsFormValues = z.infer<typeof settingsSchema>

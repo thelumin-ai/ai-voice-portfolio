@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
 import { techStackSchema, TechStackFormValues } from '@/lib/validations/techStack'
@@ -51,6 +51,9 @@ export function TechStackForm({ initialData }: TechStackFormProps) {
       display_order: typeof initialData?.display_order === 'number' ? initialData.display_order : 0,
     },
   })
+
+  const watchedCategory = useWatch({ control: form.control, name: 'category' }) || ''
+  const watchedIconUrl = useWatch({ control: form.control, name: 'icon_url' }) || ''
 
   const onSubmit = async (values: TechStackFormValues) => {
     setIsSubmitting(true)
@@ -112,7 +115,7 @@ export function TechStackForm({ initialData }: TechStackFormProps) {
                 <select
                   id="tech-category"
                   className="adm-input"
-                  value={form.watch('category') || ''}
+                  value={watchedCategory}
                   onChange={(e) => {
                     if (e.target.value === 'Other') {
                       setIsOtherCategory(true)
@@ -184,7 +187,7 @@ export function TechStackForm({ initialData }: TechStackFormProps) {
               prefix="icon"
               aspect="square"
               allowManualUrl
-              value={form.watch('icon_url') || ''}
+              value={watchedIconUrl}
               onChange={(url) =>
                 form.setValue('icon_url', url, { shouldValidate: true, shouldDirty: true })
               }

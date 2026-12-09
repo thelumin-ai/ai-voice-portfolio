@@ -11,6 +11,7 @@ export interface PortfolioMediaFile {
 
 export interface PortfolioProject {
   id?: string
+  slug?: string | null
   title: string
   industry_tag?: string
   short_description: string
@@ -20,13 +21,17 @@ export interface PortfolioProject {
   media_files?: PortfolioMediaFile[]
   project_type?: 'webrtc' | 'audio' | 'video' | 'iframe' | string
   media_url?: string | null
+  /** Write-only on admin forms; never hydrated back from DB for security. */
   api_key?: string | null
+  /** True when a per-project secret API key is already saved in DB. */
+  has_api_key?: boolean
   cover_image_url?: string | null
-  voice_platform?: 'vapi' | 'retell' | string | null
+  voice_platform?: 'vapi' | 'retell' | 'elevenlabs' | string | null
   status?: 'published' | 'draft' | 'archived' | string
   is_featured?: boolean
   display_order?: number
   created_at?: string
+  updated_at?: string | null
   color?: string
   borderClass?: string
 }
@@ -41,6 +46,7 @@ export interface BlogPostRecord {
   author?: string
   status?: string
   created_at?: string
+  updated_at?: string | null
   published_at?: string | null
 }
 
@@ -66,9 +72,11 @@ export interface UseCaseRecord {
   results?: UseCaseResultItem[]
   cover_image_url?: string | null
   icon_name?: string | null
+  voice_agent_url?: string | null
   status?: string
   display_order?: number
   created_at?: string
+  updated_at?: string | null
 }
 
 export interface TestimonialRecord {
@@ -114,6 +122,69 @@ export interface ProcessStepRecord {
   display_order?: number
 }
 
+export interface PlaygroundAppRecord {
+  id?: string
+  title: string
+  description?: string | null
+  embed_url?: string | null
+  icon_name?: string | null
+  status?: string
+  display_order?: number
+  created_at?: string
+}
+
+export interface SeoSettingRecord {
+  id?: string
+  page_path: string
+  title: string
+  description?: string | null
+  keywords?: string | null
+  og_image_url?: string | null
+  updated_at?: string | null
+}
+
+export interface LeadRecord {
+  id: string
+  name?: string | null
+  email?: string | null
+  phone?: string | null
+  company?: string | null
+  message?: string | null
+  status?: 'new' | 'contacted' | 'closed' | string | null
+  source?: string | null
+  estimated_value?: number | null
+  notes?: string | null
+  next_follow_up_at?: string | null
+  metadata?: Record<string, unknown> | null
+  created_at?: string | null
+}
+
+export interface WebhookConfig {
+  id: string
+  name: string
+  url: string
+  event: 'lead_created' | 'estimate_requested' | 'all'
+  is_active: boolean
+  /** Optional per-webhook HMAC signing secret (write-only in UI). */
+  secret?: string
+  has_secret?: boolean
+  created_at: string
+}
+
+export interface WebhookDeliveryRecord {
+  id: string
+  webhook_id: string
+  webhook_name: string
+  event: string
+  target_url: string
+  status_code?: number | null
+  ok: boolean
+  attempts: number
+  duration_ms?: number | null
+  error_message?: string | null
+  created_at: string
+}
+
 export interface AdminBranding {
   brandName: string
   brandSubtitle: string
@@ -132,7 +203,7 @@ export interface SiteSettingsRecord {
     github?: string
   }
   profile_image_url?: string
-  consultation_provider?: 'upwork' | 'fiverr' | 'calendly' | string
+  consultation_provider?: 'internal' | 'upwork' | 'fiverr' | 'calendly' | string
   consultation_link_upwork?: string
   consultation_link_fiverr?: string
   consultation_link_calendly?: string
@@ -151,6 +222,8 @@ export interface DashboardRecentLead {
   email: string
   company?: string | null
   status?: string | null
+  source?: string | null
+  estimated_value?: number | null
   created_at: string
 }
 

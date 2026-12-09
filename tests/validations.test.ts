@@ -7,6 +7,17 @@ import { settingsSchema } from '../src/lib/validations/settings.ts'
 import { processStepSchema } from '../src/lib/validations/processStep.ts'
 import { useCaseSchema } from '../src/lib/validations/useCase.ts'
 import { serviceSchema } from '../src/lib/validations/service.ts'
+import { seoSchema } from '../src/lib/validations/seo.ts'
+import { techStackSchema } from '../src/lib/validations/techStack.ts'
+import { testimonialSchema } from '../src/lib/validations/testimonial.ts'
+import { reorderItemsSchema } from '../src/lib/validations/reorder.ts'
+import { playgroundAppSchema } from '../src/lib/validations/playground.ts'
+import {
+  DEFAULT_PROCESS_STEPS_SEED,
+  DEFAULT_SERVICES_SEED,
+  DEFAULT_TECH_STACK_SEED,
+  DEFAULT_TESTIMONIALS_SEED,
+} from '../src/lib/content/defaults.ts'
 
 test('portfolioSchema requires cover image and enforces 2,500-character description limit', () => {
   const basePortfolio = {
@@ -188,4 +199,148 @@ test('serviceSchema accepts relative use-case routes and https URLs while blocki
     serviceSchema.safeParse({ ...baseService, link: 'javascript:alert(1)' }).success,
     false
   )
+})
+
+test('seoSchema requires leading-slash page_path and rejects protocol-relative or unsafe paths', () => {
+  assert.equal(
+    seoSchema.safeParse({
+      page_path: '/portfolio',
+      title: 'Portfolio | Abimbola.AI',
+      description: 'AI voice automation case studies and live demos.',
+      og_image_url: 'https://example.com/og.png',
+    }).success,
+    true
+  )
+
+  assert.equal(
+    seoSchema.safeParse({
+      page_path: '//evil.com/phish',
+      title: 'Bad',
+      description: 'Bad path',
+    }).success,
+    false
+  )
+
+  assert.equal(
+    seoSchema.safeParse({
+      page_path: 'no-leading-slash',
+      title: 'Bad',
+      description: 'Bad path',
+    }).success,
+    false
+  )
+})
+
+test('techStackSchema, testimonialSchema, playgroundAppSchema, and reorderItemsSchema enforce strict inputs', () => {
+  assert.equal(
+    techStackSchema.safeParse({
+      name: '   ',
+      category: 'Voice',
+      status: 'published',
+      display_order: 0,
+    }).success,
+    false
+  )
+  assert.equal(
+    techStackSchema.safeParse({
+      name: 'Vapi.ai',
+      category: 'Voice & Chat Infrastructure',
+      icon_url: 'https://example.com/vapi.png',
+      status: 'published',
+      display_order: 0,
+    }).success,
+    true
+  )
+
+  assert.equal(
+    testimonialSchema.safeParse({
+      client_name: 'Sarah Jenkins',
+      content: 'Booked 3x more meetings in week one.',
+      rating: 5,
+      status: 'published',
+      display_order: 0,
+    }).success,
+    true
+  )
+  assert.equal(
+    testimonialSchema.safeParse({
+      client_name: 'Sarah Jenkins',
+      content: 'Out of range rating',
+      rating: 6,
+      status: 'published',
+      display_order: 0,
+    }).success,
+    false
+  )
+
+  assert.equal(
+    playgroundAppSchema.safeParse({
+      title: 'Real Estate Caller',
+      description: 'Live voice qualification',
+      category: 'Real Estate',
+      embed_url: 'https://agent.retellai.com/orb/agent_123',
+      status: 'published',
+      display_order: 0,
+    }).success,
+    true
+  )
+  assert.equal(
+    playgroundAppSchema.safeParse({
+      title: 'XSS Embed',
+      description: 'Bad',
+      category: 'Test',
+      embed_url: 'javascript:alert(1)',
+      status: 'published',
+      display_order: 0,
+    }).success,
+    false
+  )
+
+  assert.equal(
+    reorderItemsSchema.safeParse([
+      { id: '11111111-1111-4111-8111-111111111111', display_order: 0 },
+      { id: '22222222-2222-4222-8222-222222222222', display_order: 1 },
+    ]).success,
+    true
+  )
+  assert.equal(
+    reorderItemsSchema.safeParse([{ id: 'not-a-uuid', display_order: 0 }]).success,
+    false
+  )
+})
+
+test('settingsSchema accepts internal consultation_provider alongside external providers', () => {
+  assert.equal(
+    settingsSchema.safeParse({
+      consultation_provider: 'internal',
+      social_links: { twitter: '', linkedin: '', github: '' },
+    }).success,
+    true
+  )
+})
+
+test('canonical website defaults for services, process steps, tech stack, and testimonials pass Zod validation', () => {
+  assert.equal(DEFAULT_SERVICES_SEED.length, 7)
+  for (const item of DEFAULT_SERVICES_SEED) {
+    assert.equal(serviceSchema.safeParse(item).success, true, `invalid service default: ${item.title}`)
+  }
+
+  assert.equal(DEFAULT_PROCESS_STEPS_SEED.length, 5)
+  for (const item of DEFAULT_PROCESS_STEPS_SEED) {
+    assert.equal(processStepSchema.safeParse(item).success, true, `invalid step default: ${item.title}`)
+  }
+
+  assert.equal(DEFAULT_TECH_STACK_SEED.length, 20)
+  for (const item of DEFAULT_TECH_STACK_SEED) {
+    assert.equal(techStackSchema.safeParse(item).success, true, `invalid tech default: ${item.name}`)
+  }
+
+  assert.equal(DEFAULT_TESTIMONIALS_SEED.length, 6)
+  for (const item of DEFAULT_TESTIMONIALS_SEED) {
+    assert.equal(
+      testimonialSchema.safeParse(item).success,
+      true,
+      `invalid testimonial default: ${item.client_name}`
+    )
+  }
 })

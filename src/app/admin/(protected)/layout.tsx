@@ -1,7 +1,8 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
-import { isAdminUser } from '@/lib/auth/admin'
-import { getSiteSettings } from './settings/actions'
+import { hasAdminJwtRole, isAdminUser } from '@/lib/auth/admin'
+import { createServerSupabaseAdminClient } from '@/lib/server/secrets'
+import { getPublicSiteSettings } from '@/lib/data/public'
 import type { AdminBranding } from '@/lib/types'
 import { AdminShell } from './AdminShell'
 
@@ -22,6 +23,10 @@ export default async function AdminLayout({
     redirect('/admin/login')
   }
 
+  const hasJwtAdminRole = hasAdminJwtRole(user)
+  const hasServiceRole = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim())
+  const adminDb = hasServiceRole ? createServerSupabaseAdminClient() : supabase
+
   let branding: AdminBranding = {
     brandName: 'Admin Panel',
     brandSubtitle: 'Dashboard Console',
@@ -32,8 +37,8 @@ export default async function AdminLayout({
 
   try {
     const [{ data: settings }, leadsCountRes] = await Promise.all([
-      getSiteSettings(),
-      supabase
+      getPublicSiteSettings(),
+      adminDb
         .from('leads')
         .select('id', { count: 'exact', head: true })
         .eq('status', 'new'),
@@ -53,7 +58,13 @@ export default async function AdminLayout({
   }
 
   return (
-    <AdminShell userEmail={user?.email || ''} branding={branding} newLeadsCount={newLeadsCount}>
+    <AdminShell
+      userEmail={user?.email || ''}
+      branding={branding}
+      newLeadsCount={newLeadsCount}
+      missingJwtAdminRole={!hasJwtAdminRole}
+      hasServiceRole={hasServiceRole}
+    >
       {children}
     </AdminShell>
   )

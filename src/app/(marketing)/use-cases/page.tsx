@@ -1,12 +1,12 @@
 import {
-  getHiddenUseCaseSlugs,
-  getPublishedUseCases,
-} from '@/app/admin/(protected)/use-cases/actions'
-import { getSeoSettings } from '@/app/admin/(protected)/seo/actions'
+  getPublicHiddenUseCaseSlugs,
+  getPublicPublishedUseCases,
+  getPublicSeoByPath,
+} from '@/lib/data/public'
 import Link from 'next/link'
-import Image from 'next/image'
 import { ArrowRight, ChevronRight } from 'lucide-react'
 import { DynamicLucideIcon } from '@/components/DynamicLucideIcon'
+import { SafeImage } from '@/components/SafeImage'
 import { mergePublishedUseCases } from '@/lib/useCasesData'
 import { isSafeHttpUrl } from '@/lib/url'
 import { buildPageMetadata } from '@/lib/seo/metadata'
@@ -17,11 +17,10 @@ export const revalidate = 300
 
 export async function generateMetadata() {
   try {
-    const { data: settings } = await getSeoSettings()
-    const seo = settings?.find((s: { page_path?: string }) => s.page_path === '/use-cases')
+    const seo = await getPublicSeoByPath('/use-cases')
     if (seo) {
       return buildPageMetadata({
-        title: seo.title || 'AI Voice Agent Use Cases & Industry Deployments | Abimbola.AI',
+        title: seo.title || 'AI Voice Agent Use Cases & Industry Deployments',
         description:
           seo.description ||
           'Explore dedicated AI voice agent architectures across Real Estate, Solar, Home Services, Consulting, Finance, Support, Sales, IVR 2.0, and CRM Sync.',
@@ -35,7 +34,7 @@ export async function generateMetadata() {
   }
 
   return buildPageMetadata({
-    title: 'AI Voice Agent Use Cases & Industry Deployments | Abimbola.AI',
+    title: 'AI Voice Agent Use Cases & Industry Deployments',
     description:
       'Explore dedicated AI voice agent architectures across Real Estate, Solar, Home Services, Consulting, Finance, Support, Sales, IVR 2.0, and CRM Sync.',
     canonicalPath: '/use-cases',
@@ -44,8 +43,8 @@ export async function generateMetadata() {
 
 export default async function UseCasesIndexPage() {
   const [useCasesRes, hiddenSlugs] = await Promise.all([
-    getPublishedUseCases().catch(() => ({ data: null })),
-    getHiddenUseCaseSlugs().catch(() => new Set<string>()),
+    getPublicPublishedUseCases().catch(() => ({ data: null })),
+    getPublicHiddenUseCaseSlugs().catch(() => new Set<string>()),
   ])
 
   const useCases = mergePublishedUseCases(useCasesRes?.data ?? null, hiddenSlugs)
@@ -123,7 +122,7 @@ export default async function UseCasesIndexPage() {
                 className="group rounded-3xl border border-black/10 dark:border-white/10 bg-gray-50/70 dark:bg-zinc-950 overflow-hidden flex flex-col hover:border-blue-500/50 hover:shadow-2xl transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
               >
                 <div className="relative h-52 w-full overflow-hidden bg-zinc-900">
-                  <Image
+                  <SafeImage
                     src={coverUrl}
                     alt={useCase.name}
                     fill

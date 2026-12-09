@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useForm, useFieldArray } from 'react-hook-form'
+import { useForm, useFieldArray, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
 import { Plus, Trash2 } from 'lucide-react'
@@ -38,8 +38,6 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
     Array.isArray(initialData?.features) && initialData.features.length > 0
       ? initialData.features
       : ['']
-  const [features, setFeatures] = useState<string[]>(initialFeatures)
-  const [featuresDirty, setFeaturesDirty] = useState(false)
 
   const normalizedStatus =
     initialData?.status === 'draft' || initialData?.status === 'archived'
@@ -65,6 +63,7 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
           : [{ stat: '', label: '' }],
       cover_image_url: initialData?.cover_image_url ?? '',
       icon_name: initialData?.icon_name ?? 'Briefcase',
+      voice_agent_url: initialData?.voice_agent_url ?? '',
       status: normalizedStatus,
       display_order: typeof initialData?.display_order === 'number' ? initialData.display_order : 0,
     },
@@ -80,7 +79,11 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
     name: 'results',
   })
 
-  const currentSlug = form.watch('industry_slug') || ''
+  const currentSlug = useWatch({ control: form.control, name: 'industry_slug' }) || ''
+  const watchedFeatures = useWatch({ control: form.control, name: 'features' })
+  const features = Array.isArray(watchedFeatures) ? watchedFeatures : ['']
+  const currentIconName = useWatch({ control: form.control, name: 'icon_name' }) || 'Briefcase'
+  const currentCoverUrl = useWatch({ control: form.control, name: 'cover_image_url' }) || ''
 
   const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value
@@ -99,7 +102,7 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
 
     const payload: UseCaseFormValues = {
       ...values,
-      features: features.filter((f) => f.trim() !== ''),
+      features: (values.features || []).map((f) => f.trim()).filter(Boolean),
     }
 
     try {
@@ -219,12 +222,30 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
 
           <AdminIconPicker
             label="Industry Icon"
-            value={form.watch('icon_name') || 'Briefcase'}
+            value={currentIconName}
             onChange={(name) =>
               form.setValue('icon_name', name, { shouldValidate: true, shouldDirty: true })
             }
           />
           <input type="hidden" {...form.register('icon_name')} />
+
+          <div className="space-y-1.5">
+            <label htmlFor="uc-voice-agent" className="adm-label">
+              Interactive Live Voice Agent (Optional)
+            </label>
+            <input
+              id="uc-voice-agent"
+              {...form.register('voice_agent_url')}
+              className="adm-input"
+              placeholder="Paste ElevenLabs, Retell AI, or Vapi link / Agent ID..."
+            />
+            <p className="adm-hint">
+              Attach any ElevenLabs, Retell, or Vapi voice agent to embed a live interactive test console directly on this industry page.
+            </p>
+            {form.formState.errors.voice_agent_url && (
+              <p className="adm-error">{form.formState.errors.voice_agent_url.message}</p>
+            )}
+          </div>
 
           <div className="max-w-xs space-y-1.5">
             <label htmlFor="uc-status" className="adm-label">
@@ -245,7 +266,7 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
               prefix="cover"
               aspect="video"
               allowManualUrl
-              value={form.watch('cover_image_url') || ''}
+              value={currentCoverUrl}
               onChange={(url) =>
                 form.setValue('cover_image_url', url, { shouldValidate: true, shouldDirty: true })
               }
@@ -267,8 +288,7 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
                 onChange={(e) => {
                   const next = [...features]
                   next[index] = e.target.value
-                  setFeatures(next)
-                  setFeaturesDirty(true)
+                  form.setValue('features', next, { shouldValidate: true, shouldDirty: true })
                 }}
                 placeholder="e.g. Instant callback in under 5 seconds"
                 className="adm-input flex-1"
@@ -279,8 +299,11 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
                 size="icon"
                 aria-label="Remove feature"
                 onClick={() => {
-                  setFeatures(features.filter((_, i) => i !== index))
-                  setFeaturesDirty(true)
+                  form.setValue(
+                    'features',
+                    features.filter((_, i) => i !== index),
+                    { shouldValidate: true, shouldDirty: true }
+                  )
                 }}
                 className="text-adm-danger-text hover:bg-adm-danger-bg hover:border-adm-danger-border shrink-0"
               >
@@ -289,15 +312,21 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
             </div>
           ))}
           {form.formState.errors.features && (
-            <p className="adm-error">{form.formState.errors.features.message}</p>
+            <p className="adm-error">
+              {form.formState.errors.features.message ||
+                form.formState.errors.features.root?.message ||
+                'Please check your feature entries (max 300 characters each).'}
+            </p>
           )}
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={() => {
-              setFeatures([...features, ''])
-              setFeaturesDirty(true)
+              form.setValue('features', [...features, ''], {
+                shouldValidate: true,
+                shouldDirty: true,
+              })
             }}
           >
             <Plus className="w-4 h-4 mr-1.5" />
@@ -426,7 +455,7 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
 
       <AdminStickyFormBar
         isSubmitting={isSubmitting}
-        isDirty={form.formState.isDirty || featuresDirty}
+        isDirty={form.formState.isDirty}
         submitLabel={initialData?.id ? 'Update Use Case' : 'Create Use Case'}
         cancelHref="/admin/use-cases"
       />

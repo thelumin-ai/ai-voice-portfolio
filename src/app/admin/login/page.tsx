@@ -1,4 +1,4 @@
-import { getSiteSettings } from '../(protected)/settings/actions'
+import { getPublicSiteSettings } from '@/lib/data/public'
 import type { AdminBranding } from '@/lib/types'
 import { LoginForm } from './LoginForm'
 
@@ -12,7 +12,7 @@ export default async function LoginPage() {
   }
 
   try {
-    const { data: settings } = await getSiteSettings()
+    const { data: settings } = await getPublicSiteSettings()
     if (settings) {
       branding = {
         brandName: settings.admin_brand_name?.trim() || 'Admin Sign In',

@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Zap, Users, Calculator, ArrowUpRight } from "lucide-react";
+import { trackEvent } from "@/lib/analytics";
 
 export default function RoiCalculator() {
   const [calls, setCalls] = useState(250);
@@ -196,6 +197,16 @@ export default function RoiCalculator() {
             <div className="mt-8 pt-6 border-t border-black/10 dark:border-zinc-800/80">
               <Link
                 href="/#consultation"
+                onClick={() => {
+                  const summary = `ROI Calculator Context: ~${calls} phone calls/day and ~${tasks} CRM tasks/day at $${wage}/hr (projected savings: ~$${savings.toLocaleString()}/mo or $${yearlySavings.toLocaleString()}/yr). I'd like to discuss automating this workflow.`;
+                  try {
+                    window.sessionStorage.setItem("consultation_prefill", summary);
+                    window.dispatchEvent(new CustomEvent("consultation:prefill", { detail: summary }));
+                  } catch {
+                    // ignore storage issues
+                  }
+                  trackEvent("roi_calculated", `${calls}c-${tasks}t`, savings);
+                }}
                 className="w-full inline-flex items-center justify-center rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-6 transition-all shadow-lg hover:shadow-blue-500/20 group"
               >
                 <span>Automate My Operations &amp; Save</span>

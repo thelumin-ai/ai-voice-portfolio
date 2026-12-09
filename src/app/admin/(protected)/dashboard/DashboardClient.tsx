@@ -3,6 +3,7 @@
 import React, { useState } from 'react'
 import Link from 'next/link'
 import {
+  Activity,
   AlertCircle,
   ArrowDown,
   ArrowUp,
@@ -20,6 +21,7 @@ import {
   LayoutGrid,
   ListOrdered,
   MessageSquare,
+  Mic,
   Palette,
   PlayCircle,
   PlusCircle,
@@ -28,6 +30,7 @@ import {
   SlidersHorizontal,
   TrendingUp,
   Users,
+  Webhook,
   Wrench,
   type LucideIcon,
 } from 'lucide-react'
@@ -44,6 +47,18 @@ import {
   AdminStatusBadge,
 } from '@/components/admin/AdminStates'
 import { Button } from '@/components/ui/button'
+
+export interface DashboardFunnelAnalytics {
+  voiceCalls30d: number
+  estimatorAndRoi30d: number
+  leads30d: number
+  contacted30d: number
+  closed30d: number
+  caseStudyViews30d: number
+  dailyLeadTrend: Array<{ date: string; count: number }>
+  webhookTotal: number
+  webhookSuccessRate: number | null
+}
 
 interface DashboardClientProps {
   stats: {
@@ -68,6 +83,7 @@ interface DashboardClientProps {
     hasAiKey: boolean
     hasBookingLink: boolean
   }
+  analytics?: DashboardFunnelAnalytics
   recentLeads: DashboardRecentLead[]
   recentBlogs: DashboardRecentBlog[]
   errors: string[]
@@ -83,6 +99,7 @@ export function DashboardClient({
   stats,
   moduleCounts,
   attention,
+  analytics,
   recentLeads,
   recentBlogs,
   errors,
@@ -113,7 +130,7 @@ export function DashboardClient({
         id: 'unread-leads',
         label: `${attention.unreadLeads} new lead${attention.unreadLeads === 1 ? '' : 's'} waiting for follow-up`,
         cta: 'Open Leads',
-        href: '/admin/lead-tracker',
+        href: '/admin/lead-tracker?status=new',
         tone: 'warn',
         icon: Users,
       })
@@ -379,7 +396,7 @@ export function DashboardClient({
                   return (
                     <Link
                       key={lead.id}
-                      href="/admin/lead-tracker"
+                      href={`/admin/lead-tracker?lead=${encodeURIComponent(lead.id)}`}
                       className="group flex items-center justify-between gap-3 p-3 bg-adm-surface-2/50 border border-adm-border rounded-xl hover:border-adm-accent/40 transition-all"
                     >
                       <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -656,6 +673,116 @@ export function DashboardClient({
             })}
           </div>
         </div>
+      )}
+
+      {/* Conversion Funnel & 14-Day Lead Velocity Strip */}
+      {analytics && (
+        <section
+          aria-label="30-day funnel and lead velocity"
+          className="grid grid-cols-1 lg:grid-cols-12 gap-4"
+        >
+          <div className="lg:col-span-7 adm-surface adm-card-pad space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Activity className="w-4 h-4 text-adm-accent" />
+                <h2 className="text-sm font-semibold text-adm-text">
+                  30-Day Conversion Funnel
+                </h2>
+              </div>
+              <Link
+                href="/admin/lead-tracker"
+                className="text-xs font-medium text-adm-accent hover:underline"
+              >
+                Open CRM →
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="rounded-xl border border-adm-border bg-adm-surface-2/50 p-3">
+                <div className="flex items-center gap-1.5 text-[11px] font-medium text-adm-muted">
+                  <Mic className="w-3.5 h-3.5 text-adm-accent" />
+                  <span>Voice Demos</span>
+                </div>
+                <p className="text-2xl font-bold text-adm-text mt-1 tabular-nums">
+                  {analytics.voiceCalls30d}
+                </p>
+              </div>
+              <div className="rounded-xl border border-adm-border bg-adm-surface-2/50 p-3">
+                <p className="text-[11px] font-medium text-adm-muted">ROI / Estimator</p>
+                <p className="text-2xl font-bold text-adm-text mt-1 tabular-nums">
+                  {analytics.estimatorAndRoi30d}
+                </p>
+              </div>
+              <div className="rounded-xl border border-adm-border bg-adm-surface-2/50 p-3">
+                <p className="text-[11px] font-medium text-adm-muted">Leads (30d)</p>
+                <p className="text-2xl font-bold text-adm-accent mt-1 tabular-nums">
+                  {analytics.leads30d}
+                </p>
+              </div>
+              <div className="rounded-xl border border-adm-border bg-adm-surface-2/50 p-3">
+                <p className="text-[11px] font-medium text-adm-muted">Closed / Won</p>
+                <p className="text-2xl font-bold text-adm-success-text mt-1 tabular-nums">
+                  {analytics.closed30d}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 adm-surface adm-card-pad flex flex-col justify-between gap-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-adm-text">14-Day Lead Velocity</h2>
+              <Link
+                href="/admin/webhooks"
+                className="inline-flex items-center gap-1.5 text-[11px] font-medium text-adm-muted hover:text-adm-text"
+              >
+                <Webhook className="w-3.5 h-3.5 text-adm-accent" />
+                {analytics.webhookSuccessRate !== null
+                  ? `Webhooks ${analytics.webhookSuccessRate}% OK`
+                  : 'Webhooks'}
+              </Link>
+            </div>
+
+            {(() => {
+              const maxCount = Math.max(
+                1,
+                ...analytics.dailyLeadTrend.map((d) => d.count)
+              )
+              return (
+                <div
+                  className="flex items-end gap-1.5 h-16 pt-2"
+                  aria-label="Daily leads over the last 14 days"
+                >
+                  {analytics.dailyLeadTrend.map((bucket) => {
+                    const pct = bucket.count === 0 ? 8 : Math.max(18, Math.round((bucket.count / maxCount) * 100))
+                    return (
+                      <div
+                        key={bucket.date}
+                        title={`${bucket.date}: ${bucket.count} lead${bucket.count === 1 ? '' : 's'}`}
+                        className="flex-1 flex flex-col items-center justify-end h-full"
+                      >
+                        <div
+                          style={{ height: `${pct}%` }}
+                          className={`w-full rounded-t-sm transition-all ${
+                            bucket.count > 0 ? 'bg-adm-accent' : 'bg-adm-border/60'
+                          }`}
+                        />
+                      </div>
+                    )
+                  })}
+                </div>
+              )
+            })()}
+
+            <div className="flex items-center justify-between text-[11px] text-adm-subtle">
+              <span>{analytics.dailyLeadTrend[0]?.date.slice(5)}</span>
+              <span>
+                {analytics.caseStudyViews30d > 0
+                  ? `${analytics.caseStudyViews30d} case study views (30d)`
+                  : 'Today'}
+              </span>
+            </div>
+          </div>
+        </section>
       )}
 
       {visibleWidgets.length === 0 ? (

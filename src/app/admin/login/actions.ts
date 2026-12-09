@@ -5,7 +5,8 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { isAdminUser } from '@/lib/auth/admin'
-import { checkRateLimitAsync } from '@/lib/server/rateLimit'
+import { checkRateLimitBuckets } from '@/lib/server/rateLimit'
+import { logEvent, recordAdminAuditLog } from '@/lib/server/logger'
 
 export async function login(formData: FormData) {
   const email = String(formData.get('email') || '').trim().toLowerCase()
@@ -22,12 +23,17 @@ export async function login(formData: FormData) {
     hdrs.get('x-real-ip')?.trim() ||
     'unknown'
 
-  const [ipLimit, emailLimit] = await Promise.all([
-    checkRateLimitAsync(`admin-login:ip:${ip}`, 10, 15 * 60_000),
-    checkRateLimitAsync(`admin-login:email:${email}`, 8, 15 * 60_000),
+  // Throttle on IP + (IP, email) pair so external actors knowing the admin email
+  // cannot lock out the legitimate admin from a different IP, while still capping
+  // distributed brute-force attempts at a high global ceiling.
+  const rl = await checkRateLimitBuckets([
+    { key: `admin-login:ip:${ip}`, limit: 10, windowMs: 15 * 60_000 },
+    { key: `admin-login:pair:${ip}:${email}`, limit: 6, windowMs: 15 * 60_000 },
+    { key: `admin-login:email-global:${email}`, limit: 30, windowMs: 15 * 60_000 },
   ])
 
-  if (!ipLimit.allowed || !emailLimit.allowed) {
+  if (!rl.allowed) {
+    logEvent('warn', 'admin.login.rate_limited', { ip })
     return { error: 'Too many sign-in attempts. Please wait a few minutes and try again.' }
   }
 
@@ -37,14 +43,24 @@ export async function login(formData: FormData) {
     password,
   })
 
-  if (error || !authData.user) {
+  if (error || !authData.user || !isAdminUser(authData.user)) {
+    if (authData.user && !isAdminUser(authData.user)) {
+      await supabase.auth.signOut()
+      logEvent('warn', 'admin.login.unauthorized_account', { ip })
+    } else {
+      logEvent('warn', 'admin.login.failed', { ip })
+    }
+    // Uniform response prevents enumerating valid non-admin accounts
     return { error: 'Invalid email or password.' }
   }
 
-  if (!isAdminUser(authData.user)) {
-    await supabase.auth.signOut()
-    return { error: 'This account is not authorized for admin access.' }
-  }
+  await recordAdminAuditLog({
+    actorId: authData.user.id,
+    actorEmail: authData.user.email,
+    action: 'admin.login',
+    resourceType: 'session',
+    metadata: { ip },
+  })
 
   revalidatePath('/admin', 'layout')
   redirect('/admin/dashboard')
@@ -52,6 +68,17 @@ export async function login(formData: FormData) {
 
 export async function logout() {
   const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (user) {
+    await recordAdminAuditLog({
+      actorId: user.id,
+      actorEmail: user.email,
+      action: 'admin.logout',
+      resourceType: 'session',
+    })
+  }
   await supabase.auth.signOut()
   revalidatePath('/admin', 'layout')
   redirect('/admin/login')

@@ -1,6 +1,8 @@
-import { getPublishedPlaygroundApps } from '@/app/admin/(protected)/playground/actions'
-import { getSiteSettings } from '@/app/admin/(protected)/settings/actions'
-import { getSeoSettings } from '@/app/admin/(protected)/seo/actions'
+import {
+  getPublicPublishedPlaygroundApps,
+  getPublicSeoByPath,
+  getPublicSiteSettings,
+} from '@/lib/data/public'
 import { DEFAULT_VAPI_AGENT_ID, VAPI_DEMO_AGENTS } from '@/lib/vapiConfig'
 import {
   inferPlatformHintFromText,
@@ -15,12 +17,11 @@ export const revalidate = 300
 
 export async function generateMetadata() {
   try {
-    const { data: settings } = await getSeoSettings()
-    const seo = settings?.find((s: { page_path?: string }) => s.page_path === '/playground')
+    const seo = await getPublicSeoByPath('/playground')
 
     if (seo) {
       return buildPageMetadata({
-        title: seo.title || 'AI Voice Playground | Abimbola Akinsanmi',
+        title: seo.title || 'AI Voice Playground',
         description:
           seo.description ||
           'Experience ultra-low latency AI voice agents live in your browser across Real Estate, Solar, Support, and Outbound Sales.',
@@ -34,7 +35,7 @@ export async function generateMetadata() {
   }
 
   return buildPageMetadata({
-    title: 'AI Voice Playground | Abimbola Akinsanmi',
+    title: 'AI Voice Playground',
     description:
       'Experience ultra-low latency AI voice agents live in your browser across Real Estate, Solar, Support, and Outbound Sales.',
     canonicalPath: '/playground',
@@ -78,8 +79,8 @@ const DEFAULT_AGENT_CONFIGS: PlaygroundAgentClientItem[] = [
 
 export default async function PlaygroundPage() {
   const [{ data: apps }, { data: settings }] = await Promise.all([
-    getPublishedPlaygroundApps(),
-    getSiteSettings(),
+    getPublicPublishedPlaygroundApps(),
+    getPublicSiteSettings(),
   ])
 
   const consultationLink = resolveConsultationLink(settings)
@@ -87,30 +88,23 @@ export default async function PlaygroundPage() {
 
   const initialAgents: PlaygroundAgentClientItem[] =
     apps && apps.length > 0
-      ? apps.map(
-          (app: {
-            id: string
-            title: string
-            description: string
-            category?: string
-            icon_name?: string
-            embed_url?: string
-          }) => {
-            const hint = inferPlatformHintFromText(`${app.category || ''} ${app.title || ''}`)
-            return {
-              id: app.id,
-              playgroundAppId: app.id,
-              voiceConfig: sanitizeClientVoiceAgentConfig(
-                app.embed_url || DEFAULT_VAPI_AGENT_ID,
-                hint
-              ),
-              name: app.title,
-              category: app.category || '',
-              iconName: app.icon_name || '',
-              desc: app.description || '',
-            }
+      ? apps.map((app) => {
+          const id = app.id || app.title
+          const category = (app as { category?: string }).category || ''
+          const hint = inferPlatformHintFromText(`${category} ${app.title || ''}`)
+          return {
+            id,
+            playgroundAppId: app.id,
+            voiceConfig: sanitizeClientVoiceAgentConfig(
+              app.embed_url || DEFAULT_VAPI_AGENT_ID,
+              hint
+            ),
+            name: app.title,
+            category,
+            iconName: app.icon_name || '',
+            desc: app.description || '',
           }
-        )
+        })
       : DEFAULT_AGENT_CONFIGS
 
   const siteUrl = getSiteUrl()

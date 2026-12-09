@@ -15,9 +15,22 @@ const siteUrl = getSiteUrl();
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "AI Voice Automation Engineer | Abimbola Akinsanmi",
+  title: {
+    default: "AI Voice Automation Engineer | Abimbola Akinsanmi",
+    template: "%s | Abimbola.AI",
+  },
   description:
     "High-converting AI voice agents that automatically call leads, qualify prospects, and schedule appointments.",
+  alternates: {
+    types: {
+      "application/rss+xml": [
+        {
+          url: "/rss.xml",
+          title: "Abimbola.AI — AI Voice Engineering Blog",
+        },
+      ],
+    },
+  },
   verification: {
     google: "ua1-FfmwrIXAlxh92HTeJ4tqadx-m-dGx5Nki3eqdVw",
   },
@@ -36,16 +49,16 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_US",
     url: siteUrl,
-    siteName: "Abimbola Akinsanmi - AI Voice Automation Portfolio",
+    siteName: "Abimbola.AI — AI Voice Automation",
     title: "AI Voice Automation Engineer | Abimbola Akinsanmi",
     description:
       "High-converting AI voice agents that automatically call leads, qualify prospects, and schedule appointments.",
     images: [
       {
-        url: "/og-image.png",
+        url: "/opengraph-image",
         width: 1200,
         height: 630,
-        alt: "AI Voice Automation Engineer - Abimbola Akinsanmi",
+        alt: "AI Voice Automation Engineer — Abimbola Akinsanmi",
       },
     ],
   },
@@ -54,7 +67,7 @@ export const metadata: Metadata = {
     title: "AI Voice Automation Engineer | Abimbola Akinsanmi",
     description:
       "High-converting AI voice agents that automatically call leads, qualify prospects, and schedule appointments.",
-    images: ["/og-image.png"],
+    images: ["/opengraph-image"],
   },
 };
 
@@ -65,12 +78,31 @@ export default function RootLayout({
 }>) {
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": "WebSite",
-    "@id": `${siteUrl}/#website`,
-    url: siteUrl,
-    name: "AI Voice Automation Engineer | Abimbola Akinsanmi",
-    description:
-      "High-converting AI voice agents that automatically call leads, qualify prospects, and schedule appointments.",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": `${siteUrl}/#website`,
+        url: siteUrl,
+        name: "Abimbola.AI — AI Voice Automation",
+        description:
+          "High-converting AI voice agents that automatically call leads, qualify prospects, and schedule appointments.",
+        publisher: { "@id": `${siteUrl}/#organization` },
+      },
+      {
+        "@type": "Organization",
+        "@id": `${siteUrl}/#organization`,
+        name: "Abimbola.AI",
+        url: siteUrl,
+        logo: {
+          "@type": "ImageObject",
+          url: `${siteUrl}/apple-icon`,
+        },
+        founder: {
+          "@type": "Person",
+          name: "Abimbola Akinsanmi",
+        },
+      },
+    ],
   };
 
   return (

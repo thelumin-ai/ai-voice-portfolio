@@ -32,6 +32,45 @@ export function sanitizeHref(rawUrl: string | null | undefined, fallback = '#'):
   return fallback
 }
 
+const NEXT_IMAGE_EXACT_HOSTS = new Set([
+  'images.unsplash.com',
+  'cdn.simpleicons.org',
+  'avatars.githubusercontent.com',
+  'lh3.googleusercontent.com',
+])
+
+/**
+ * Returns true if the URL is safe to pass to `next/image` without triggering an
+ * unhandled "hostname is not configured under images in your next.config" runtime crash.
+ */
+export function isWhitelistedNextImageUrl(rawUrl: string | null | undefined): boolean {
+  if (!rawUrl || typeof rawUrl !== 'string') return false
+  const trimmed = rawUrl.trim()
+  if (!trimmed) return false
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return true
+
+  try {
+    const parsed = new URL(trimmed)
+    const host = parsed.hostname.toLowerCase()
+    if (parsed.protocol === 'https:') {
+      if (NEXT_IMAGE_EXACT_HOSTS.has(host) || host.endsWith('.supabase.co')) {
+        return true
+      }
+      const envSupabase = process.env.NEXT_PUBLIC_SUPABASE_URL
+      if (envSupabase) {
+        try {
+          if (new URL(envSupabase).hostname.toLowerCase() === host) return true
+        } catch {
+          // ignore malformed env
+        }
+      }
+    }
+    return false
+  } catch {
+    return false
+  }
+}
+
 const ALLOWED_IMAGE_MIME_TYPES = new Set([
   'image/jpeg',
   'image/png',
@@ -49,7 +88,11 @@ export function validateImageFile(file: File): string | null {
     return 'Image file must be 5 MB or smaller'
   }
   const ext = file.name.split('.').pop()?.toLowerCase() || ''
-  if (!ALLOWED_IMAGE_EXTENSIONS.has(ext) || (file.type && !ALLOWED_IMAGE_MIME_TYPES.has(file.type))) {
+  if (
+    !ALLOWED_IMAGE_EXTENSIONS.has(ext) ||
+    !file.type ||
+    !ALLOWED_IMAGE_MIME_TYPES.has(file.type)
+  ) {
     return 'Only JPG, PNG, WebP, GIF, and AVIF images are allowed'
   }
   return null

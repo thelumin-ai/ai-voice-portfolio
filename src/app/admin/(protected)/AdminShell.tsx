@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 import Link from 'next/link'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import {
+  AlertTriangle,
   ChevronRight,
   ExternalLink,
   Moon,
@@ -35,6 +36,8 @@ interface AdminShellProps {
   userEmail: string
   branding: AdminBranding
   newLeadsCount?: number
+  missingJwtAdminRole?: boolean
+  hasServiceRole?: boolean
   children: React.ReactNode
 }
 
@@ -114,6 +117,7 @@ const ROUTE_META: RouteMeta[] = [
     newLabel: 'New Post',
     editLabel: 'Edit Post',
   },
+  { prefix: '/admin/media', title: 'Media Library', liveHref: '/portfolio', liveLabel: 'View Portfolio' },
   { prefix: '/admin/lead-tracker', title: 'Lead Tracker', liveHref: '/#consultation', liveLabel: 'View Form' },
   { prefix: '/admin/webhooks', title: 'Webhooks', liveHref: '/', liveLabel: 'View Site' },
   {
@@ -152,7 +156,14 @@ function getRouteContext(pathname: string): {
   return { meta, subLabel: meta.editLabel || 'Edit' }
 }
 
-function AdminShellInner({ userEmail, branding, newLeadsCount = 0, children }: AdminShellProps) {
+function AdminShellInner({
+  userEmail,
+  branding,
+  newLeadsCount = 0,
+  missingJwtAdminRole = false,
+  hasServiceRole = false,
+  children,
+}: AdminShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [appearanceOpen, setAppearanceOpen] = useState(false)
   const [commandOpen, setCommandOpen] = useState(false)
@@ -396,7 +407,37 @@ function AdminShellInner({ userEmail, branding, newLeadsCount = 0, children }: A
           className="flex-1 overflow-y-auto custom-scrollbar focus:outline-none"
           style={{ padding: 'var(--adm-pad)' }}
         >
-          <div className="max-w-6xl mx-auto">{children}</div>
+          <div className="max-w-6xl mx-auto space-y-5">
+            {missingJwtAdminRole && (
+              <div
+                role="alert"
+                className="rounded-xl border border-adm-warn-border bg-adm-warn-bg p-4 text-xs sm:text-sm text-adm-warn-text flex items-start gap-3"
+              >
+                <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" />
+                <div className="space-y-1.5 min-w-0">
+                  <p className="font-semibold">
+                    {hasServiceRole
+                      ? 'Supabase Admin Role Missing on Session JWT (Media Uploads Affected)'
+                      : 'Supabase Admin Role Missing — Database Reads & Saves Blocked by RLS'}
+                  </p>
+                  <p className="opacity-95 leading-relaxed">
+                    Your Supabase Auth account ({userEmail || 'current user'}) does not currently have{' '}
+                    <code className="font-mono px-1 py-0.5 rounded bg-black/10 dark:bg-white/10">
+                      app_metadata.role = &quot;admin&quot;
+                    </code>{' '}
+                    in its active session JWT. Run this in your Supabase SQL Editor, then{' '}
+                    <strong>Sign Out and Sign Back In</strong>:
+                  </p>
+                  <pre className="mt-1 p-2.5 rounded-lg bg-black/10 dark:bg-black/30 font-mono text-[11px] overflow-x-auto select-all">
+{`UPDATE auth.users
+SET raw_app_meta_data = COALESCE(raw_app_meta_data, '{}'::jsonb) || '{"role":"admin"}'::jsonb
+WHERE lower(email) = '${(userEmail || 'your-admin-email@example.com').toLowerCase()}';`}
+                  </pre>
+                </div>
+              </div>
+            )}
+            {children}
+          </div>
         </main>
       </div>
 
@@ -417,7 +458,14 @@ function AdminShellInner({ userEmail, branding, newLeadsCount = 0, children }: A
   )
 }
 
-export function AdminShell({ userEmail, branding, newLeadsCount = 0, children }: AdminShellProps) {
+export function AdminShell({
+  userEmail,
+  branding,
+  newLeadsCount = 0,
+  missingJwtAdminRole = false,
+  hasServiceRole = false,
+  children,
+}: AdminShellProps) {
   return (
     <AdminPreferencesProvider>
       <AdminToastProvider>
@@ -425,6 +473,8 @@ export function AdminShell({ userEmail, branding, newLeadsCount = 0, children }:
           userEmail={userEmail}
           branding={branding}
           newLeadsCount={newLeadsCount}
+          missingJwtAdminRole={missingJwtAdminRole}
+          hasServiceRole={hasServiceRole}
         >
           {children}
         </AdminShellInner>

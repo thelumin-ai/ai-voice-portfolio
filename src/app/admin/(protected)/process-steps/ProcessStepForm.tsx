@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
 import { processStepSchema, ProcessStepFormValues } from '@/lib/validations/processStep'
@@ -38,6 +38,8 @@ export function ProcessStepForm({ initialData }: ProcessStepFormProps) {
       display_order: typeof initialData?.display_order === 'number' ? initialData.display_order : 0,
     },
   })
+
+  const watchedIconUrl = useWatch({ control: form.control, name: 'icon_url' }) || 'Sparkles'
 
   const onSubmit = async (values: ProcessStepFormValues) => {
     setIsSubmitting(true)
@@ -123,7 +125,7 @@ export function ProcessStepForm({ initialData }: ProcessStepFormProps) {
             label="Step Icon"
             description="Choose an icon from the library or switch to Custom URL."
             allowCustomUrl
-            value={form.watch('icon_url') || 'Sparkles'}
+            value={watchedIconUrl}
             onChange={(val) =>
               form.setValue('icon_url', val, { shouldValidate: true, shouldDirty: true })
             }

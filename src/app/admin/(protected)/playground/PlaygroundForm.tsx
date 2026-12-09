@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
 import { CheckCircle2, Info, Radio, Search } from 'lucide-react'
@@ -73,8 +73,10 @@ export function PlaygroundForm({ initialData }: PlaygroundFormProps) {
     },
   })
 
-  const rawEmbedValue = form.watch('embed_url') || ''
-  const selectedIconName = form.watch('icon_name') || 'Bot'
+  const watchedEmbed = useWatch({ control: form.control, name: 'embed_url' })
+  const watchedIcon = useWatch({ control: form.control, name: 'icon_name' })
+  const rawEmbedValue = watchedEmbed || ''
+  const selectedIconName = watchedIcon || 'Bot'
   const detected = parseVoiceAgentInput(rawEmbedValue, platformHint)
 
   const normalizedIconSearch = iconQuery.trim().toLowerCase()

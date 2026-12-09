@@ -51,7 +51,7 @@ export function AdminErrorBanner({
             <p className="text-sm opacity-90 break-words">{message}</p>
             {needsSchemaHint && (
               <p className="text-xs opacity-80 pt-1">
-                Tip: Run <code className="font-mono underline">src/lib/supabase-admin-setup.sql</code> in your Supabase SQL Editor to ensure all admin tables and RLS policies exist.
+                Tip: Run <code className="font-mono underline">supabase/migrations/20261209_001_master_hardening_and_pro_upgrades.sql</code> in your Supabase SQL Editor to ensure all admin tables and strict RLS policies exist.
               </p>
             )}
           </div>

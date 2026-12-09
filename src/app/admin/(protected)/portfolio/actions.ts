@@ -1,145 +1,66 @@
 'use server'
 
-import { createPublicClient } from '@/lib/supabase/public'
-import { createServerSupabaseAdminClient } from '@/lib/server/secrets'
 import { revalidatePath } from 'next/cache'
 import { portfolioSchema, PortfolioFormValues } from '@/lib/validations/portfolio'
-import { reorderItemsSchema } from '@/lib/validations/reorder'
 import { requireAdmin } from '@/lib/auth/admin'
 import { deleteStorageFileByUrl } from '@/lib/storage'
-import { parseVoiceAgentInput, type VoicePlatformHint } from '@/lib/voiceAgentUrl'
 import { sanitizeRichHtml } from '@/lib/sanitizeHtml'
+import { encryptSecret } from '@/lib/server/crypto'
+import { buildPortfolioSlug } from '@/lib/slug'
+import { reorderAdminTableItems } from '@/lib/server/reorder'
+import { CACHE_TAGS, invalidatePublicTags } from '@/lib/data/cacheTags'
+import { recordAdminAuditLog } from '@/lib/server/logger'
+import type { PortfolioMediaFile, PortfolioProject } from '@/lib/types'
 
-function sanitizePublicPortfolioProject<
-  T extends {
-    project_type?: string | null
-    media_url?: string | null
-    api_key?: string | null
-    voice_platform?: string | null
-    case_study_body?: string | null
-  },
->(project: T): T {
-  const isVoiceEmbed = project.project_type === 'webrtc' || project.project_type === 'iframe'
-  let sanitizedMediaUrl = project.media_url
-  let sanitizedPlatform = project.voice_platform
-  let sanitizedApiKey = project.voice_platform === 'vapi' ? project.api_key : null
+/**
+ * Redacts write-only secret `api_key` from admin browser payloads while preserving
+ * `has_api_key` so the admin UI knows a key is already configured.
+ */
+export type AdminPortfolioProject = PortfolioProject & { id: string }
 
-  if (isVoiceEmbed && project.media_url) {
-    const hint: VoicePlatformHint =
-      project.voice_platform === 'elevenlabs' ||
-      project.voice_platform === 'retell' ||
-      project.voice_platform === 'vapi'
-        ? project.voice_platform
-        : 'auto'
-    const parsed = parseVoiceAgentInput(project.media_url, hint)
-    if (parsed.platform === 'vapi' && parsed.agentId) {
-      sanitizedMediaUrl = parsed.agentId
-      sanitizedPlatform = 'vapi'
-      sanitizedApiKey = (project.api_key || parsed.publicKey || null)
-    } else if (parsed.platform === 'elevenlabs' && parsed.agentId) {
-      sanitizedMediaUrl = parsed.agentId
-      sanitizedPlatform = 'elevenlabs'
-      sanitizedApiKey = null
-    } else if (parsed.platform === 'retell' && !parsed.isShareUrl && parsed.agentId) {
-      sanitizedMediaUrl = parsed.agentId
-      sanitizedPlatform = 'retell'
-      sanitizedApiKey = null
-    }
-  }
-
+function redactAdminPortfolioRow<T extends Record<string, unknown>>(row: T): AdminPortfolioProject {
+  const rawKey = typeof row.api_key === 'string' ? row.api_key.trim() : ''
+  const isPublicVapiKey = row.voice_platform === 'vapi'
   return {
-    ...project,
-    media_url: sanitizedMediaUrl,
-    voice_platform: sanitizedPlatform,
-    api_key: sanitizedApiKey,
-    ...(typeof project.case_study_body === 'string'
-      ? { case_study_body: sanitizeRichHtml(project.case_study_body) }
-      : {}),
-  }
+    ...row,
+    id: String(row.id || ''),
+    slug: buildPortfolioSlug({
+      slug: typeof row.slug === 'string' ? row.slug : null,
+      title: typeof row.title === 'string' ? row.title : null,
+      id: typeof row.id === 'string' ? row.id : null,
+    }),
+    // Only Vapi public keys are safe to display; Retell & ElevenLabs keys remain write-only
+    api_key: isPublicVapiKey ? rawKey : '',
+    has_api_key: Boolean(rawKey),
+  } as unknown as AdminPortfolioProject
 }
 
-/**
- * Public-safe portfolio loader: returns ONLY published projects, redacts secret keys,
- * sanitizes rich HTML, and strips raw Vapi/ElevenLabs/Retell dashboard share URLs.
- * Uses the server admin client when available (so Vapi public keys work even after
- * column-level `REVOKE SELECT (api_key) FROM anon`) and falls back gracefully without
- * `api_key` when only the anon client is available.
- */
-export async function getPublicPortfolioProjects(options?: {
-  includeBody?: boolean
-  limit?: number
-}) {
-  const includeBody = options?.includeBody ?? true
-  const baseColumns = [
-    'id',
-    'title',
-    'industry_tag',
-    'short_description',
-    ...(includeBody ? ['case_study_body'] : []),
-    'metrics',
-    'integrations',
-    'media_files',
-    'project_type',
-    'media_url',
-    'cover_image_url',
-    'voice_platform',
-    'status',
-    'is_featured',
-    'display_order',
-    'created_at',
-  ]
-
-  try {
-    const supabase = createServerSupabaseAdminClient()
-    let query = supabase
-      .from('portfolio_projects')
-      .select([...baseColumns, 'api_key'].join(', '))
-      .eq('status', 'published')
-      .order('display_order', { ascending: true })
-
-    if (options?.limit && options.limit > 0) {
-      query = query.limit(options.limit)
-    }
-
-    const { data, error } = await query
-
-    if (!error) {
-      return ((data || []) as unknown as Array<Record<string, unknown>>).map((project) =>
-        sanitizePublicPortfolioProject(project)
-      )
-    }
-
-    // Fallback if anon client is active and `api_key` SELECT has been revoked for anon
-    const fallbackClient = createPublicClient()
-    let fallbackQuery = fallbackClient
-      .from('portfolio_projects')
-      .select(baseColumns.join(', '))
-      .eq('status', 'published')
-      .order('display_order', { ascending: true })
-
-    if (options?.limit && options.limit > 0) {
-      fallbackQuery = fallbackQuery.limit(options.limit)
-    }
-
-    const { data: fallbackData, error: fallbackError } = await fallbackQuery
-    if (fallbackError) {
-      console.error('Error fetching public portfolio projects:', fallbackError)
-      return []
-    }
-
-    return ((fallbackData || []) as unknown as Array<Record<string, unknown>>).map((project) =>
-      sanitizePublicPortfolioProject({ ...project, api_key: null })
-    )
-  } catch (error) {
-    console.error('Error fetching public portfolio projects:', error)
-    return []
+function collectMediaUrls(row: {
+  cover_image_url?: string | null
+  media_url?: string | null
+  media_files?: unknown
+}): Set<string> {
+  const urls = new Set<string>()
+  if (typeof row.cover_image_url === 'string' && row.cover_image_url.trim()) {
+    urls.add(row.cover_image_url.trim())
   }
+  if (typeof row.media_url === 'string' && row.media_url.trim().startsWith('http')) {
+    urls.add(row.media_url.trim())
+  }
+  if (Array.isArray(row.media_files)) {
+    for (const item of row.media_files as PortfolioMediaFile[]) {
+      if (item && typeof item.url === 'string' && item.url.trim()) {
+        urls.add(item.url.trim())
+      }
+    }
+  }
+  return urls
 }
 
-/**
- * Admin-only portfolio loader (includes error info alongside rows).
- */
-export async function getAdminPortfolioProjects() {
+export async function getAdminPortfolioProjects(): Promise<{
+  data: AdminPortfolioProject[]
+  error?: string
+}> {
   const auth = await requireAdmin()
   if (auth.error || !auth.supabase) {
     return { data: [], error: 'Unauthorized' }
@@ -152,21 +73,20 @@ export async function getAdminPortfolioProjects() {
 
   if (error) {
     console.error('Error fetching portfolio projects:', error)
-    return { data: [], error: error.message || 'Failed to fetch portfolio projects' }
+    return { data: [], error: 'Failed to fetch portfolio projects' }
   }
 
-  return { data: data || [] }
+  return {
+    data: ((data || []) as Array<Record<string, unknown>>).map(redactAdminPortfolioRow),
+  }
 }
 
-/**
- * Admin-only portfolio loader (includes drafts, archived items, and config fields).
- */
-export async function getPortfolioProjects() {
+export async function getPortfolioProjects(): Promise<PortfolioProject[]> {
   const { data } = await getAdminPortfolioProjects()
   return data
 }
 
-export async function getPortfolioProject(id: string) {
+export async function getPortfolioProject(id: string): Promise<PortfolioProject | null> {
   const auth = await requireAdmin()
   if (auth.error || !auth.supabase) {
     return null
@@ -178,12 +98,12 @@ export async function getPortfolioProject(id: string) {
     .eq('id', id)
     .single()
 
-  if (error) {
+  if (error || !data) {
     console.error('Error fetching portfolio project:', error)
     return null
   }
 
-  return data
+  return redactAdminPortfolioRow(data as Record<string, unknown>)
 }
 
 export async function createPortfolioProject(values: PortfolioFormValues) {
@@ -194,30 +114,67 @@ export async function createPortfolioProject(values: PortfolioFormValues) {
 
   const parsed = portfolioSchema.safeParse(values)
   if (!parsed.success) {
-    const firstError = parsed.error.issues?.[0]?.message || 'Invalid form data'
-    return { error: firstError }
+    return { error: parsed.error.issues?.[0]?.message || 'Invalid form data' }
   }
 
-  const { id: _id, ...dataToInsert } = parsed.data
+  const { id: _id, clear_api_key: _clear, slug: rawSlug, ...rest } = parsed.data
   void _id
-  if (typeof dataToInsert.case_study_body === 'string') {
-    dataToInsert.case_study_body = sanitizeRichHtml(dataToInsert.case_study_body)
+  void _clear
+
+  const platform = rest.voice_platform || 'vapi'
+  const rawApiKey = (rest.api_key || '').trim()
+  const storedApiKey = rawApiKey
+    ? platform === 'vapi'
+      ? rawApiKey
+      : encryptSecret(rawApiKey)
+    : ''
+
+  const slug = buildPortfolioSlug({ slug: rawSlug, title: rest.title })
+  const basePayload = {
+    ...rest,
+    voice_platform: platform,
+    api_key: storedApiKey,
+    ...(typeof rest.case_study_body === 'string'
+      ? { case_study_body: sanitizeRichHtml(rest.case_study_body) }
+      : {}),
   }
 
-  const { data, error } = await auth.supabase
+  let insertRes = await auth.supabase
     .from('portfolio_projects')
-    .insert([dataToInsert])
+    .insert([{ ...basePayload, slug }])
     .select()
     .single()
 
-  if (error) {
-    return { error: error.message }
+  // Graceful fallback if `slug` column hasn't been migrated yet
+  if (insertRes.error && /column .*slug.* does not exist/i.test(insertRes.error.message || '')) {
+    insertRes = await auth.supabase
+      .from('portfolio_projects')
+      .insert([basePayload])
+      .select()
+      .single()
   }
 
+  if (insertRes.error) {
+    console.error('Error creating portfolio project:', insertRes.error)
+    return { error: 'Failed to create portfolio project' }
+  }
+
+  await recordAdminAuditLog({
+    actorId: auth.user?.id,
+    actorEmail: auth.user?.email,
+    action: 'portfolio.create',
+    resourceType: 'portfolio_projects',
+    resourceId: insertRes.data?.id,
+    metadata: { title: rest.title },
+  })
+
+  invalidatePublicTags(CACHE_TAGS.portfolio)
   revalidatePath('/admin/portfolio')
   revalidatePath('/portfolio')
+  revalidatePath(`/portfolio/${slug}`)
   revalidatePath('/')
-  return { data }
+  revalidatePath('/sitemap.xml')
+  return { data: redactAdminPortfolioRow(insertRes.data as Record<string, unknown>) }
 }
 
 export async function updatePortfolioProject(id: string, values: PortfolioFormValues) {
@@ -228,41 +185,95 @@ export async function updatePortfolioProject(id: string, values: PortfolioFormVa
 
   const parsed = portfolioSchema.safeParse(values)
   if (!parsed.success) {
-    const firstError = parsed.error.issues?.[0]?.message || 'Invalid form data'
-    return { error: firstError }
+    return { error: parsed.error.issues?.[0]?.message || 'Invalid form data' }
   }
 
   const { data: existing } = await auth.supabase
     .from('portfolio_projects')
-    .select('cover_image_url')
+    .select('cover_image_url, media_url, media_files, api_key, voice_platform')
     .eq('id', id)
     .maybeSingle()
 
-  const { id: _id, ...dataToUpdate } = parsed.data
+  const { id: _id, clear_api_key: clearApiKey, slug: rawSlug, ...rest } = parsed.data
   void _id
-  if (typeof dataToUpdate.case_study_body === 'string') {
-    dataToUpdate.case_study_body = sanitizeRichHtml(dataToUpdate.case_study_body)
+
+  const platform = rest.voice_platform || 'vapi'
+  const nextApiKeyInput = (rest.api_key || '').trim()
+
+  // Preserve write-only Retell/ElevenLabs api_key unless replaced or explicitly cleared
+  let resolvedApiKey: string
+  if (clearApiKey) {
+    resolvedApiKey = ''
+  } else if (nextApiKeyInput) {
+    resolvedApiKey = platform === 'vapi' ? nextApiKeyInput : encryptSecret(nextApiKeyInput)
+  } else if (platform !== 'vapi') {
+    resolvedApiKey = typeof existing?.api_key === 'string' ? existing.api_key : ''
+  } else {
+    resolvedApiKey = ''
   }
 
-  const { data, error } = await auth.supabase
+  const slug = buildPortfolioSlug({ slug: rawSlug, title: rest.title, id })
+  const basePayload = {
+    ...rest,
+    voice_platform: platform,
+    api_key: resolvedApiKey,
+    ...(typeof rest.case_study_body === 'string'
+      ? { case_study_body: sanitizeRichHtml(rest.case_study_body) }
+      : {}),
+  }
+
+  let updateRes = await auth.supabase
     .from('portfolio_projects')
-    .update(dataToUpdate)
+    .update({ ...basePayload, slug })
     .eq('id', id)
     .select()
     .single()
 
-  if (error) {
-    return { error: error.message }
+  if (updateRes.error && /column .*slug.* does not exist/i.test(updateRes.error.message || '')) {
+    updateRes = await auth.supabase
+      .from('portfolio_projects')
+      .update(basePayload)
+      .eq('id', id)
+      .select()
+      .single()
   }
 
-  if (existing?.cover_image_url && existing.cover_image_url !== parsed.data.cover_image_url) {
-    await deleteStorageFileByUrl(auth.supabase, existing.cover_image_url)
+  if (updateRes.error) {
+    console.error('Error updating portfolio project:', updateRes.error)
+    return { error: 'Failed to update portfolio project' }
   }
 
+  // Delete ALL replaced/removed storage assets (cover_image_url, media_url, media_files[])
+  if (existing) {
+    const oldUrls = collectMediaUrls(existing)
+    const newUrls = collectMediaUrls({
+      cover_image_url: rest.cover_image_url,
+      media_url: rest.media_url,
+      media_files: rest.media_files,
+    })
+    for (const oldUrl of oldUrls) {
+      if (!newUrls.has(oldUrl)) {
+        await deleteStorageFileByUrl(auth.supabase, oldUrl)
+      }
+    }
+  }
+
+  await recordAdminAuditLog({
+    actorId: auth.user?.id,
+    actorEmail: auth.user?.email,
+    action: 'portfolio.update',
+    resourceType: 'portfolio_projects',
+    resourceId: id,
+    metadata: { title: rest.title },
+  })
+
+  invalidatePublicTags(CACHE_TAGS.portfolio)
   revalidatePath('/admin/portfolio')
   revalidatePath('/portfolio')
+  revalidatePath(`/portfolio/${slug}`)
   revalidatePath('/')
-  return { data }
+  revalidatePath('/sitemap.xml')
+  return { data: redactAdminPortfolioRow(updateRes.data as Record<string, unknown>) }
 }
 
 export async function deletePortfolioProject(id: string) {
@@ -273,7 +284,7 @@ export async function deletePortfolioProject(id: string) {
 
   const { data: existing } = await auth.supabase
     .from('portfolio_projects')
-    .select('cover_image_url')
+    .select('cover_image_url, media_url, media_files, title')
     .eq('id', id)
     .maybeSingle()
 
@@ -283,47 +294,38 @@ export async function deletePortfolioProject(id: string) {
     .eq('id', id)
 
   if (error) {
-    return { error: error.message }
+    console.error('Error deleting portfolio project:', error)
+    return { error: 'Failed to delete portfolio project' }
   }
 
-  if (existing?.cover_image_url) {
-    await deleteStorageFileByUrl(auth.supabase, existing.cover_image_url)
+  if (existing) {
+    for (const url of collectMediaUrls(existing)) {
+      await deleteStorageFileByUrl(auth.supabase, url)
+    }
   }
 
+  await recordAdminAuditLog({
+    actorId: auth.user?.id,
+    actorEmail: auth.user?.email,
+    action: 'portfolio.delete',
+    resourceType: 'portfolio_projects',
+    resourceId: id,
+    metadata: { title: existing?.title },
+  })
+
+  invalidatePublicTags(CACHE_TAGS.portfolio)
   revalidatePath('/admin/portfolio')
   revalidatePath('/portfolio')
   revalidatePath('/')
+  revalidatePath('/sitemap.xml')
   return { success: true }
 }
 
 export async function reorderPortfolioProjects(items: { id: string; display_order: number }[]) {
-  const auth = await requireAdmin()
-  if (auth.error || !auth.supabase) {
-    return { error: 'Unauthorized' }
-  }
-
-  const parsed = reorderItemsSchema.safeParse(items)
-  if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message || 'Invalid reorder payload' }
-  }
-
-  const results = await Promise.all(
-    parsed.data.map((item) =>
-      auth.supabase!
-        .from('portfolio_projects')
-        .update({ display_order: item.display_order })
-        .eq('id', item.id)
-    )
-  )
-
-  const failed = results.find((r) => r.error)
-  if (failed?.error) {
-    console.error('Error reordering portfolio projects:', failed.error)
-    return { error: failed.error.message || 'Failed to reorder portfolio projects' }
-  }
-
-  revalidatePath('/admin/portfolio')
-  revalidatePath('/portfolio')
-  revalidatePath('/')
-  return { success: true }
+  return reorderAdminTableItems({
+    table: 'portfolio_projects',
+    items,
+    revalidatePaths: ['/admin/portfolio', '/portfolio', '/'],
+    tags: [CACHE_TAGS.portfolio],
+  })
 }

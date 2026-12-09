@@ -1,11 +1,14 @@
 'use server'
 
-import { createPublicClient } from '@/lib/supabase/public'
 import { settingsSchema, SettingsFormValues } from '@/lib/validations/settings'
 import { requireAdmin } from '@/lib/auth/admin'
 import { deleteStorageFileByUrl } from '@/lib/storage'
+import { encryptSecret } from '@/lib/server/crypto'
+import { invalidateServerApiKeysCache } from '@/lib/server/secrets'
+import { CACHE_TAGS, invalidatePublicTags } from '@/lib/data/cacheTags'
+import { recordAdminAuditLog } from '@/lib/server/logger'
 import { revalidatePath } from 'next/cache'
-import { cache } from 'react'
+import { z } from 'zod'
 
 const PUBLIC_SETTING_KEYS = [
   'contact_email',
@@ -34,10 +37,7 @@ const SECRET_SETTING_KEYS = [
 export type SecretSettingKey = (typeof SECRET_SETTING_KEYS)[number]
 export type ConfiguredSecretsMap = Record<SecretSettingKey, boolean>
 
-const ALL_SETTING_KEYS = [
-  ...PUBLIC_SETTING_KEYS,
-  ...SECRET_SETTING_KEYS,
-] as const
+const ALL_SETTING_KEYS = [...PUBLIC_SETTING_KEYS, ...SECRET_SETTING_KEYS] as const
 
 function buildConfiguredSecretsMap(
   rows: Array<{ setting_key: string; setting_value: unknown }> | null
@@ -51,7 +51,10 @@ function buildConfiguredSecretsMap(
     elevenlabs_api_key: false,
   }
   rows?.forEach((row) => {
-    const val = typeof row.setting_value === 'string' ? row.setting_value.trim() : String(row.setting_value || '').trim()
+    const val =
+      typeof row.setting_value === 'string'
+        ? row.setting_value.trim()
+        : String(row.setting_value || '').trim()
     if (!val) return
     if (row.setting_key in map) {
       map[row.setting_key as SecretSettingKey] = true
@@ -61,8 +64,7 @@ function buildConfiguredSecretsMap(
 }
 
 function buildSettingsObject(
-  rows: Array<{ setting_key: string; setting_value: unknown }> | null,
-  includeSecrets: boolean
+  rows: Array<{ setting_key: string; setting_value: unknown }> | null
 ): SettingsFormValues {
   const settingsObj: SettingsFormValues = {
     contact_email: '',
@@ -72,7 +74,7 @@ function buildSettingsObject(
     admin_logo_url: '',
     social_links: { twitter: '', linkedin: '', github: '' },
     profile_image_url: '',
-    consultation_provider: 'upwork',
+    consultation_provider: 'internal',
     consultation_link_upwork: '',
     consultation_link_fiverr: '',
     consultation_link_calendly: '',
@@ -90,55 +92,35 @@ function buildSettingsObject(
     if (row.setting_key === 'contact_email') settingsObj.contact_email = String(val || '')
     if (row.setting_key === 'footer_text') settingsObj.footer_text = String(val || '')
     if (row.setting_key === 'admin_brand_name') settingsObj.admin_brand_name = String(val || '')
-    if (row.setting_key === 'admin_brand_subtitle') settingsObj.admin_brand_subtitle = String(val || '')
+    if (row.setting_key === 'admin_brand_subtitle')
+      settingsObj.admin_brand_subtitle = String(val || '')
     if (row.setting_key === 'admin_logo_url') settingsObj.admin_logo_url = String(val || '')
     if (row.setting_key === 'social_links' && val && typeof val === 'object') {
-      settingsObj.social_links = { ...settingsObj.social_links, ...(val as Record<string, string>) }
+      settingsObj.social_links = {
+        ...settingsObj.social_links,
+        ...(val as Record<string, string>),
+      }
     }
-    if (row.setting_key === 'profile_image_url') settingsObj.profile_image_url = String(val || '')
+    if (row.setting_key === 'profile_image_url')
+      settingsObj.profile_image_url = String(val || '')
     if (row.setting_key === 'consultation_provider') {
-      const p = String(val || 'upwork')
-      settingsObj.consultation_provider = p === 'fiverr' || p === 'calendly' ? p : 'upwork'
+      const p = String(val || 'internal')
+      settingsObj.consultation_provider =
+        p === 'upwork' || p === 'fiverr' || p === 'calendly' || p === 'internal'
+          ? p
+          : 'internal'
     }
-    if (row.setting_key === 'consultation_link_upwork') settingsObj.consultation_link_upwork = String(val || '')
-    if (row.setting_key === 'consultation_link_fiverr') settingsObj.consultation_link_fiverr = String(val || '')
-    if (row.setting_key === 'consultation_link_calendly') settingsObj.consultation_link_calendly = String(val || '')
+    if (row.setting_key === 'consultation_link_upwork')
+      settingsObj.consultation_link_upwork = String(val || '')
+    if (row.setting_key === 'consultation_link_fiverr')
+      settingsObj.consultation_link_fiverr = String(val || '')
+    if (row.setting_key === 'consultation_link_calendly')
+      settingsObj.consultation_link_calendly = String(val || '')
     if (row.setting_key === 'vapi_public_key') settingsObj.vapi_public_key = String(val || '')
-    if (includeSecrets) {
-      if (row.setting_key === 'openai_api_key') settingsObj.openai_api_key = String(val || '')
-      if (row.setting_key === 'anthropic_api_key') settingsObj.anthropic_api_key = String(val || '')
-      if (row.setting_key === 'gemini_api_key') settingsObj.gemini_api_key = String(val || '')
-      if (row.setting_key === 'openrouter_api_key') settingsObj.openrouter_api_key = String(val || '')
-      if (row.setting_key === 'retell_api_key') settingsObj.retell_api_key = String(val || '')
-      if (row.setting_key === 'elevenlabs_api_key') settingsObj.elevenlabs_api_key = String(val || '')
-    }
   })
 
   return settingsObj
 }
-
-/**
- * Public-safe site settings loader. Never fetches or exposes private AI API keys or webhooks.
- */
-export const getSiteSettings = cache(async (): Promise<{ data?: SettingsFormValues; error?: string }> => {
-  try {
-    const supabase = createPublicClient()
-    const { data, error } = await supabase
-      .from('site_settings')
-      .select('setting_key, setting_value')
-      .in('setting_key', [...PUBLIC_SETTING_KEYS])
-
-    if (error) {
-      console.error('Error fetching site settings:', error)
-      return { error: 'Failed to fetch site settings' }
-    }
-
-    return { data: buildSettingsObject(data, false) }
-  } catch (err) {
-    console.error('Error fetching site settings:', err)
-    return { error: 'Failed to fetch site settings' }
-  }
-})
 
 /**
  * Admin-only settings loader. Secret API keys are NEVER hydrated back to the client
@@ -161,11 +143,11 @@ export async function getAdminSiteSettings(): Promise<{
 
   if (error) {
     console.error('Error fetching admin site settings:', error)
-    return { error: error.message || 'Failed to fetch site settings' }
+    return { error: 'Failed to fetch site settings' }
   }
 
   return {
-    data: buildSettingsObject(data, false),
+    data: buildSettingsObject(data),
     configuredSecrets: buildConfiguredSecretsMap(data),
   }
 }
@@ -207,20 +189,26 @@ export async function updateSiteSettings(
     { setting_key: 'admin_logo_url', setting_value: validatedData.admin_logo_url || '', updated_at: nowIso },
     { setting_key: 'social_links', setting_value: validatedData.social_links, updated_at: nowIso },
     { setting_key: 'profile_image_url', setting_value: validatedData.profile_image_url || '', updated_at: nowIso },
-    { setting_key: 'consultation_provider', setting_value: validatedData.consultation_provider || 'upwork', updated_at: nowIso },
+    { setting_key: 'consultation_provider', setting_value: validatedData.consultation_provider || 'internal', updated_at: nowIso },
     { setting_key: 'consultation_link_upwork', setting_value: validatedData.consultation_link_upwork || '', updated_at: nowIso },
     { setting_key: 'consultation_link_fiverr', setting_value: validatedData.consultation_link_fiverr || '', updated_at: nowIso },
     { setting_key: 'consultation_link_calendly', setting_value: validatedData.consultation_link_calendly || '', updated_at: nowIso },
     { setting_key: 'vapi_public_key', setting_value: validatedData.vapi_public_key || '', updated_at: nowIso },
   ]
 
-  // Write-only secret keys: update only when a new value is provided or explicitly cleared
+  const mutatedSecretKeys: string[] = []
   for (const key of SECRET_SETTING_KEYS) {
     const nextVal = (validatedData[key] || '').trim()
     if (nextVal) {
-      updates.push({ setting_key: key, setting_value: nextVal, updated_at: nowIso })
+      updates.push({
+        setting_key: key,
+        setting_value: encryptSecret(nextVal),
+        updated_at: nowIso,
+      })
+      mutatedSecretKeys.push(`${key}:set`)
     } else if (clearSecrets?.[key]) {
       updates.push({ setting_key: key, setting_value: '', updated_at: nowIso })
+      mutatedSecretKeys.push(`${key}:cleared`)
     }
   }
 
@@ -230,8 +218,10 @@ export async function updateSiteSettings(
 
   if (error) {
     console.error('Error updating site settings:', error)
-    return { error: `Failed to save settings: ${error.message}` }
+    return { error: 'Failed to save settings' }
   }
+
+  invalidateServerApiKeysCache()
 
   const previousProfileUrl = previousImages.get('profile_image_url') || ''
   if (previousProfileUrl && previousProfileUrl !== (validatedData.profile_image_url || '')) {
@@ -243,9 +233,106 @@ export async function updateSiteSettings(
     await deleteStorageFileByUrl(auth.supabase, previousLogoUrl)
   }
 
+  await recordAdminAuditLog({
+    actorId: auth.user?.id,
+    actorEmail: auth.user?.email,
+    action: 'settings.update',
+    resourceType: 'site_settings',
+    metadata: { secretsChanged: mutatedSecretKeys },
+  })
+
+  invalidatePublicTags(CACHE_TAGS.siteSettings)
   revalidatePath('/admin/settings')
+  revalidatePath('/admin/dashboard')
   revalidatePath('/admin', 'layout')
   revalidatePath('/admin/login')
-  revalidatePath('/', 'layout')
+  return { success: true }
+}
+
+export interface CustomRssFeedRecord {
+  name: string
+  url: string
+}
+
+const customRssFeedItemSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  url: z
+    .string()
+    .trim()
+    .url('Invalid RSS feed URL')
+    .refine((u) => u.startsWith('https://'), { message: 'Only https:// RSS feeds are allowed' }),
+})
+
+const customRssFeedsSchema = z.array(customRssFeedItemSchema).max(15)
+
+export async function getAdminCustomRssFeeds(): Promise<{
+  data: CustomRssFeedRecord[]
+  error?: string
+}> {
+  const auth = await requireAdmin()
+  if (auth.error || !auth.supabase) {
+    return { data: [], error: 'Unauthorized' }
+  }
+
+  const { data } = await auth.supabase
+    .from('site_settings')
+    .select('setting_value')
+    .eq('setting_key', 'blog_custom_rss_feeds')
+    .maybeSingle()
+
+  if (Array.isArray(data?.setting_value)) {
+    const normalized: CustomRssFeedRecord[] = []
+    for (const entry of data.setting_value) {
+      if (typeof entry === 'string' && entry.startsWith('https://')) {
+        try {
+          const host = new URL(entry).hostname.replace(/^www\./, '')
+          normalized.push({ name: host, url: entry })
+        } catch {
+          // skip invalid
+        }
+      } else if (
+        entry &&
+        typeof entry === 'object' &&
+        typeof (entry as { url?: unknown }).url === 'string'
+      ) {
+        const url = String((entry as { url: string }).url).trim()
+        const name = String((entry as { name?: string }).name || '').trim() || url
+        if (url.startsWith('https://')) {
+          normalized.push({ name: name.slice(0, 80), url })
+        }
+      }
+    }
+    return { data: normalized }
+  }
+  return { data: [] }
+}
+
+export async function saveAdminCustomRssFeeds(
+  feeds: CustomRssFeedRecord[]
+): Promise<{ success?: true; error?: string }> {
+  const auth = await requireAdmin()
+  if (auth.error || !auth.supabase) {
+    return { error: 'Unauthorized' }
+  }
+
+  const parsed = customRssFeedsSchema.safeParse(feeds)
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message || 'Invalid RSS feed list' }
+  }
+
+  const { error } = await auth.supabase.from('site_settings').upsert(
+    {
+      setting_key: 'blog_custom_rss_feeds',
+      setting_value: parsed.data,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'setting_key' }
+  )
+
+  if (error) {
+    console.error('Error saving custom RSS feeds:', error)
+    return { error: 'Failed to save custom RSS feeds' }
+  }
+
   return { success: true }
 }

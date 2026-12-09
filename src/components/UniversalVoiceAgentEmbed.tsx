@@ -11,15 +11,41 @@ import {
 } from '@/lib/voiceAgentUrl'
 import { DEFAULT_VAPI_AGENT_ID } from '@/lib/vapiConfig'
 
+const TRUSTED_VOICE_IFRAME_HOSTS = new Set([
+  'agent.retellai.com',
+  'elevenlabs.io',
+  'www.elevenlabs.io',
+  'vapi.ai',
+  'app.vapi.ai',
+])
+
 function getSafeHttpsEmbedUrl(raw: string | undefined | null): string {
   const trimmed = (raw || '').trim()
   if (!trimmed) return ''
   try {
     const parsed = new URL(trimmed)
     if (parsed.protocol !== 'https:') return ''
+    // Block self-embedding same-origin pages inside allow-same-origin iframe
+    if (typeof window !== 'undefined' && parsed.origin === window.location.origin) {
+      return ''
+    }
     return parsed.toString()
   } catch {
     return ''
+  }
+}
+
+function isTrustedVoiceOrigin(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase()
+    return (
+      TRUSTED_VOICE_IFRAME_HOSTS.has(host) ||
+      host.endsWith('.retellai.com') ||
+      host.endsWith('.elevenlabs.io') ||
+      host.endsWith('.vapi.ai')
+    )
+  } catch {
+    return false
   }
 }
 
@@ -105,8 +131,12 @@ function IsolatedIframeCard({
           title={title}
           onLoad={() => setLoadedSrc(src)}
           className="relative z-0 block w-full h-full border-0"
-          allow="microphone; autoplay"
-          sandbox="allow-scripts allow-same-origin allow-forms"
+          allow={isTrustedVoiceOrigin(src) ? 'microphone; autoplay' : 'autoplay'}
+          sandbox={
+            isTrustedVoiceOrigin(src)
+              ? 'allow-scripts allow-same-origin allow-forms'
+              : 'allow-scripts allow-forms'
+          }
           referrerPolicy="strict-origin-when-cross-origin"
         />
       </div>
@@ -124,6 +154,7 @@ interface UniversalVoiceAgentEmbedProps {
   defaultVapiPublicKey?: string | null
   projectId?: string
   playgroundAppId?: string
+  useCaseId?: string
   onCallEnded?: () => void
 }
 
@@ -137,6 +168,7 @@ export default function UniversalVoiceAgentEmbed({
   defaultVapiPublicKey,
   projectId,
   playgroundAppId,
+  useCaseId,
   onCallEnded,
 }: UniversalVoiceAgentEmbedProps) {
   const effectiveHint: VoicePlatformHint =
@@ -156,6 +188,7 @@ export default function UniversalVoiceAgentEmbed({
           agentId={config.agentId}
           projectId={projectId}
           playgroundAppId={playgroundAppId}
+          useCaseId={useCaseId}
           onCallEnded={onCallEnded}
         />
       </div>
@@ -183,6 +216,7 @@ export default function UniversalVoiceAgentEmbed({
           agentRole={agentRole}
           projectId={projectId}
           playgroundAppId={playgroundAppId}
+          useCaseId={useCaseId}
           agentId={config.agentId}
           onCallEnded={onCallEnded}
         />

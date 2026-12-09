@@ -1,12 +1,13 @@
 import {
-  getHiddenUseCaseSlugs,
-  getPublishedUseCaseBySlug,
-  getPublishedUseCaseSlugs,
-} from '@/app/admin/(protected)/use-cases/actions'
-import { getSiteSettings } from '@/app/admin/(protected)/settings/actions'
+  getPublicHiddenUseCaseSlugs,
+  getPublicPublishedUseCases,
+  getPublicPublishedUseCaseSlugs,
+  getPublicSiteSettings,
+  getPublicUseCaseBySlug,
+} from '@/lib/data/public'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
-import Image from 'next/image'
+import { SafeImage } from '@/components/SafeImage'
 import {
   ArrowRight,
   CheckCircle2,
@@ -18,13 +19,14 @@ import {
   Zap,
 } from 'lucide-react'
 import { DynamicLucideIcon } from '@/components/DynamicLucideIcon'
-import { DynamicWebRTCVoiceDemo } from '@/components/DynamicWebRTCVoiceDemo'
+import UniversalVoiceAgentEmbed from '@/components/UniversalVoiceAgentEmbed'
 import { isSafeHttpUrl } from '@/lib/url'
 import { serializeJsonLd } from '@/lib/seo/jsonLd'
 import { buildPageMetadata } from '@/lib/seo/metadata'
 import { getSiteUrl, resolveConsultationLink } from '@/lib/seo/site'
 import {
   RICH_USE_CASES,
+  mergePublishedUseCases,
   resolveRichUseCase,
   type UseCaseAccent,
 } from '@/lib/useCasesData'
@@ -34,8 +36,8 @@ export const revalidate = 3600
 export async function generateStaticParams() {
   try {
     const [dbSlugs, hiddenSlugs] = await Promise.all([
-      getPublishedUseCaseSlugs(),
-      getHiddenUseCaseSlugs(),
+      getPublicPublishedUseCaseSlugs(),
+      getPublicHiddenUseCaseSlugs(),
     ])
     const allSlugs = new Set<string>()
     for (const row of dbSlugs) {
@@ -156,8 +158,8 @@ export async function generateMetadata({
 }) {
   const { industry } = await params
   const [{ data: dbUseCase }, hiddenSlugs] = await Promise.all([
-    getPublishedUseCaseBySlug(industry),
-    getHiddenUseCaseSlugs(),
+    getPublicUseCaseBySlug(industry),
+    getPublicHiddenUseCaseSlugs(),
   ])
   const data = resolveRichUseCase(industry, dbUseCase, hiddenSlugs)
 
@@ -185,11 +187,13 @@ export default async function IndustryPage({
 }) {
   const { industry } = await params
 
-  const [{ data: dbUseCase }, hiddenSlugs, { data: settings }] = await Promise.all([
-    getPublishedUseCaseBySlug(industry),
-    getHiddenUseCaseSlugs(),
-    getSiteSettings(),
-  ])
+  const [{ data: dbUseCase }, hiddenSlugs, { data: settings }, { data: allDbUseCases }] =
+    await Promise.all([
+      getPublicUseCaseBySlug(industry),
+      getPublicHiddenUseCaseSlugs(),
+      getPublicSiteSettings(),
+      getPublicPublishedUseCases(true),
+    ])
   const data = resolveRichUseCase(industry, dbUseCase, hiddenSlugs)
 
   if (!data) {
@@ -200,9 +204,33 @@ export default async function IndustryPage({
   const consultationLink = resolveConsultationLink(settings)
   const isExternalConsult = consultationLink.startsWith('http')
   const vapiPublicKey = settings?.vapi_public_key || undefined
+  const liveAgentInput = (data.voice_agent_url || data.vapiAgentId || '').trim()
 
   const siteUrl = getSiteUrl()
   const pageUrl = `${siteUrl}/use-cases/${industry}`
+
+  const industryFaqs = [
+    {
+      question: `How fast can a ${data.name} AI voice agent go live?`,
+      answer: `Most ${data.name.toLowerCase()} voice agents launch into production within 2 to 4 weeks—including script design, CRM/calendar integration${
+        Array.isArray(data.integrations) && data.integrations.length > 0
+          ? ` (${data.integrations.slice(0, 3).join(', ')})`
+          : ''
+      }, edge-case QA, and live call monitoring.`,
+    },
+    {
+      question: `Can the ${data.name} agent transfer callers to a live human when needed?`,
+      answer: `Yes. Warm SIP transfers with whispered caller context and automatic SMS/CRM summaries are built in, so urgent or high-value ${data.name.toLowerCase()} inquiries reach your team instantly without making callers repeat themselves.`,
+    },
+    {
+      question: `Does the AI handle interruptions and natural conversation?`,
+      answer: `Yes. Using low-latency voice orchestration (Vapi, Retell, or ElevenLabs Conversational AI), the agent supports sub-second turn detection, barge-in interruption handling, and domain-specific ${data.name.toLowerCase()} vocabulary.`,
+    },
+    {
+      question: `How do you measure ROI and call quality after deployment?`,
+      answer: `Every call generates structured transcripts, intent tags, booking outcomes, and recording links synced straight to your CRM so you can track answer rate, conversion rate, and cost per booked appointment in real time.`,
+    },
+  ]
 
   const useCaseStructuredData = {
     '@context': 'https://schema.org',
@@ -231,6 +259,17 @@ export default async function IndustryPage({
           { '@type': 'ListItem', position: 3, name: data.name, item: pageUrl },
         ],
       },
+      {
+        '@type': 'FAQPage',
+        mainEntity: industryFaqs.map((faq) => ({
+          '@type': 'Question',
+          name: faq.question,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: faq.answer,
+          },
+        })),
+      },
     ],
   }
 
@@ -239,11 +278,13 @@ export default async function IndustryPage({
     (isSafeHttpUrl(data.cover_image_url) ||
       (data.cover_image_url.startsWith('/') && !data.cover_image_url.startsWith('//')))
 
-  // Pick 3 related use cases for cross-discovery at the bottom
-  const currentIdx = RICH_USE_CASES.findIndex((u) => u.industry_slug === data.industry_slug)
-  const relatedUseCases = RICH_USE_CASES.filter(
-    (u) => u.industry_slug !== data.industry_slug
-  ).slice(currentIdx >= 0 ? currentIdx % Math.max(1, RICH_USE_CASES.length - 4) : 0, (currentIdx >= 0 ? currentIdx % Math.max(1, RICH_USE_CASES.length - 4) : 0) + 3)
+  // Pick 3 related published use cases (respecting hiddenSlugs + custom DB rows, never 404ing)
+  const visiblePool = mergePublishedUseCases(allDbUseCases || null, hiddenSlugs)
+  const currentIdx = visiblePool.findIndex((u) => u.industry_slug === data.industry_slug)
+  const candidates = visiblePool.filter((u) => u.industry_slug !== data.industry_slug)
+  const startOffset =
+    candidates.length > 3 && currentIdx >= 0 ? currentIdx % Math.max(1, candidates.length - 3) : 0
+  const relatedUseCases = candidates.slice(startOffset, startOffset + 3)
 
   return (
     <div className="bg-white dark:bg-black text-gray-900 dark:text-white min-h-screen pt-14 pb-24 transition-colors duration-300 overflow-x-clip">
@@ -256,19 +297,19 @@ export default async function IndustryPage({
         {/* Breadcrumbs */}
         <nav
           aria-label="Breadcrumb"
-          className="flex flex-wrap items-center text-sm text-gray-500 dark:text-zinc-400 mb-8 gap-1"
+          className="flex flex-wrap items-center text-sm text-gray-600 dark:text-zinc-400 mb-8 gap-1"
         >
           <Link href="/" className="hover:text-black dark:hover:text-white transition-colors">
             Home
           </Link>
-          <ChevronRight className="h-4 w-4 mx-1 opacity-60" />
+          <ChevronRight className="h-4 w-4 mx-1 opacity-60" aria-hidden="true" />
           <Link
             href="/use-cases"
             className="hover:text-black dark:hover:text-white transition-colors"
           >
             Use Cases
           </Link>
-          <ChevronRight className="h-4 w-4 mx-1 opacity-60" />
+          <ChevronRight className="h-4 w-4 mx-1 opacity-60" aria-hidden="true" />
           <span className="font-medium text-gray-900 dark:text-white bg-black/5 dark:bg-white/10 px-2.5 py-0.5 rounded-md">
             {data.name}
           </span>
@@ -312,11 +353,11 @@ export default async function IndustryPage({
                 <span>Build My {data.name} Agent</span>
               </Link>
               <Link
-                href="/playground"
+                href={`/playground?agent=${encodeURIComponent(data.industry_slug)}`}
                 className="inline-flex items-center justify-center gap-2 rounded-xl border border-black/15 dark:border-white/15 bg-black/[0.03] dark:bg-white/[0.04] px-6 py-3.5 text-sm font-semibold text-gray-900 dark:text-white hover:bg-black/[0.07] dark:hover:bg-white/10 transition-colors"
               >
                 <span>Try Live Voice Demos</span>
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>
 
@@ -346,7 +387,7 @@ export default async function IndustryPage({
           <div className="lg:col-span-5 relative z-10">
             <div className="relative aspect-[4/3] w-full overflow-hidden rounded-3xl border border-black/10 dark:border-white/15 shadow-2xl bg-zinc-900">
               {hasSafeCover && (
-                <Image
+                <SafeImage
                   src={data.cover_image_url}
                   alt={`${data.name} AI Voice Agent Deployment`}
                   fill
@@ -520,38 +561,28 @@ export default async function IndustryPage({
 
           {/* Right 5 Columns: Sample Call Dialogue + Live Demo (if configured) */}
           <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-24">
-            {/* Live WebRTC Demo Card when agent ID is configured */}
-            {data.vapiAgentId && (
+            {/* Live Voice Demo Card when agent URL or ID is configured */}
+            {liveAgentInput && (
               <div className="rounded-3xl border border-black/10 dark:border-white/15 bg-gray-50 dark:bg-zinc-900/90 p-6 shadow-xl">
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <h2 className="text-xl font-bold text-gray-950 dark:text-white">
                     Talk to the {data.name} Agent
                   </h2>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                    <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                    <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
                     Live
                   </span>
                 </div>
                 <p className="text-gray-600 dark:text-zinc-400 text-sm mb-5">
                   Start a live microphone session to test real-time qualification for {data.name}.
                 </p>
-                <DynamicWebRTCVoiceDemo
+                <UniversalVoiceAgentEmbed
+                  agentInput={liveAgentInput}
                   agentRole={data.name}
-                  apiKey={vapiPublicKey}
-                  vapiAgentId={(() => {
-                    const urlOrId = data.vapiAgentId
-                    if (urlOrId.includes('vapi.ai')) {
-                      try {
-                        const urlObj = new URL(urlOrId)
-                        const assistantId =
-                          urlObj.searchParams.get('assistantId') || urlObj.searchParams.get('id')
-                        if (assistantId) return assistantId
-                      } catch {
-                        // Ignore URL parse issues and use raw ID
-                      }
-                    }
-                    return urlOrId
-                  })()}
+                  categoryHint={data.categoryTag}
+                  platformHint="auto"
+                  defaultVapiPublicKey={vapiPublicKey}
+                  useCaseId={data.id}
                 />
               </div>
             )}
@@ -594,11 +625,11 @@ export default async function IndustryPage({
 
               <div className="pt-2 space-y-2.5">
                 <Link
-                  href="/playground"
+                  href={`/playground?agent=${encodeURIComponent(data.industry_slug)}`}
                   className={`flex w-full items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-bold transition-all shadow-md ${palette.ctaBtn}`}
                 >
                   <span>Test Live Voice Agents in Playground</span>
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
                 <Link
                   href="/#estimator"
@@ -610,6 +641,37 @@ export default async function IndustryPage({
             </div>
           </div>
         </div>
+
+        {/* Industry FAQ Section (mirrors FAQPage JSON-LD) */}
+        <section className="mt-20 pt-14 border-t border-black/10 dark:border-white/10">
+          <div className="max-w-3xl mb-8">
+            <h2 className="text-2xl sm:text-3xl font-bold text-gray-950 dark:text-white">
+              {data.name} Voice AI — Frequently Asked Questions
+            </h2>
+            <p className="text-sm text-gray-600 dark:text-zinc-400 mt-1">
+              Common technical and deployment questions from {data.name.toLowerCase()} teams.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {industryFaqs.map((faq, idx) => (
+              <details
+                key={idx}
+                open={idx < 2}
+                className="group rounded-2xl border border-black/10 dark:border-white/10 bg-gray-50/70 dark:bg-zinc-900/60 p-5"
+              >
+                <summary className="cursor-pointer list-none font-bold text-gray-950 dark:text-white flex items-center justify-between gap-3">
+                  <span>{faq.question}</span>
+                  <span className="text-xs font-mono text-gray-500 dark:text-zinc-400 shrink-0 group-open:rotate-45 transition-transform">
+                    +
+                  </span>
+                </summary>
+                <p className="mt-3 text-sm text-gray-700 dark:text-zinc-300 leading-relaxed">
+                  {faq.answer}
+                </p>
+              </details>
+            ))}
+          </div>
+        </section>
 
         {/* Related Use Cases Cross-Navigation */}
         {relatedUseCases.length > 0 && (

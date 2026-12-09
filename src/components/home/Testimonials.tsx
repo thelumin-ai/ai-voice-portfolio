@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
-import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
+import { SafeImage } from "@/components/SafeImage";
 import { Pause, Play, PlayCircle, Quote, Star } from "lucide-react";
 import { Swiper, SwiperSlide } from "swiper/react";
 import type { Swiper as SwiperInstance } from "swiper";
@@ -9,58 +9,12 @@ import { A11y, Autoplay, Keyboard, Pagination } from "swiper/modules";
 import "swiper/css";
 import "swiper/css/pagination";
 import { sanitizeHref, isSafeHttpUrl } from "@/lib/url";
+import { DEFAULT_TESTIMONIALS_SEED } from "@/lib/content/defaults";
 import type { TestimonialRecord } from "@/lib/types";
 
-const defaultTestimonials: TestimonialRecord[] = [
-    {
-        client_name: "Sarah Jenkins",
-        company: "Elevation Real Estate",
-        content: "Before Abimbola's AI voice agent, our reps spent 6 hours a day dialing un-qualified leads. Now, the AI calls every new lead within 5 seconds, qualifies them, and books them straight to our Calendly. We've seen a 300% increase in connected calls.",
-        rating: 5,
-        image_url: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?q=80&w=200&auto=format&fit=crop",
-        status: "published",
-    },
-    {
-        client_name: "Michael Chen",
-        company: "SunPower Solutions",
-        content: "We deployed the outbound pre-qualification agent for our solar campaigns. It handles 500+ calls daily without breaking a sweat, handling objections like 'not interested' with perfect rebuttals. It feels like we hired an army of SDRs.",
-        rating: 5,
-        image_url: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?q=80&w=200&auto=format&fit=crop",
-        status: "published",
-    },
-    {
-        client_name: "David Rodriguez",
-        company: "Apex Home Services",
-        content: "Missed calls used to mean lost revenue for our plumbing business. The inbound 24/7 AI agent Abimbola built now answers every single call, gets the customer's issue, and dispatches the right tech. It paid for itself in week one.",
-        rating: 5,
-        image_url: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?q=80&w=200&auto=format&fit=crop",
-        status: "published",
-    },
-    {
-        client_name: "Emily Watson",
-        company: "TechFlow SaaS",
-        content: "Our tier-1 support was overwhelmed. The AI voice router now handles all 'where is my order' and 'reset password' queries automatically, passing only complex issues to our human agents. Incredible latency and natural voice.",
-        rating: 5,
-        image_url: "https://images.unsplash.com/photo-1580489944761-15a19d654956?q=80&w=200&auto=format&fit=crop",
-        status: "published",
-    },
-    {
-        client_name: "James Carter",
-        company: "Carter Legal Group",
-        content: "The intake automation system is flawless. The AI conducts a natural discovery call with potential clients, extracting key legal details before scheduling a consultation with our attorneys.",
-        rating: 5,
-        image_url: "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?q=80&w=200&auto=format&fit=crop",
-        status: "published",
-    },
-    {
-        client_name: "Anita Patel",
-        company: "Global Logistics Inc",
-        content: "We needed a scalable way to confirm delivery schedules. The AI agent makes hundreds of outbound confirmation calls daily and updates our ERP in real-time. A masterpiece of automation.",
-        rating: 5,
-        image_url: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop",
-        status: "published",
-    },
-];
+const defaultTestimonials: TestimonialRecord[] = DEFAULT_TESTIMONIALS_SEED.map((t) => ({
+    ...t,
+}));
 
 function TestimonialAvatar({ imageUrl, name }: { imageUrl?: string | null; name: string }) {
     const [hasError, setHasError] = useState(false);
@@ -71,7 +25,7 @@ function TestimonialAvatar({ imageUrl, name }: { imageUrl?: string | null; name:
 
     if (isSafeSrc && !hasError) {
         return (
-            <Image
+            <SafeImage
                 src={trimmedUrl}
                 alt={name}
                 width={56}
@@ -116,7 +70,24 @@ function chunkArray<T>(arr: T[], size: number): T[][] {
 
 export default function Testimonials({ initialTestimonials }: { initialTestimonials?: TestimonialRecord[] }) {
     const swiperRef = useRef<SwiperInstance | null>(null);
+    const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
     const [isPaused, setIsPaused] = useState(false);
+
+    useEffect(() => {
+        if (typeof window === "undefined" || !window.matchMedia) return;
+        const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+        const sync = () => {
+            const reduced = mq.matches;
+            setPrefersReducedMotion(reduced);
+            if (reduced) {
+                swiperRef.current?.autoplay?.stop();
+                setIsPaused(true);
+            }
+        };
+        sync();
+        mq.addEventListener?.("change", sync);
+        return () => mq.removeEventListener?.("change", sync);
+    }, []);
 
     const testimonials = (() => {
         if (!initialTestimonials || initialTestimonials.length === 0) return defaultTestimonials;
@@ -207,7 +178,7 @@ export default function Testimonials({ initialTestimonials }: { initialTestimoni
                     </p>
                 </div>
 
-                {slides.length > 1 && (
+                {slides.length > 1 && !prefersReducedMotion && (
                     <div className="flex justify-end mb-4">
                         <button
                             type="button"
@@ -234,6 +205,9 @@ export default function Testimonials({ initialTestimonials }: { initialTestimoni
                     <Swiper
                         onSwiper={(swiper) => {
                             swiperRef.current = swiper;
+                            if (prefersReducedMotion) {
+                                swiper.autoplay?.stop();
+                            }
                         }}
                         modules={[Pagination, Autoplay, Keyboard, A11y]}
                         spaceBetween={30}
@@ -241,11 +215,11 @@ export default function Testimonials({ initialTestimonials }: { initialTestimoni
                         keyboard={{ enabled: true }}
                         pagination={{ clickable: true }}
                         autoplay={
-                            slides.length > 1
+                            slides.length > 1 && !prefersReducedMotion
                                 ? { delay: 6500, disableOnInteraction: true, pauseOnMouseEnter: true }
                                 : false
                         }
-                        loop={slides.length > 1}
+                        loop={slides.length > 2}
                         a11y={{
                             enabled: true,
                             prevSlideMessage: "Previous client testimonials",
