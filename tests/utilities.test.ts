@@ -4,6 +4,10 @@ import { isSafeHttpUrl, sanitizeHref, validateImageFile } from '../src/lib/url.t
 import { extractStoragePathFromUrl } from '../src/lib/storage.ts'
 import { getErrorMessage } from '../src/lib/errors.ts'
 import { serializeJsonLd } from '../src/lib/seo/jsonLd.ts'
+import {
+  buildCoverPromptFromBlog,
+  buildCoverPromptFromPortfolio,
+} from '../src/lib/admin/coverPrompt.ts'
 
 test('isSafeHttpUrl accepts http/https and rejects unsafe protocols', () => {
   assert.equal(isSafeHttpUrl('https://example.com/path?a=1'), true)
@@ -91,4 +95,34 @@ test('serializeJsonLd escapes closing script characters to prevent HTML breakout
   })
   assert.equal(output.includes('<'), false)
   assert.equal(output.includes('\\u003c/script>'), true)
+})
+
+test('buildCoverPromptFromBlog extracts title, excerpt, and headings while enforcing no-text art direction', () => {
+  assert.equal(buildCoverPromptFromBlog({}), '')
+
+  const prompt = buildCoverPromptFromBlog({
+    title: 'Sub-500ms Voice AI Pipelines for Real Estate',
+    excerpt: 'How WebRTC voice agents qualify inbound leads before competitors answer.',
+    content: '## Latency Architecture\nDetails...\n## CRM Webhook Sync\nMore...\n## Sources & Further Reading\nLinks',
+  })
+
+  assert.equal(prompt.includes('Sub-500ms Voice AI Pipelines for Real Estate'), true)
+  assert.equal(prompt.includes('Latency Architecture'), true)
+  assert.equal(prompt.includes('CRM Webhook Sync'), true)
+  assert.equal(prompt.includes('Sources & Further Reading'), false)
+  assert.equal(prompt.includes('NO text'), true)
+})
+
+test('buildCoverPromptFromPortfolio derives visual cover prompt from project details', () => {
+  assert.equal(buildCoverPromptFromPortfolio({}), '')
+
+  const prompt = buildCoverPromptFromPortfolio({
+    title: 'Solar Qualification Voice Concierge',
+    industryTag: 'Solar & Energy',
+    description: 'Outbound AI agent verifying homeowner roof eligibility.',
+  })
+
+  assert.equal(prompt.includes('Solar Qualification Voice Concierge'), true)
+  assert.equal(prompt.includes('Solar & Energy'), true)
+  assert.equal(prompt.includes('NO text'), true)
 })

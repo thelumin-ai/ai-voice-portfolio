@@ -57,6 +57,7 @@ export interface GeneratedBlogDraft {
   excerpt: string
   content: string
   coverImagePrompt?: string
+  autoGenerateCover?: boolean
   modelUsed?: string
 }
 
@@ -137,6 +138,7 @@ export function BlogAiStudio({ onDraftGenerated, onClose }: BlogAiStudioProps) {
     'playground'
   )
   const [citeSources, setCiteSources] = useState(true)
+  const [autoGenerateCover, setAutoGenerateCover] = useState(false)
 
   const [isGenerating, setIsGenerating] = useState(false)
   const [aiError, setAiError] = useState<string | null>(null)
@@ -388,6 +390,7 @@ export function BlogAiStudio({ onDraftGenerated, onClose }: BlogAiStudioProps) {
         excerpt: data.excerpt || '',
         content: data.content || '',
         coverImagePrompt: data.coverImagePrompt || '',
+        autoGenerateCover,
         modelUsed: data.modelUsed || activeModelId,
       })
     } catch (err) {
@@ -1042,15 +1045,26 @@ export function BlogAiStudio({ onDraftGenerated, onClose }: BlogAiStudioProps) {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-adm-border">
-              <label className="inline-flex items-center gap-2 text-xs text-adm-text cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={citeSources}
-                  onChange={(e) => setCiteSources(e.target.checked)}
-                  className="rounded border-adm-border"
-                />
-                <span>Cite &amp; link selected news sources in Markdown</span>
-              </label>
+              <div className="flex flex-wrap items-center gap-4">
+                <label className="inline-flex items-center gap-2 text-xs text-adm-text cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={citeSources}
+                    onChange={(e) => setCiteSources(e.target.checked)}
+                    className="adm-checkbox"
+                  />
+                  <span>Cite &amp; link selected news sources</span>
+                </label>
+                <label className="inline-flex items-center gap-2 text-xs text-adm-text cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={autoGenerateCover}
+                    onChange={(e) => setAutoGenerateCover(e.target.checked)}
+                    className="adm-checkbox"
+                  />
+                  <span>Also auto-generate cover image</span>
+                </label>
+              </div>
 
               <div className="flex flex-wrap gap-2">
                 <Button

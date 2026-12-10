@@ -26,6 +26,7 @@ import {
   Pencil,
   RotateCcw,
   Sparkles,
+  Wand2,
 } from 'lucide-react'
 import { blogPostSchema, BlogPostFormValues } from '@/lib/validations/blog'
 import { Button } from '@/components/ui/button'
@@ -38,6 +39,7 @@ import { useAdminPreferences } from '@/components/admin/AdminPreferencesContext'
 import { useAdminToast } from '@/components/admin/AdminToast'
 import { createClient } from '@/lib/supabase/client'
 import { generateAndUploadAiCover } from '@/lib/admin/aiCoverUpload'
+import { buildCoverPromptFromBlog } from '@/lib/admin/coverPrompt'
 import { getErrorMessage } from '@/lib/errors'
 import { isSafeHttpUrl, validateImageFile } from '@/lib/url'
 import { createBlogPost, updateBlogPost } from './actions'
@@ -81,6 +83,7 @@ export function BlogForm({ initialData }: BlogFormProps) {
     slug?: string
     excerpt?: string
     content?: string
+    coverImagePrompt?: string
     savedAt?: string
   } | null>(null)
 
@@ -170,6 +173,7 @@ export function BlogForm({ initialData }: BlogFormProps) {
             slug: slugVal,
             excerpt: excerptVal,
             content: contentVal,
+            coverImagePrompt: imageAiPrompt,
             savedAt: new Date().toISOString(),
           })
         )
@@ -178,7 +182,7 @@ export function BlogForm({ initialData }: BlogFormProps) {
       }
     }, 1200)
     return () => window.clearTimeout(timer)
-  }, [draftStorageKey, form.formState.isDirty, titleVal, slugVal, excerptVal, contentVal])
+  }, [draftStorageKey, form.formState.isDirty, titleVal, slugVal, excerptVal, contentVal, imageAiPrompt])
 
   const handleInlineImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -246,6 +250,60 @@ export function BlogForm({ initialData }: BlogFormProps) {
     }
   }
 
+  const handleGenerateCoverImage = async (promptOverride?: string) => {
+    let resolvedPrompt = (typeof promptOverride === 'string' ? promptOverride : imageAiPrompt).trim()
+    if (!resolvedPrompt) {
+      resolvedPrompt = buildCoverPromptFromBlog({
+        title: form.getValues('title'),
+        excerpt: form.getValues('excerpt'),
+        content: form.getValues('content'),
+      })
+      if (resolvedPrompt) {
+        setImageAiPrompt(resolvedPrompt)
+      }
+    }
+    if (!resolvedPrompt) {
+      setAiCoverError('Write or generate a blog post first, or enter a visual prompt above.')
+      return
+    }
+    setIsGeneratingImage(true)
+    setAiCoverError(null)
+    try {
+      const { publicUrl, provider } = await generateAndUploadAiCover({
+        supabase,
+        prompt: resolvedPrompt,
+        folder: 'blog',
+      })
+      form.setValue('cover_image_url', publicUrl, {
+        shouldValidate: true,
+        shouldDirty: true,
+      })
+      setShowImageAi(false)
+      toast.success(provider ? `Cover image generated with ${provider}` : 'Cover image generated')
+    } catch (err: unknown) {
+      const msg = getErrorMessage(err, 'Error generating image')
+      setAiCoverError(msg)
+      toast.error(msg)
+    } finally {
+      setIsGeneratingImage(false)
+    }
+  }
+
+  const handlePullPromptFromBlog = () => {
+    const derived = buildCoverPromptFromBlog({
+      title: form.getValues('title'),
+      excerpt: form.getValues('excerpt'),
+      content: form.getValues('content'),
+    })
+    if (!derived) {
+      setAiCoverError('Add a post title, excerpt, or body content first to derive a cover prompt.')
+      return
+    }
+    setAiCoverError(null)
+    setImageAiPrompt(derived)
+    toast.success('Cover prompt updated from blog content')
+  }
+
   const applyGeneratedDraft = (draft: GeneratedBlogDraft) => {
     if (draft.title) form.setValue('title', draft.title, { shouldValidate: true, shouldDirty: true })
     if (draft.slug) {
@@ -258,8 +316,19 @@ export function BlogForm({ initialData }: BlogFormProps) {
     if (draft.content) {
       form.setValue('content', draft.content, { shouldValidate: true, shouldDirty: true })
     }
-    if (draft.coverImagePrompt) {
-      setImageAiPrompt(draft.coverImagePrompt)
+    const resolvedCoverPrompt =
+      draft.coverImagePrompt?.trim() ||
+      buildCoverPromptFromBlog({
+        title: draft.title,
+        excerpt: draft.excerpt,
+        content: draft.content,
+      })
+    if (resolvedCoverPrompt) {
+      setImageAiPrompt(resolvedCoverPrompt)
+      setAiCoverError(null)
+      if (!form.getValues('cover_image_url')?.trim()) {
+        setShowImageAi(true)
+      }
     }
     setPendingDraft(null)
     setShowAiWriter(false)
@@ -268,6 +337,9 @@ export function BlogForm({ initialData }: BlogFormProps) {
         ? `News-grounded draft generated with ${draft.modelUsed}`
         : 'AI draft generated'
     )
+    if (draft.autoGenerateCover && resolvedCoverPrompt) {
+      void handleGenerateCoverImage(resolvedCoverPrompt)
+    }
   }
 
   const handleDraftGenerated = (draft: GeneratedBlogDraft) => {
@@ -278,29 +350,6 @@ export function BlogForm({ initialData }: BlogFormProps) {
       return
     }
     applyGeneratedDraft(draft)
-  }
-
-  const handleGenerateCoverImage = async () => {
-    if (!imageAiPrompt.trim()) return
-    setIsGeneratingImage(true)
-    setAiCoverError(null)
-    try {
-      const { publicUrl } = await generateAndUploadAiCover({
-        supabase,
-        prompt: imageAiPrompt,
-        folder: 'blog',
-      })
-      form.setValue('cover_image_url', publicUrl, {
-        shouldValidate: true,
-        shouldDirty: true,
-      })
-      setShowImageAi(false)
-      toast.success('Cover image generated')
-    } catch (err: unknown) {
-      setAiCoverError(getErrorMessage(err, 'Error generating image'))
-    } finally {
-      setIsGeneratingImage(false)
-    }
   }
 
   const onSubmit = async (values: BlogPostFormValues) => {
@@ -359,6 +408,7 @@ export function BlogForm({ initialData }: BlogFormProps) {
                 if (restorableDraft.slug) form.setValue('slug', restorableDraft.slug, { shouldDirty: true })
                 if (restorableDraft.excerpt !== undefined) form.setValue('excerpt', restorableDraft.excerpt, { shouldDirty: true })
                 if (restorableDraft.content) form.setValue('content', restorableDraft.content, { shouldDirty: true })
+                if (restorableDraft.coverImagePrompt) setImageAiPrompt(restorableDraft.coverImagePrompt)
                 setRestorableDraft(null)
                 toast.success('Autosaved draft restored')
               }}
@@ -762,18 +812,38 @@ export function BlogForm({ initialData }: BlogFormProps) {
           <CardContent className="pt-5 space-y-4">
             {showImageAi && (
               <div className="p-3.5 bg-adm-accent-soft border border-adm-accent/30 rounded-xl space-y-3">
-                <h4 className="text-sm font-semibold text-adm-text flex items-center gap-2">
-                  <Bot className="w-4 h-4 text-adm-accent" />
-                  Generate Cover Image
-                </h4>
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-sm font-semibold text-adm-text flex items-center gap-2">
+                    <Bot className="w-4 h-4 text-adm-accent" />
+                    Generate Cover Image
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={handlePullPromptFromBlog}
+                    disabled={isGeneratingImage}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-adm-accent hover:underline disabled:opacity-50"
+                    title="Auto-build visual prompt from your blog title, excerpt, and headings"
+                  >
+                    <Wand2 className="w-3 h-3" />
+                    From Blog
+                  </button>
+                </div>
                 <textarea
                   aria-label="Cover image generation prompt"
                   value={imageAiPrompt}
-                  onChange={(e) => setImageAiPrompt(e.target.value)}
-                  placeholder="Describe the editorial visual style..."
-                  className="adm-input"
-                  rows={2}
+                  onChange={(e) => {
+                    setImageAiPrompt(e.target.value)
+                    if (aiCoverError) setAiCoverError(null)
+                  }}
+                  placeholder="Auto-filled from your generated blog, or describe your custom editorial visual..."
+                  className="adm-input text-xs leading-relaxed"
+                  rows={4}
                 />
+                {aiCoverError && (
+                  <p role="alert" className="adm-error leading-snug">
+                    {aiCoverError}
+                  </p>
+                )}
                 <div className="flex justify-end gap-2">
                   <Button
                     type="button"
@@ -786,7 +856,7 @@ export function BlogForm({ initialData }: BlogFormProps) {
                   <Button
                     type="button"
                     size="sm"
-                    onClick={handleGenerateCoverImage}
+                    onClick={() => handleGenerateCoverImage()}
                     disabled={isGeneratingImage}
                   >
                     {isGeneratingImage ? (
@@ -817,13 +887,24 @@ export function BlogForm({ initialData }: BlogFormProps) {
                   shouldDirty: true,
                 })
               }}
-              error={form.formState.errors.cover_image_url?.message || aiCoverError || undefined}
+              error={form.formState.errors.cover_image_url?.message || (!showImageAi ? aiCoverError || undefined : undefined)}
               extraActions={
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => setShowImageAi(!showImageAi)}
+                  onClick={() => {
+                    const nextOpen = !showImageAi
+                    setShowImageAi(nextOpen)
+                    if (nextOpen && !imageAiPrompt.trim()) {
+                      const derived = buildCoverPromptFromBlog({
+                        title: form.getValues('title'),
+                        excerpt: form.getValues('excerpt'),
+                        content: form.getValues('content'),
+                      })
+                      if (derived) setImageAiPrompt(derived)
+                    }
+                  }}
                 >
                   <Sparkles className="w-4 h-4 mr-2 text-adm-accent" />
                   AI Generate

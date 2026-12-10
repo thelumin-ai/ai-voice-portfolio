@@ -5,6 +5,7 @@ import { checkRateLimitAsync } from '@/lib/server/rateLimit'
 import { getServerApiKeys } from '@/lib/server/secrets'
 import { getSiteUrl } from '@/lib/seo/site'
 import { getDefaultModelForProvider, type AiProviderId } from '@/lib/ai/models'
+import { buildCoverPromptFromBlog } from '@/lib/admin/coverPrompt'
 
 export const maxDuration = 60
 
@@ -513,13 +514,23 @@ export async function POST(req: Request) {
         const angles = Array.isArray(parsed.angles) ? parsed.angles : []
         return NextResponse.json({ angles, modelUsed: model })
       }
+      const title = typeof parsed.title === 'string' ? parsed.title : ''
+      const slug = typeof parsed.slug === 'string' ? parsed.slug : ''
+      const excerpt = typeof parsed.excerpt === 'string' ? parsed.excerpt : ''
+      const content = typeof parsed.content === 'string' ? parsed.content : ''
+      const rawCoverPrompt =
+        typeof parsed.coverImagePrompt === 'string' && parsed.coverImagePrompt.trim()
+          ? parsed.coverImagePrompt.trim()
+          : typeof parsed.cover_image_prompt === 'string' && parsed.cover_image_prompt.trim()
+          ? parsed.cover_image_prompt.trim()
+          : buildCoverPromptFromBlog({ title, excerpt, content })
+
       return NextResponse.json({
-        title: typeof parsed.title === 'string' ? parsed.title : '',
-        slug: typeof parsed.slug === 'string' ? parsed.slug : '',
-        excerpt: typeof parsed.excerpt === 'string' ? parsed.excerpt : '',
-        content: typeof parsed.content === 'string' ? parsed.content : '',
-        coverImagePrompt:
-          typeof parsed.coverImagePrompt === 'string' ? parsed.coverImagePrompt : '',
+        title,
+        slug,
+        excerpt,
+        content,
+        coverImagePrompt: rawCoverPrompt,
         modelUsed: model,
       })
     } catch {
