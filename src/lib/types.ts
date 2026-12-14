@@ -201,6 +201,9 @@ export interface SiteSettingsRecord {
     twitter?: string
     linkedin?: string
     github?: string
+    tiktok?: string
+    instagram?: string
+    youtube?: string
   }
   profile_image_url?: string
   consultation_provider?: 'internal' | 'upwork' | 'fiverr' | 'calendly' | string

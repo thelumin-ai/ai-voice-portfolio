@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { SafeImage } from "@/components/SafeImage";
-import { Pause, Play, PlayCircle, Quote, Star } from "lucide-react";
+import { PlayCircle, Quote, Star } from "lucide-react";
 import { Swiper, SwiperSlide } from "swiper/react";
 import type { Swiper as SwiperInstance } from "swiper";
 import { A11y, Autoplay, Keyboard, Pagination } from "swiper/modules";
@@ -82,7 +82,6 @@ export default function Testimonials({
     const sectionHeading = { ...defaultSectionsContent.testimonials, ...(heading || {}) };
     const swiperRef = useRef<SwiperInstance | null>(null);
     const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
-    const [isPaused, setIsPaused] = useState(false);
 
     useEffect(() => {
         if (typeof window === "undefined" || !window.matchMedia) return;
@@ -92,7 +91,6 @@ export default function Testimonials({
             setPrefersReducedMotion(reduced);
             if (reduced) {
                 swiperRef.current?.autoplay?.stop();
-                setIsPaused(true);
             }
         };
         sync();
@@ -107,18 +105,6 @@ export default function Testimonials({
     })();
 
     const slides = chunkArray(testimonials, 3);
-
-    const toggleAutoplay = () => {
-        const instance = swiperRef.current;
-        if (!instance?.autoplay) return;
-        if (isPaused) {
-            instance.autoplay.start();
-            setIsPaused(false);
-        } else {
-            instance.autoplay.stop();
-            setIsPaused(true);
-        }
-    };
 
     const renderCard = (testimonial: TestimonialRecord, index: number) => {
         const starCount = getSafeRating(testimonial.rating);
@@ -193,29 +179,6 @@ export default function Testimonials({
                         {sectionHeading.subtitle}
                     </p>
                 </div>
-
-                {slides.length > 1 && !prefersReducedMotion && (
-                    <div className="flex justify-end mb-4">
-                        <button
-                            type="button"
-                            onClick={toggleAutoplay}
-                            aria-pressed={isPaused}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-zinc-900 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors"
-                        >
-                            {isPaused ? (
-                                <>
-                                    <Play className="w-3.5 h-3.5" aria-hidden="true" />
-                                    Resume Autoplay
-                                </>
-                            ) : (
-                                <>
-                                    <Pause className="w-3.5 h-3.5" aria-hidden="true" />
-                                    Pause Autoplay
-                                </>
-                            )}
-                        </button>
-                    </div>
-                )}
 
                 <div className="relative pb-14">
                     <Swiper

@@ -80,7 +80,14 @@ const fetchSiteAndContentBundleCached = unstable_cache(
         admin_brand_name: '',
         admin_brand_subtitle: '',
         admin_logo_url: '',
-        social_links: { twitter: '', linkedin: '', github: '' },
+        social_links: {
+          twitter: '',
+          linkedin: '',
+          github: '',
+          tiktok: '',
+          instagram: '',
+          youtube: '',
+        },
         profile_image_url: '',
         consultation_provider: 'internal',
         consultation_link_upwork: '',
@@ -106,7 +113,14 @@ const fetchSiteAndContentBundleCached = unstable_cache(
 
       const settings: SiteSettingsRecord = {
         ...defaults.settings,
-        social_links: { twitter: '', linkedin: '', github: '' },
+        social_links: {
+          twitter: '',
+          linkedin: '',
+          github: '',
+          tiktok: '',
+          instagram: '',
+          youtube: '',
+        },
       }
       let hero = defaultSiteContentBundle.hero
       let about = defaultAboutContent

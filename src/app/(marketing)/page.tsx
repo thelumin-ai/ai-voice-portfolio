@@ -149,6 +149,9 @@ export default async function Home() {
     settings?.social_links?.linkedin,
     settings?.social_links?.github,
     settings?.social_links?.twitter,
+    settings?.social_links?.tiktok,
+    settings?.social_links?.instagram,
+    settings?.social_links?.youtube,
   ].filter((link): link is string => Boolean(link));
 
   const homeStructuredData = {

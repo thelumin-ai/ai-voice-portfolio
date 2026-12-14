@@ -1,6 +1,6 @@
 import { getPublicPublishedBlogIndex, getPublicSeoByPath } from "@/lib/data/public"
 import Link from "next/link"
-import { ChevronRight, Rss } from "lucide-react"
+import { ChevronRight } from "lucide-react"
 import { isSafeHttpUrl } from "@/lib/url"
 import { buildPageMetadata } from "@/lib/seo/metadata"
 import { getSiteUrl } from "@/lib/seo/site"
@@ -122,22 +122,13 @@ export default async function BlogIndexPage() {
                     <span className="text-black dark:text-white bg-black/5 dark:bg-white/10 px-2 py-1 rounded transition-colors duration-300">Blog</span>
                 </nav>
 
-                <div className="mb-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-                    <div>
-                        <h1 className="text-4xl md:text-5xl font-extrabold text-black dark:text-white mb-4 transition-colors duration-300">
-                            Insights &amp; <span className="text-blue-600 dark:text-blue-500">Case Studies</span>
-                        </h1>
-                        <p className="text-lg sm:text-xl text-gray-600 dark:text-gray-400 transition-colors duration-300">
-                            Architectures, engineering teardowns, and production lessons from AI voice deployments.
-                        </p>
-                    </div>
-                    <Link
-                        href="/rss.xml"
-                        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-zinc-900 text-xs font-semibold text-gray-700 dark:text-zinc-300 hover:border-orange-500/40 hover:text-orange-600 dark:hover:text-orange-400 transition-colors self-start sm:self-auto"
-                    >
-                        <Rss className="w-3.5 h-3.5 text-orange-500" aria-hidden="true" />
-                        <span>RSS Feed</span>
-                    </Link>
+                <div className="mb-10">
+                    <h1 className="text-4xl md:text-5xl font-extrabold text-black dark:text-white mb-4 transition-colors duration-300">
+                        Insights &amp; <span className="text-blue-600 dark:text-blue-500">Case Studies</span>
+                    </h1>
+                    <p className="text-lg sm:text-xl text-gray-600 dark:text-gray-400 transition-colors duration-300">
+                        Architectures, engineering teardowns, and production lessons from AI voice deployments.
+                    </p>
                 </div>
 
                 {indexItems.length === 0 ? (

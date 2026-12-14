@@ -76,6 +76,9 @@ export function SettingsForm({
         twitter: initialData.social_links?.twitter ?? '',
         linkedin: initialData.social_links?.linkedin ?? '',
         github: initialData.social_links?.github ?? '',
+        tiktok: initialData.social_links?.tiktok ?? '',
+        instagram: initialData.social_links?.instagram ?? '',
+        youtube: initialData.social_links?.youtube ?? '',
       },
       profile_image_url: initialData.profile_image_url ?? '',
       consultation_provider: initialData.consultation_provider ?? 'internal',
@@ -399,6 +402,51 @@ export function SettingsForm({
             />
             {form.formState.errors.social_links?.github && (
               <p className="adm-error">{form.formState.errors.social_links.github.message}</p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="set-tiktok" className="adm-label">
+              TikTok URL
+            </label>
+            <input
+              id="set-tiktok"
+              {...form.register('social_links.tiktok')}
+              className="adm-input"
+              placeholder="https://www.tiktok.com/@yourhandle"
+            />
+            {form.formState.errors.social_links?.tiktok && (
+              <p className="adm-error">{form.formState.errors.social_links.tiktok.message}</p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="set-instagram" className="adm-label">
+              Instagram URL
+            </label>
+            <input
+              id="set-instagram"
+              {...form.register('social_links.instagram')}
+              className="adm-input"
+              placeholder="https://instagram.com/yourhandle"
+            />
+            {form.formState.errors.social_links?.instagram && (
+              <p className="adm-error">{form.formState.errors.social_links.instagram.message}</p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="set-youtube" className="adm-label">
+              YouTube URL
+            </label>
+            <input
+              id="set-youtube"
+              {...form.register('social_links.youtube')}
+              className="adm-input"
+              placeholder="https://youtube.com/@yourchannel"
+            />
+            {form.formState.errors.social_links?.youtube && (
+              <p className="adm-error">{form.formState.errors.social_links.youtube.message}</p>
             )}
           </div>
         </CardContent>

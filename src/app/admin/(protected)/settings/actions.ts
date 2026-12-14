@@ -72,7 +72,14 @@ function buildSettingsObject(
     admin_brand_name: '',
     admin_brand_subtitle: '',
     admin_logo_url: '',
-    social_links: { twitter: '', linkedin: '', github: '' },
+    social_links: {
+      twitter: '',
+      linkedin: '',
+      github: '',
+      tiktok: '',
+      instagram: '',
+      youtube: '',
+    },
     profile_image_url: '',
     consultation_provider: 'internal',
     consultation_link_upwork: '',
@@ -242,6 +249,7 @@ export async function updateSiteSettings(
   })
 
   invalidatePublicTags(CACHE_TAGS.siteSettings)
+  revalidatePath('/', 'layout')
   revalidatePath('/admin/settings')
   revalidatePath('/admin/dashboard')
   revalidatePath('/admin', 'layout')
