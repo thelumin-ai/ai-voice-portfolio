@@ -6,6 +6,12 @@ import {
   parseRssOrAtomXml,
 } from '../src/lib/ai/rss.ts'
 import { CURATED_AI_MODELS, mergeDiscoveredModels } from '../src/lib/ai/models.ts'
+import {
+  buildOpenAiImagePayload,
+  pickGeminiImageModels,
+  pickMostActionableError,
+  pickOpenAiImageModels,
+} from '../src/lib/ai/imageModels.ts'
 
 test('isSafePublicFeedUrl permits public HTTPS feeds and blocks SSRF targets', () => {
   assert.equal(isSafePublicFeedUrl('https://techcrunch.com/category/artificial-intelligence/feed/'), true)
@@ -95,4 +101,46 @@ test('mergeDiscoveredModels filters non-text models and preserves curated fronti
   ])
   assert.equal(mergedAnthropic.length, CURATED_AI_MODELS.anthropic.length + 1)
   assert.equal(mergedAnthropic.some((m) => m.id === 'claude-sonnet-5-5'), true)
+})
+
+test('pickGeminiImageModels discovers active generateContent image models and ranks newest first', () => {
+  const picked = pickGeminiImageModels([
+    { name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent'] },
+    { name: 'models/gemini-2.5-flash-image', supportedGenerationMethods: ['generateContent'] },
+    { name: 'models/gemini-3.1-flash-image', supportedGenerationMethods: ['generateContent'] },
+    { name: 'models/imagen-3.0-generate-002', supportedGenerationMethods: ['predict'] },
+    { name: 'models/gemini-3-pro-image-preview', supportedGenerationMethods: ['generateContent'] },
+  ])
+
+  assert.equal(picked[0], 'gemini-3.1-flash-image')
+  assert.equal(picked.includes('imagen-3.0-generate-002'), false)
+  assert.equal(picked.includes('gemini-2.5-flash'), false)
+  assert.equal(picked.includes('gemini-2.5-flash-image'), true)
+})
+
+test('pickOpenAiImageModels selects active GPT Image models, ignores retired dall-e, and omits response_format', () => {
+  const picked = pickOpenAiImageModels([
+    { id: 'dall-e-3' },
+    { id: 'gpt-image-1' },
+    { id: 'gpt-image-2.6-flare' },
+    { id: 'gpt-image-2.5-sunburst' },
+    { id: 'gpt-5' },
+  ])
+
+  assert.equal(picked[0], 'gpt-image-2.6-flare')
+  assert.equal(picked.includes('dall-e-3'), false)
+  assert.equal(picked.includes('gpt-5'), false)
+
+  const payload = buildOpenAiImagePayload('gpt-image-2.6-flare', 'Editorial studio art')
+  assert.equal('response_format' in payload, false)
+  assert.equal(payload.model, 'gpt-image-2.6-flare')
+  assert.equal(payload.size, '1536x1024')
+
+  assert.equal(
+    pickMostActionableError([
+      { model: 'gemini-3.1-flash-image', error: 'Quota exceeded for billing tier' },
+      { model: 'gemini-2.5-flash-image', error: 'Model not found (404)' },
+    ]),
+    'gemini-3.1-flash-image: Quota exceeded for billing tier'
+  )
 })

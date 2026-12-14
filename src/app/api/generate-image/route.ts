@@ -7,6 +7,15 @@ import { getServerApiKeys } from '@/lib/server/secrets'
 import { assertSafePublicHttpsUrl } from '@/lib/server/safeFetch'
 import { getSiteUrl } from '@/lib/seo/site'
 import { logEvent } from '@/lib/server/logger'
+import {
+  buildOpenAiImagePayload,
+  CURATED_OPENROUTER_IMAGE_MODELS,
+  pickGeminiImageModels,
+  pickMostActionableError,
+  pickOpenAiImageModels,
+  type RawGeminiModelEntry,
+  type RawOpenAiModelEntry,
+} from '@/lib/ai/imageModels'
 
 export const maxDuration = 60
 
@@ -18,6 +27,12 @@ interface GeneratedImagePayload {
 }
 
 const ALLOWED_FOLDERS = new Set(['blog', 'covers', 'use-cases', 'icons'])
+const MODEL_CACHE_TTL_MS = 10 * 60_000
+
+const discoveredModelCache: {
+  gemini?: { models: string[]; expiresAt: number }
+  openai?: { models: string[]; expiresAt: number }
+} = {}
 
 function normalizeFolder(raw: unknown): string {
   if (typeof raw !== 'string') return 'covers'
@@ -62,11 +77,66 @@ async function downloadRemoteImageAsBase64(
   }
 }
 
+async function discoverGeminiImageModels(apiKey: string): Promise<string[]> {
+  const now = Date.now()
+  if (discoveredModelCache.gemini && discoveredModelCache.gemini.expiresAt > now) {
+    return discoveredModelCache.gemini.models
+  }
+  try {
+    const res = await fetch(
+      'https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',
+      {
+        headers: { 'x-goog-api-key': apiKey },
+        signal: AbortSignal.timeout(8_000),
+      }
+    )
+    if (res.ok) {
+      const data = await res.json().catch(() => ({}))
+      const picked = pickGeminiImageModels(data?.models as RawGeminiModelEntry[])
+      discoveredModelCache.gemini = { models: picked, expiresAt: now + MODEL_CACHE_TTL_MS }
+      return picked
+    }
+  } catch {
+    // Fall back cleanly to curated list
+  }
+  return pickGeminiImageModels(null)
+}
+
+async function discoverOpenAiImageModels(apiKey: string): Promise<string[]> {
+  const now = Date.now()
+  if (discoveredModelCache.openai && discoveredModelCache.openai.expiresAt > now) {
+    return discoveredModelCache.openai.models
+  }
+  try {
+    const res = await fetch('https://api.openai.com/v1/models', {
+      headers: { Authorization: `Bearer ${apiKey}` },
+      signal: AbortSignal.timeout(8_000),
+    })
+    if (res.ok) {
+      const data = await res.json().catch(() => ({}))
+      const picked = pickOpenAiImageModels(data?.data as RawOpenAiModelEntry[])
+      discoveredModelCache.openai = { models: picked, expiresAt: now + MODEL_CACHE_TTL_MS }
+      return picked
+    }
+  } catch {
+    // Fall back cleanly to curated list
+  }
+  return pickOpenAiImageModels(null)
+}
+
 async function generateWithGeminiContentModel(
   apiKey: string,
   model: string,
-  prompt: string
+  prompt: string,
+  withImageConfig = true
 ): Promise<GeneratedImagePayload> {
+  const generationConfig: Record<string, unknown> = {
+    responseModalities: ['TEXT', 'IMAGE'],
+  }
+  if (withImageConfig) {
+    generationConfig.imageConfig = { aspectRatio: '16:9' }
+  }
+
   const response = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     {
@@ -76,8 +146,8 @@ async function generateWithGeminiContentModel(
         'x-goog-api-key': apiKey,
       },
       body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { responseModalities: ['TEXT', 'IMAGE'] },
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig,
       }),
       signal: AbortSignal.timeout(40_000),
     }
@@ -85,21 +155,30 @@ async function generateWithGeminiContentModel(
 
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
-    throw new Error(data?.error?.message || `Gemini ${model} HTTP ${response.status}`)
+    const msg = data?.error?.message || `HTTP ${response.status}`
+    // Some preview Gemini image models reject `imageConfig`; retry cleanly once without it
+    if (withImageConfig && response.status === 400 && /imageConfig|aspectRatio|Unknown name/i.test(msg)) {
+      return generateWithGeminiContentModel(apiKey, model, prompt, false)
+    }
+    throw new Error(msg)
   }
 
   const parts = data?.candidates?.[0]?.content?.parts || []
   const imagePart = parts.find(
-    (p: { inlineData?: { mimeType?: string; data?: string }; inline_data?: { mime_type?: string; data?: string } }) => {
+    (p: {
+      inlineData?: { mimeType?: string; data?: string }
+      inline_data?: { mime_type?: string; data?: string }
+    }) => {
       const inline = p?.inlineData || p?.inline_data
-      const mime = (inline as { mimeType?: string; mime_type?: string } | undefined)?.mimeType ||
+      const mime =
+        (inline as { mimeType?: string; mime_type?: string } | undefined)?.mimeType ||
         (inline as { mimeType?: string; mime_type?: string } | undefined)?.mime_type
       return typeof mime === 'string' && mime.startsWith('image/') && typeof inline?.data === 'string'
     }
   )
 
   if (!imagePart) {
-    throw new Error(`Gemini ${model} returned no image payload`)
+    throw new Error('Returned no image payload')
   }
 
   const inline = imagePart.inlineData || imagePart.inline_data
@@ -111,83 +190,28 @@ async function generateWithGeminiContentModel(
   }
 }
 
-async function generateWithGeminiImagen(
-  apiKey: string,
-  prompt: string
-): Promise<GeneratedImagePayload> {
-  const model = 'imagen-3.0-generate-002'
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:predict`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-      },
-      body: JSON.stringify({
-        instances: [{ prompt }],
-        parameters: { sampleCount: 1, aspectRatio: '16:9' },
-      }),
-      signal: AbortSignal.timeout(40_000),
-    }
-  )
-
-  const data = await response.json().catch(() => ({}))
-  if (!response.ok) {
-    throw new Error(data?.error?.message || `Imagen HTTP ${response.status}`)
-  }
-
-  const pred = data?.predictions?.[0]
-  if (typeof pred?.bytesBase64Encoded !== 'string' || !pred.bytesBase64Encoded) {
-    throw new Error('Imagen returned no image bytes')
-  }
-
-  return {
-    base64: pred.bytesBase64Encoded,
-    mimeType: (typeof pred.mimeType === 'string' && pred.mimeType) || 'image/png',
-    provider: 'gemini',
-    model,
-  }
-}
-
 async function generateWithGemini(apiKey: string, prompt: string): Promise<GeneratedImagePayload> {
-  const attempts: Array<() => Promise<GeneratedImagePayload>> = [
-    () => generateWithGeminiContentModel(apiKey, 'gemini-2.5-flash-image', prompt),
-    () => generateWithGeminiContentModel(apiKey, 'gemini-2.0-flash-preview-image-generation', prompt),
-    () => generateWithGeminiImagen(apiKey, prompt),
-  ]
+  const candidateModels = await discoverGeminiImageModels(apiKey)
+  const attempts: Array<{ model: string; error: string }> = []
 
-  let lastErr = 'Gemini image generation failed'
-  for (const run of attempts) {
+  for (const model of candidateModels) {
     try {
-      return await run()
+      return await generateWithGeminiContentModel(apiKey, model, prompt, true)
     } catch (err) {
-      lastErr = err instanceof Error ? err.message : String(err)
+      const msg = err instanceof Error ? err.message : String(err)
+      attempts.push({ model, error: msg })
     }
   }
-  throw new Error(lastErr)
+  throw new Error(pickMostActionableError(attempts))
 }
 
 async function generateWithOpenAIModel(
   apiKey: string,
-  model: 'gpt-image-1' | 'dall-e-3',
-  prompt: string
+  model: string,
+  prompt: string,
+  includeSize = true
 ): Promise<GeneratedImagePayload> {
-  const payload =
-    model === 'gpt-image-1'
-      ? {
-          model: 'gpt-image-1',
-          prompt,
-          size: '1536x1024',
-          quality: 'medium',
-        }
-      : {
-          model: 'dall-e-3',
-          prompt,
-          size: '1792x1024',
-          quality: 'standard',
-          response_format: 'b64_json',
-        }
+  const payload = buildOpenAiImagePayload(model, prompt, { includeSize })
 
   const response = await fetch('https://api.openai.com/v1/images/generations', {
     method: 'POST',
@@ -201,7 +225,12 @@ async function generateWithOpenAIModel(
 
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
-    throw new Error(data?.error?.message || `OpenAI ${model} HTTP ${response.status}`)
+    const msg = data?.error?.message || `HTTP ${response.status}`
+    // Retry once without explicit size if a specific GPT Image variant only supports default size
+    if (includeSize && response.status === 400 && /\bsize\b/i.test(msg)) {
+      return generateWithOpenAIModel(apiKey, model, prompt, false)
+    }
+    throw new Error(msg)
   }
 
   const first = data?.data?.[0]
@@ -223,18 +252,22 @@ async function generateWithOpenAIModel(
     }
   }
 
-  throw new Error(`OpenAI ${model} returned no image payload`)
+  throw new Error('Returned no image payload')
 }
 
 async function generateWithOpenAI(apiKey: string, prompt: string): Promise<GeneratedImagePayload> {
-  try {
-    return await generateWithOpenAIModel(apiKey, 'gpt-image-1', prompt)
-  } catch (err1) {
-    const msg1 = err1 instanceof Error ? err1.message : String(err1)
-    logEvent('warn', 'api.generate_image.openai_gpt_image_1_failed', { error: msg1 })
-    // Fallback to dall-e-3 (works on unverified OpenAI orgs where gpt-image-1 returns 403)
-    return await generateWithOpenAIModel(apiKey, 'dall-e-3', prompt)
+  const candidateModels = await discoverOpenAiImageModels(apiKey)
+  const attempts: Array<{ model: string; error: string }> = []
+
+  for (const model of candidateModels) {
+    try {
+      return await generateWithOpenAIModel(apiKey, model, prompt, true)
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      attempts.push({ model, error: msg })
+    }
   }
+  throw new Error(pickMostActionableError(attempts))
 }
 
 async function generateWithOpenRouterModel(
@@ -260,7 +293,7 @@ async function generateWithOpenRouterModel(
 
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
-    throw new Error(data?.error?.message || `OpenRouter ${model} HTTP ${response.status}`)
+    throw new Error(data?.error?.message || `HTTP ${response.status}`)
   }
 
   const msg = data?.choices?.[0]?.message
@@ -279,7 +312,6 @@ async function generateWithOpenRouterModel(
     }
   }
 
-  // Some OpenRouter models return multimodal content arrays with image_url blocks
   if (Array.isArray(msg?.content)) {
     for (const block of msg.content) {
       const candidateUrl = block?.image_url?.url || block?.url
@@ -292,23 +324,23 @@ async function generateWithOpenRouterModel(
     }
   }
 
-  throw new Error(`OpenRouter ${model} returned no image payload`)
+  throw new Error('Returned no image payload')
 }
 
 async function generateWithOpenRouter(
   apiKey: string,
   prompt: string
 ): Promise<GeneratedImagePayload> {
-  const models = ['google/gemini-2.5-flash-image', 'openai/gpt-5-image-mini']
-  let lastErr = 'OpenRouter image generation failed'
-  for (const model of models) {
+  const attempts: Array<{ model: string; error: string }> = []
+  for (const model of CURATED_OPENROUTER_IMAGE_MODELS) {
     try {
       return await generateWithOpenRouterModel(apiKey, model, prompt)
     } catch (err) {
-      lastErr = err instanceof Error ? err.message : String(err)
+      const msg = err instanceof Error ? err.message : String(err)
+      attempts.push({ model, error: msg })
     }
   }
-  throw new Error(lastErr)
+  throw new Error(pickMostActionableError(attempts))
 }
 
 export async function POST(req: Request) {
@@ -404,7 +436,6 @@ export async function POST(req: Request) {
     }
 
     // Upload directly to Supabase Storage on the server using the authenticated admin client
-    // (avoids browser CSP `connect-src data:` blocks and browser Storage RLS JWT mismatches)
     const mimeExt =
       (generated.mimeType.split('/')[1] || 'png')
         .toLowerCase()
@@ -437,7 +468,6 @@ export async function POST(req: Request) {
       error: uploadError.message || 'Storage upload failed',
     })
 
-    // Return base64 fallback so client can attempt upload if server lacked bucket permission
     return NextResponse.json({
       base64: generated.base64,
       mimeType: generated.mimeType,
