@@ -5,7 +5,7 @@ import { checkRateLimitAsync } from '@/lib/server/rateLimit'
 import { getServerApiKeys } from '@/lib/server/secrets'
 import { getSiteUrl } from '@/lib/seo/site'
 import { getDefaultModelForProvider, type AiProviderId } from '@/lib/ai/models'
-import { buildCoverPromptFromBlog } from '@/lib/admin/coverPrompt'
+import { ensurePhotorealisticCoverPrompt } from '@/lib/admin/coverPrompt'
 
 export const maxDuration = 60
 
@@ -423,7 +423,7 @@ export async function POST(req: Request) {
         'Use crisp H2 (`##`) and H3 (`###`) headings, bullet lists, concrete scenarios, and short punchy paragraphs.',
         citationInstruction,
         ctaInstruction,
-        'Output ONLY a raw JSON object with keys: "title", "slug" (lowercase hyphenated), "excerpt" (1-2 crisp sentences <= 180 chars), "content" (full Markdown article), and "coverImagePrompt" (a clean visual prompt for generating an editorial blog cover image without text). Do NOT wrap the JSON in markdown fences.',
+        'Output ONLY a raw JSON object with keys: "title", "slug" (lowercase hyphenated), "excerpt" (1-2 crisp sentences <= 180 chars), "content" (full Markdown article), and "coverImagePrompt" (a detailed, 100% PHOTOREALISTIC editorial magazine photography prompt in Bloomberg Businessweek / Fast Company style describing a real physical location, real human subject(s) in a candid moment matching this exact article\'s industry, authentic natural lighting, and 35mm f/1.8 camera framing for high blog click-through — STRICTLY FORBIDDEN: abstract art, 3D renders, glassmorphism, glowing neon/purple waves, holograms, glowing brains, sci-fi robots, or any text/words/letters/logos). Do NOT wrap the JSON in markdown fences.',
       ]
         .filter(Boolean)
         .join('\n')
@@ -518,12 +518,17 @@ export async function POST(req: Request) {
       const slug = typeof parsed.slug === 'string' ? parsed.slug : ''
       const excerpt = typeof parsed.excerpt === 'string' ? parsed.excerpt : ''
       const content = typeof parsed.content === 'string' ? parsed.content : ''
-      const rawCoverPrompt =
+      const llmCoverPrompt =
         typeof parsed.coverImagePrompt === 'string' && parsed.coverImagePrompt.trim()
           ? parsed.coverImagePrompt.trim()
           : typeof parsed.cover_image_prompt === 'string' && parsed.cover_image_prompt.trim()
           ? parsed.cover_image_prompt.trim()
-          : buildCoverPromptFromBlog({ title, excerpt, content })
+          : ''
+      const rawCoverPrompt = ensurePhotorealisticCoverPrompt(llmCoverPrompt, {
+        title,
+        excerpt,
+        content,
+      })
 
       return NextResponse.json({
         title,

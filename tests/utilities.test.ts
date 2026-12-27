@@ -7,6 +7,8 @@ import { serializeJsonLd } from '../src/lib/seo/jsonLd.ts'
 import {
   buildCoverPromptFromBlog,
   buildCoverPromptFromPortfolio,
+  enforceRealismOnImagePrompt,
+  ensurePhotorealisticCoverPrompt,
 } from '../src/lib/admin/coverPrompt.ts'
 
 test('isSafeHttpUrl accepts http/https and rejects unsafe protocols', () => {
@@ -111,6 +113,39 @@ test('buildCoverPromptFromBlog extracts title, excerpt, and headings while enfor
   assert.equal(prompt.includes('CRM Webhook Sync'), true)
   assert.equal(prompt.includes('Sources & Further Reading'), false)
   assert.equal(prompt.includes('NO text'), true)
+  assert.equal(prompt.includes('NO abstract art'), true)
+  assert.equal(/real estate advisor/i.test(prompt), true)
+  assert.equal(/3d glassmorphic|acoustic waveform/i.test(prompt), false)
+})
+
+test('ensurePhotorealisticCoverPrompt replaces abstract AI clichés and enforceRealismOnImagePrompt guards short prompts', () => {
+  const replaced = ensurePhotorealisticCoverPrompt(
+    'Abstract glowing blue 3D glassmorphic acoustic waveform floating in dark space',
+    {
+      title: 'Solar Pre-Qualification AI Playbook',
+      excerpt: 'How rooftop solar installers book 3x more site visits.',
+    }
+  )
+  assert.equal(/solar panels/i.test(replaced), true)
+  assert.equal(/NO abstract art/i.test(replaced), true)
+  assert.equal(/3d glassmorphic/i.test(replaced), false)
+
+  const customLlmPhoto = ensurePhotorealisticCoverPrompt(
+    'Candid photo of two SaaS founders reviewing call analytics at a sunlit café table.',
+    { title: 'Solar Pre-Qualification AI Playbook' }
+  )
+  assert.equal(customLlmPhoto.includes('sunlit café table'), true)
+  assert.equal(
+    ensurePhotorealisticCoverPrompt(customLlmPhoto, { title: 'Solar Pre-Qualification AI Playbook' }),
+    customLlmPhoto
+  )
+
+  const guarded = enforceRealismOnImagePrompt('Sales founder taking a phone call in a modern office')
+  assert.equal(/35mm full-frame camera/i.test(guarded), true)
+  assert.equal(/NO abstract art/i.test(guarded), true)
+
+  const explicitArt = enforceRealismOnImagePrompt('Watercolor painting of a coastal house')
+  assert.equal(explicitArt, 'Watercolor painting of a coastal house')
 })
 
 test('buildCoverPromptFromPortfolio derives visual cover prompt from project details', () => {
@@ -125,4 +160,6 @@ test('buildCoverPromptFromPortfolio derives visual cover prompt from project det
   assert.equal(prompt.includes('Solar Qualification Voice Concierge'), true)
   assert.equal(prompt.includes('Solar & Energy'), true)
   assert.equal(prompt.includes('NO text'), true)
+  assert.equal(prompt.includes('NO abstract art'), true)
+  assert.equal(/solar panels/i.test(prompt), true)
 })

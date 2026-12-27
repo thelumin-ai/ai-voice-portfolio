@@ -7,6 +7,7 @@ import type { ClientVoiceAgentConfig } from '@/lib/voiceAgentUrl'
 import { PlaygroundIcon } from '@/components/PlaygroundIcon'
 import UniversalVoiceAgentEmbed from '@/components/UniversalVoiceAgentEmbed'
 import { trackEvent } from '@/lib/analytics'
+import { defaultSubPagesContent, type SubPagesContent } from '@/lib/content/defaults'
 
 export interface PlaygroundAgentClientItem {
   id: string
@@ -22,6 +23,7 @@ interface PlaygroundClientProps {
   initialAgents: PlaygroundAgentClientItem[]
   vapiPublicKey: string
   consultationLink: string
+  pageCopy?: SubPagesContent
 }
 
 function matchAgentFromParam(
@@ -48,7 +50,9 @@ export function PlaygroundClient({
   initialAgents,
   vapiPublicKey,
   consultationLink,
+  pageCopy,
 }: PlaygroundClientProps) {
+  const copy = { ...defaultSubPagesContent, ...(pageCopy || {}) }
   const [selectedAgentId, setSelectedAgentId] = useState(initialAgents[0]?.id || '')
   const [showConsultPopup, setShowConsultPopup] = useState(false)
   const [mobileDescExpanded, setMobileDescExpanded] = useState(false)
@@ -118,14 +122,15 @@ export function PlaygroundClient({
         {/* Stable Zero-Shift Header */}
         <div className="max-w-3xl mb-8 sm:mb-12">
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-black dark:text-white mb-4 transition-colors duration-300 leading-tight">
-            Talk to an{' '}
-            <span className="text-blue-600 dark:text-blue-500 font-mono tracking-tighter">
-              AI Voice Agent
-            </span>
+            {copy.playground_title_prefix}{' '}
+            {copy.playground_title_highlight && (
+              <span className="text-blue-600 dark:text-blue-500 font-mono tracking-tighter">
+                {copy.playground_title_highlight}
+              </span>
+            )}
           </h1>
           <p className="text-base sm:text-xl text-gray-600 dark:text-gray-400 transition-colors duration-300">
-            Experience ultra-low latency voice AI across ElevenLabs, Vapi, and Retell directly in
-            your browser. Select an agent below to start talking.
+            {copy.playground_subtitle}
           </p>
         </div>
 
@@ -249,7 +254,7 @@ export function PlaygroundClient({
                     <Activity className="w-3.5 h-3.5 mr-2 shrink-0" aria-hidden="true" /> Latency
                   </span>
                   <span className="text-emerald-700 dark:text-emerald-400 font-mono transition-colors duration-300">
-                    ~400ms
+                    {copy.playground_latency_label}
                   </span>
                 </div>
                 <div className="flex justify-between items-center text-sm gap-2">
@@ -257,7 +262,7 @@ export function PlaygroundClient({
                     <ShieldCheck className="w-3.5 h-3.5 mr-2 shrink-0" aria-hidden="true" /> Security
                   </span>
                   <span className="text-black dark:text-white text-xs font-medium transition-colors duration-300">
-                    TLS / HIPAA-Ready Architecture
+                    {copy.playground_security_label}
                   </span>
                 </div>
               </div>
@@ -285,10 +290,10 @@ export function PlaygroundClient({
             <div className="mt-6 max-w-2xl mx-auto bg-blue-50 dark:bg-blue-950/25 border border-blue-500/25 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors duration-300">
               <div className="text-left">
                 <p className="font-bold text-gray-900 dark:text-white text-sm sm:text-base">
-                  Want this agent connected to your CRM &amp; phone lines?
+                  {copy.playground_cta_heading}
                 </p>
                 <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-0.5">
-                  Custom scripts, instant lead callbacks, and live calendar booking in 1–3 weeks.
+                  {copy.playground_cta_subtext}
                 </p>
               </div>
               <Link
@@ -298,7 +303,7 @@ export function PlaygroundClient({
                 onClick={() => trackEvent('cta_clicked', 'playground_card')}
                 className="inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-2.5 rounded-xl text-sm shrink-0 transition-colors"
               >
-                Book Strategy Call
+                {copy.playground_cta_button}
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </Link>
             </div>
@@ -322,10 +327,10 @@ export function PlaygroundClient({
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
           <h3 className="text-xl font-bold text-black dark:text-white mb-2 pr-8 transition-colors duration-300">
-            Impressed by the Demo?
+            {copy.playground_popup_title}
           </h3>
           <p className="text-gray-600 dark:text-gray-400 text-sm mb-6 transition-colors duration-300">
-            Let&apos;s integrate an AI voice agent like this directly into your phone lines and CRM.
+            {copy.playground_popup_text}
           </p>
           <Link
             href={consultationLink}
@@ -334,7 +339,7 @@ export function PlaygroundClient({
             onClick={() => trackEvent('cta_clicked', 'playground_post_call_popup')}
             className="block w-full text-center bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg transition-colors"
           >
-            Book Consultation
+            {copy.playground_popup_button}
           </Link>
         </div>
       )}

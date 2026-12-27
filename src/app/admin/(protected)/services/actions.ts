@@ -3,7 +3,12 @@
 import { serviceSchema, ServiceFormValues } from '@/lib/validations/service'
 import { requireAdmin } from '@/lib/auth/admin'
 import { reorderAdminTableItems } from '@/lib/server/reorder'
-import { updateAdminRowStatus } from '@/lib/server/adminMutations'
+import {
+  buildNoRowsAffectedError,
+  formatMutationError,
+  isMissingColumnError,
+  updateAdminRowStatus,
+} from '@/lib/server/adminMutations'
 import { CACHE_TAGS, invalidatePublicTags } from '@/lib/data/cacheTags'
 import { DEFAULT_SERVICES_SEED } from '@/lib/content/defaults'
 import { revalidatePath } from 'next/cache'
@@ -83,18 +88,22 @@ export async function createService(data: ServiceFormValues) {
     display_order: validatedData.display_order ?? 0,
   }
 
-  let { error } = await auth.supabase
+  let res = await auth.supabase
     .from('services')
     .insert([{ ...basePayload, ...(validatedData.link ? { link: validatedData.link } : {}) }])
+    .select('id')
 
-  if (error && isMissingLinkColumnError(error.message)) {
-    const retry = await auth.supabase.from('services').insert([basePayload])
-    error = retry.error
+  if (res.error && isMissingLinkColumnError(res.error.message)) {
+    res = await auth.supabase.from('services').insert([basePayload]).select('id')
   }
 
-  if (error) {
-    console.error('Error creating service:', error)
-    return { error: 'Failed to create service' }
+  if (res.error) {
+    console.error('Error creating service:', res.error)
+    return { error: formatMutationError('Failed to create service', res.error) }
+  }
+
+  if (!res.data || res.data.length === 0) {
+    return { error: buildNoRowsAffectedError('Creating service') }
   }
 
   invalidatePublicTags(CACHE_TAGS.services)
@@ -115,28 +124,45 @@ export async function updateService(id: string, data: ServiceFormValues) {
   }
 
   const validatedData = parsed.data
-  const basePayload = {
+  const corePayload = {
     title: validatedData.title,
     description: validatedData.description,
     icon_name: validatedData.icon_name,
     status: validatedData.status,
     display_order: validatedData.display_order ?? 0,
+  }
+  const withTimestamp = {
+    ...corePayload,
     updated_at: new Date().toISOString(),
   }
 
-  let { error } = await auth.supabase
+  let res = await auth.supabase
     .from('services')
-    .update({ ...basePayload, link: validatedData.link || null })
+    .update({ ...withTimestamp, link: validatedData.link || null })
     .eq('id', id)
+    .select('id')
 
-  if (error && isMissingLinkColumnError(error.message)) {
-    const retry = await auth.supabase.from('services').update(basePayload).eq('id', id)
-    error = retry.error
+  if (res.error && (isMissingLinkColumnError(res.error.message) || isMissingColumnError(res.error.message, 'updated_at'))) {
+    const fallbackPayload: Record<string, unknown> = { ...corePayload }
+    if (!isMissingLinkColumnError(res.error.message)) {
+      fallbackPayload.link = validatedData.link || null
+    }
+    if (!isMissingColumnError(res.error.message, 'updated_at')) {
+      fallbackPayload.updated_at = new Date().toISOString()
+    }
+    res = await auth.supabase.from('services').update(fallbackPayload).eq('id', id).select('id')
+    if (res.error && (isMissingLinkColumnError(res.error.message) || isMissingColumnError(res.error.message, 'updated_at'))) {
+      res = await auth.supabase.from('services').update(corePayload).eq('id', id).select('id')
+    }
   }
 
-  if (error) {
-    console.error('Error updating service:', error)
-    return { error: 'Failed to update service' }
+  if (res.error) {
+    console.error('Error updating service:', res.error)
+    return { error: formatMutationError('Failed to update service', res.error) }
+  }
+
+  if (!res.data || res.data.length === 0) {
+    return { error: buildNoRowsAffectedError('Updating service') }
   }
 
   invalidatePublicTags(CACHE_TAGS.services)
@@ -151,10 +177,19 @@ export async function deleteService(id: string) {
     return { error: 'Unauthorized' }
   }
 
-  const { error } = await auth.supabase.from('services').delete().eq('id', id)
+  const { data: deleted, error } = await auth.supabase
+    .from('services')
+    .delete()
+    .eq('id', id)
+    .select('id')
+
   if (error) {
     console.error('Error deleting service:', error)
-    return { error: 'Failed to delete service' }
+    return { error: formatMutationError('Failed to delete service', error) }
+  }
+
+  if (!deleted || deleted.length === 0) {
+    return { error: buildNoRowsAffectedError('Deleting service') }
   }
 
   invalidatePublicTags(CACHE_TAGS.services)

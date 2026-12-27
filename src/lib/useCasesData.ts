@@ -1428,16 +1428,53 @@ export function resolveRichUseCase(
   }
 
   if (preset && dbRecord) {
+    const ext = dbRecord.extended_content || undefined
     return {
       ...preset,
       id: dbRecord.id || preset.id,
       created_at: dbRecord.created_at || preset.created_at,
       name: dbRecord.name?.trim() || preset.name,
+      categoryTag: ext?.categoryTag?.trim() || preset.categoryTag,
+      accent: ext?.accent || preset.accent,
       headline: dbRecord.headline?.trim() || preset.headline,
       subhead: dbRecord.subhead?.trim() || preset.subhead,
       problem: dbRecord.problem?.trim() || preset.problem,
       cover_image_url: dbRecord.cover_image_url?.trim() || preset.cover_image_url,
       icon_name: dbRecord.icon_name?.trim() || preset.icon_name,
+      deepDive:
+        ext?.deepDive &&
+        (ext.deepDive.title?.trim() ||
+          (Array.isArray(ext.deepDive.paragraphs) && ext.deepDive.paragraphs.length > 0))
+          ? {
+              title: ext.deepDive.title?.trim() || preset.deepDive.title,
+              paragraphs:
+                Array.isArray(ext.deepDive.paragraphs) && ext.deepDive.paragraphs.length > 0
+                  ? ext.deepDive.paragraphs
+                  : preset.deepDive.paragraphs,
+            }
+          : preset.deepDive,
+      scenarios:
+        Array.isArray(ext?.scenarios) && ext.scenarios.length > 0
+          ? ext.scenarios
+          : preset.scenarios,
+      sampleDialogue:
+        ext?.sampleDialogue &&
+        (ext.sampleDialogue.agentName?.trim() ||
+          ext.sampleDialogue.context?.trim() ||
+          (Array.isArray(ext.sampleDialogue.turns) && ext.sampleDialogue.turns.length > 0))
+          ? {
+              agentName: ext.sampleDialogue.agentName?.trim() || preset.sampleDialogue.agentName,
+              context: ext.sampleDialogue.context?.trim() || preset.sampleDialogue.context,
+              turns:
+                Array.isArray(ext.sampleDialogue.turns) && ext.sampleDialogue.turns.length > 0
+                  ? ext.sampleDialogue.turns
+                  : preset.sampleDialogue.turns,
+            }
+          : preset.sampleDialogue,
+      integrations:
+        Array.isArray(ext?.integrations) && ext.integrations.length > 0
+          ? ext.integrations
+          : preset.integrations,
       features:
         Array.isArray(dbRecord.features) && dbRecord.features.length > 0
           ? dbRecord.features
@@ -1451,12 +1488,14 @@ export function resolveRichUseCase(
           ? dbRecord.results
           : preset.results,
       voice_agent_url: dbRecord.voice_agent_url?.trim() || preset.voice_agent_url || null,
+      extended_content: ext || null,
     }
   }
 
   // Custom use case created in Admin that does not match one of the 12 presets:
-  // synthesize tailored, non-generic sections directly from its specific fields!
+  // honor any saved extended_content fields first, and synthesize tailored defaults otherwise.
   const custom = dbRecord!
+  const ext = custom.extended_content || undefined
   const customName = custom.name?.trim() || slug
   const customFeatures =
     Array.isArray(custom.features) && custom.features.length > 0
@@ -1485,9 +1524,9 @@ export function resolveRichUseCase(
     created_at: custom.created_at,
     industry_slug: custom.industry_slug || slug,
     name: customName,
-    categoryTag: `${customName} Voice Automation`,
+    categoryTag: ext?.categoryTag?.trim() || `${customName} Voice Automation`,
     icon_name: custom.icon_name?.trim() || 'Briefcase',
-    accent: 'blue',
+    accent: ext?.accent || 'blue',
     cover_image_url:
       custom.cover_image_url?.trim() ||
       'https://images.unsplash.com/photo-1556157382-97eda2d62296?q=80&w=1200&auto=format&fit=crop',
@@ -1498,53 +1537,92 @@ export function resolveRichUseCase(
     problem:
       custom.problem ||
       `Manual call handling slows down ${customName} response times and leaves revenue on the table.`,
-    deepDive: {
-      title: `How AI Voice Agents Operate in ${customName}`,
-      paragraphs: [
-        custom.subhead ||
-          `Every ${customName} conversation carries domain-specific context, qualification rules, and scheduling logic that generic answering services miss.`,
-        `By combining low-latency neural voice synthesis with real-time tool calling, this ${customName} deployment executes ${customFeatures
-          .slice(0, 3)
-          .join(', ')
-          .toLowerCase()} seamlessly around the clock.`,
-      ],
-    },
-    scenarios: customFlow.slice(0, 3).map((item, idx) => ({
-      title: item.step,
-      trigger: `Stage ${idx + 1} of the ${customName} workflow`,
-      action: item.desc,
-      outcome: customFeatures[idx] || 'Automated resolution & instant CRM sync.',
-    })),
-    sampleDialogue: {
-      context: `Live ${customName} voice automation flow`,
-      agentName: `${customName} AI Specialist`,
-      turns: [
-        {
-          speaker: 'AI',
-          text: `Hello! Thanks for reaching out to our ${customName} desk—how can I help you today?`,
-        },
-        {
-          speaker: 'Caller',
-          text: `Hi, I wanted to get started and check availability this week.`,
-        },
-        {
-          speaker: 'AI',
-          text: `I can take care of that right now. Let me ask two quick questions so we tailor everything to your exact needs.`,
-        },
-        {
-          speaker: 'Caller',
-          text: `Sounds great, go ahead.`,
-        },
-      ],
-    },
+    deepDive:
+      ext?.deepDive &&
+      (ext.deepDive.title?.trim() ||
+        (Array.isArray(ext.deepDive.paragraphs) && ext.deepDive.paragraphs.length > 0))
+        ? {
+            title: ext.deepDive.title?.trim() || `How AI Voice Agents Operate in ${customName}`,
+            paragraphs:
+              Array.isArray(ext.deepDive.paragraphs) && ext.deepDive.paragraphs.length > 0
+                ? ext.deepDive.paragraphs
+                : [
+                    custom.subhead ||
+                      `Every ${customName} conversation carries domain-specific context, qualification rules, and scheduling logic that generic answering services miss.`,
+                  ],
+          }
+        : {
+            title: `How AI Voice Agents Operate in ${customName}`,
+            paragraphs: [
+              custom.subhead ||
+                `Every ${customName} conversation carries domain-specific context, qualification rules, and scheduling logic that generic answering services miss.`,
+              `By combining low-latency neural voice synthesis with real-time tool calling, this ${customName} deployment executes ${customFeatures
+                .slice(0, 3)
+                .join(', ')
+                .toLowerCase()} seamlessly around the clock.`,
+            ],
+          },
+    scenarios:
+      Array.isArray(ext?.scenarios) && ext.scenarios.length > 0
+        ? ext.scenarios
+        : customFlow.slice(0, 3).map((item, idx) => ({
+            title: item.step,
+            trigger: `Stage ${idx + 1} of the ${customName} workflow`,
+            action: item.desc,
+            outcome: customFeatures[idx] || 'Automated resolution & instant CRM sync.',
+          })),
+    sampleDialogue:
+      ext?.sampleDialogue &&
+      (ext.sampleDialogue.agentName?.trim() ||
+        ext.sampleDialogue.context?.trim() ||
+        (Array.isArray(ext.sampleDialogue.turns) && ext.sampleDialogue.turns.length > 0))
+        ? {
+            context: ext.sampleDialogue.context?.trim() || `Live ${customName} voice automation flow`,
+            agentName: ext.sampleDialogue.agentName?.trim() || `${customName} AI Specialist`,
+            turns:
+              Array.isArray(ext.sampleDialogue.turns) && ext.sampleDialogue.turns.length > 0
+                ? ext.sampleDialogue.turns
+                : [
+                    {
+                      speaker: 'AI',
+                      text: `Hello! Thanks for reaching out to our ${customName} desk—how can I help you today?`,
+                    },
+                  ],
+          }
+        : {
+            context: `Live ${customName} voice automation flow`,
+            agentName: `${customName} AI Specialist`,
+            turns: [
+              {
+                speaker: 'AI',
+                text: `Hello! Thanks for reaching out to our ${customName} desk—how can I help you today?`,
+              },
+              {
+                speaker: 'Caller',
+                text: `Hi, I wanted to get started and check availability this week.`,
+              },
+              {
+                speaker: 'AI',
+                text: `I can take care of that right now. Let me ask two quick questions so we tailor everything to your exact needs.`,
+              },
+              {
+                speaker: 'Caller',
+                text: `Sounds great, go ahead.`,
+              },
+            ],
+          },
     features: customFeatures,
     flow: customFlow,
     results:
       Array.isArray(custom.results) && custom.results.length > 0
         ? custom.results
         : [{ stat: '24/7', label: 'Autonomous coverage' }],
-    integrations: ['CRM Webhooks', 'Google Calendar', 'Calendly', 'Twilio SIP', 'n8n'],
+    integrations:
+      Array.isArray(ext?.integrations) && ext.integrations.length > 0
+        ? ext.integrations
+        : ['CRM Webhooks', 'Google Calendar', 'Calendly', 'Twilio SIP', 'n8n'],
     voice_agent_url: custom.voice_agent_url?.trim() || null,
+    extended_content: ext || null,
   }
 }
 

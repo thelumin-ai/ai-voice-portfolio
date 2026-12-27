@@ -3,7 +3,11 @@
 import { playgroundAppSchema, PlaygroundAppFormValues } from '@/lib/validations/playground'
 import { requireAdmin } from '@/lib/auth/admin'
 import { reorderAdminTableItems } from '@/lib/server/reorder'
-import { updateAdminRowStatus } from '@/lib/server/adminMutations'
+import {
+  buildNoRowsAffectedError,
+  formatMutationError,
+  updateAdminRowStatus,
+} from '@/lib/server/adminMutations'
 import { CACHE_TAGS, invalidatePublicTags } from '@/lib/data/cacheTags'
 import { revalidatePath } from 'next/cache'
 
@@ -149,7 +153,11 @@ export async function createPlaygroundApp(data: PlaygroundAppFormValues) {
 
   if (insertResult.error) {
     console.error('Error creating playground app:', insertResult.error)
-    return { error: 'Failed to create playground app' }
+    return { error: formatMutationError('Failed to create playground app', insertResult.error) }
+  }
+
+  if (!insertResult.data) {
+    return { error: buildNoRowsAffectedError('Creating playground app') }
   }
 
   const createdId = insertResult.data?.id || null
@@ -184,19 +192,27 @@ export async function updatePlaygroundApp(id: string, data: PlaygroundAppFormVal
     display_order: validatedData.display_order,
   }
 
-  let { error } = await auth.supabase
+  let res = await auth.supabase
     .from('playground_apps')
     .update({ ...basePayload, icon_name: validatedData.icon_name || null })
     .eq('id', id)
+    .select('id')
 
-  if (error && isMissingIconColumnError(error.message)) {
-    const retry = await auth.supabase.from('playground_apps').update(basePayload).eq('id', id)
-    error = retry.error
+  if (res.error && isMissingIconColumnError(res.error.message)) {
+    res = await auth.supabase
+      .from('playground_apps')
+      .update(basePayload)
+      .eq('id', id)
+      .select('id')
   }
 
-  if (error) {
-    console.error('Error updating playground app:', error)
-    return { error: 'Failed to update playground app' }
+  if (res.error) {
+    console.error('Error updating playground app:', res.error)
+    return { error: formatMutationError('Failed to update playground app', res.error) }
+  }
+
+  if (!res.data || res.data.length === 0) {
+    return { error: buildNoRowsAffectedError('Updating playground app') }
   }
 
   await writePlaygroundIconEntry(auth.supabase, id, validatedData.icon_name || '')
@@ -213,10 +229,19 @@ export async function deletePlaygroundApp(id: string) {
     return { error: 'Unauthorized' }
   }
 
-  const { error } = await auth.supabase.from('playground_apps').delete().eq('id', id)
+  const { data: deleted, error } = await auth.supabase
+    .from('playground_apps')
+    .delete()
+    .eq('id', id)
+    .select('id')
+
   if (error) {
     console.error('Error deleting playground app:', error)
-    return { error: 'Failed to delete playground app' }
+    return { error: formatMutationError('Failed to delete playground app', error) }
+  }
+
+  if (!deleted || deleted.length === 0) {
+    return { error: buildNoRowsAffectedError('Deleting playground app') }
   }
 
   await writePlaygroundIconEntry(auth.supabase, id, '')

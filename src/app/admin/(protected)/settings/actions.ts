@@ -7,6 +7,11 @@ import { encryptSecret } from '@/lib/server/crypto'
 import { invalidateServerApiKeysCache } from '@/lib/server/secrets'
 import { CACHE_TAGS, invalidatePublicTags } from '@/lib/data/cacheTags'
 import { recordAdminAuditLog } from '@/lib/server/logger'
+import {
+  buildNoRowsAffectedError,
+  formatMutationError,
+  isMissingColumnError,
+} from '@/lib/server/adminMutations'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
@@ -219,13 +224,29 @@ export async function updateSiteSettings(
     }
   }
 
-  const { error } = await auth.supabase
+  let upsertRes = await auth.supabase
     .from('site_settings')
     .upsert(updates, { onConflict: 'setting_key' })
+    .select('setting_key')
 
-  if (error) {
-    console.error('Error updating site settings:', error)
-    return { error: 'Failed to save settings' }
+  if (upsertRes.error && isMissingColumnError(upsertRes.error.message, 'updated_at')) {
+    const withoutUpdatedAt = updates.map(({ setting_key, setting_value }) => ({
+      setting_key,
+      setting_value,
+    }))
+    upsertRes = await auth.supabase
+      .from('site_settings')
+      .upsert(withoutUpdatedAt, { onConflict: 'setting_key' })
+      .select('setting_key')
+  }
+
+  if (upsertRes.error) {
+    console.error('Error updating site settings:', upsertRes.error)
+    return { error: formatMutationError('Failed to save settings', upsertRes.error) }
+  }
+
+  if (!upsertRes.data || upsertRes.data.length === 0) {
+    return { error: buildNoRowsAffectedError('Settings update') }
   }
 
   invalidateServerApiKeysCache()
@@ -248,8 +269,15 @@ export async function updateSiteSettings(
     metadata: { secretsChanged: mutatedSecretKeys },
   })
 
-  invalidatePublicTags(CACHE_TAGS.siteSettings)
+  invalidatePublicTags(CACHE_TAGS.siteSettings, CACHE_TAGS.content)
   revalidatePath('/', 'layout')
+  revalidatePath('/')
+  revalidatePath('/blog')
+  revalidatePath('/portfolio')
+  revalidatePath('/playground')
+  revalidatePath('/use-cases')
+  revalidatePath('/privacy')
+  revalidatePath('/terms')
   revalidatePath('/admin/settings')
   revalidatePath('/admin/dashboard')
   revalidatePath('/admin', 'layout')

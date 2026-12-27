@@ -60,6 +60,30 @@ export interface UseCaseResultItem {
   label: string
 }
 
+export interface UseCaseExtendedContent {
+  categoryTag?: string
+  accent?: 'blue' | 'amber' | 'emerald' | 'violet' | 'cyan' | 'rose'
+  deepDive?: {
+    title: string
+    paragraphs: string[]
+  }
+  scenarios?: Array<{
+    title: string
+    trigger: string
+    action: string
+    outcome: string
+  }>
+  sampleDialogue?: {
+    context: string
+    agentName: string
+    turns: Array<{
+      speaker: 'AI' | 'Caller'
+      text: string
+    }>
+  }
+  integrations?: string[]
+}
+
 export interface UseCaseRecord {
   id?: string
   industry_slug: string
@@ -73,6 +97,7 @@ export interface UseCaseRecord {
   cover_image_url?: string | null
   icon_name?: string | null
   voice_agent_url?: string | null
+  extended_content?: UseCaseExtendedContent | null
   status?: string
   display_order?: number
   created_at?: string

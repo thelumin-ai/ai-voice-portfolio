@@ -1,7 +1,7 @@
 import {
     getPublicBlogPostBySlug,
     getPublicPublishedBlogIndex,
-    getPublicSiteSettings,
+    getPublicSiteAndContent,
 } from "@/lib/data/public"
 import Link from "next/link"
 import { Calendar, User, ArrowLeft, Clock, ChevronRight, ArrowRight, PhoneCall } from "lucide-react"
@@ -137,10 +137,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function BlogPostPage({ params }: { params: Promise<{ slug: string }> }) {
     const resolvedParams = await params
-    const [{ data: post }, { data: allPosts }, { data: settings }] = await Promise.all([
+    const [{ data: post }, { data: allPosts }, { settings, about, pages }] = await Promise.all([
         getPublicBlogPostBySlug(resolvedParams.slug),
         getPublicPublishedBlogIndex(),
-        getPublicSiteSettings(),
+        getPublicSiteAndContent(),
     ])
 
     if (!post) {
@@ -156,10 +156,11 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
     const postUrl = `${siteUrl}${postPath}`
     const consultationLink = resolveConsultationLink(settings)
     const isExternalConsult = consultationLink.startsWith('http')
+    const brandName = settings?.admin_brand_name?.trim() || 'Abimbola.AI'
 
     const { words, minutes } = computeReadingStats(post.content || '')
     const tocHeadings = extractHeadings(post.content || '')
-    const authorName = post.author || 'Abimbola Akinsanmi'
+    const authorName = post.author || about?.name?.trim() || 'Abimbola Akinsanmi'
 
     // Deterministic heading ID queue so rendered H2/H3 match TOC links even on duplicate headings
     const headingIdSeen = new Map<string, number>()
@@ -197,7 +198,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                 },
                 publisher: {
                     '@type': 'Organization',
-                    name: 'Abimbola.AI',
+                    name: brandName,
                     url: siteUrl,
                     logo: {
                         '@type': 'ImageObject',
@@ -350,7 +351,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                                 </p>
                                 <h2 className="text-lg font-bold text-black dark:text-white">{authorName}</h2>
                                 <p className="text-sm text-gray-600 dark:text-zinc-400 leading-relaxed">
-                                    AI Voice Automation Engineer specializing in low-latency Vapi, Retell AI, and ElevenLabs voice systems, SIP telephony, and end-to-end CRM integrations.
+                                    {pages.blog_author_bio}
                                 </p>
                             </div>
                         </div>
@@ -358,10 +359,10 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                         {/* End-of-Article CTA */}
                         <div className="mt-8 rounded-3xl bg-gray-950 dark:bg-zinc-900 border border-black/10 dark:border-white/15 p-7 sm:p-9 text-white">
                             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight mb-3">
-                                Want to deploy a voice AI system like this?
+                                {pages.blog_cta_heading}
                             </h2>
                             <p className="text-zinc-300 text-sm sm:text-base mb-6 max-w-xl leading-relaxed">
-                                Test live AI phone agents in your browser or book a free architecture call to scope your exact workflow, call latency, and CRM integration.
+                                {pages.blog_cta_subtext}
                             </p>
                             <div className="flex flex-wrap gap-3">
                                 <Link
@@ -371,7 +372,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                                     className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-white text-black hover:bg-zinc-200 font-bold text-sm transition-colors"
                                 >
                                     <PhoneCall className="w-4 h-4" aria-hidden="true" />
-                                    <span>Book a Free Strategy Call</span>
+                                    <span>{pages.blog_cta_button}</span>
                                 </Link>
                                 <Link
                                     href="/playground"
@@ -390,10 +391,10 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                             <BlogTableOfContents headings={tocHeadings} />
                             <div className="rounded-2xl border border-blue-500/20 bg-blue-50/70 dark:bg-blue-950/20 p-5 space-y-3">
                                 <p className="text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">
-                                    Live Voice Sandbox
+                                    {pages.blog_sidebar_title}
                                 </p>
                                 <p className="text-sm text-gray-800 dark:text-zinc-200 font-medium leading-snug">
-                                    Hear real-time AI voice latency and tool calling in your browser.
+                                    {pages.blog_sidebar_text}
                                 </p>
                                 <Link
                                     href="/playground"

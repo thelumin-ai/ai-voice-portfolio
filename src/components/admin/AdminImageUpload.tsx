@@ -59,6 +59,35 @@ export function AdminImageUpload({
     setUploadError(null)
 
     try {
+      // Prefer authenticated server-side upload route (uses service role when available,
+      // bypassing browser JWT storage RLS mismatches). Fall back to direct browser upload
+      // only for files larger than the 4 MB serverless request payload cap.
+      if (file.size <= 4 * 1024 * 1024) {
+        const formData = new FormData()
+        formData.append('file', file)
+        formData.append('folder', folder)
+        formData.append('prefix', prefix)
+
+        const res = await fetch('/api/admin/upload', {
+          method: 'POST',
+          body: formData,
+        })
+
+        const payload = (await res.json().catch(() => ({}))) as {
+          publicUrl?: string
+          error?: string
+        }
+
+        if (res.ok && payload.publicUrl) {
+          onChange(payload.publicUrl)
+          return
+        }
+
+        if (res.status !== 413) {
+          throw new Error(payload.error || 'Failed to upload image')
+        }
+      }
+
       const ext = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'png'
       const safeFolder = folder.replace(/[^a-z0-9-_]/gi, '')
       const safePrefix = prefix.replace(/[^a-z0-9-_]/gi, '')

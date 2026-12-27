@@ -6,6 +6,11 @@ import { z } from 'zod'
 import { CACHE_TAGS, invalidatePublicTags } from '@/lib/data/cacheTags'
 import { recordAdminAuditLog } from '@/lib/server/logger'
 import {
+  buildNoRowsAffectedError,
+  formatMutationError,
+  isMissingColumnError,
+} from '@/lib/server/adminMutations'
+import {
   CONTENT_SETTING_KEYS,
   defaultSiteContentBundle,
   mergeChromeContent,
@@ -13,8 +18,10 @@ import {
   mergeEstimatorContent,
   mergeFaqContent,
   mergeHeroContent,
+  mergeLegalContent,
   mergeRoiContent,
   mergeSectionsContent,
+  mergeSubPagesContent,
   defaultAboutContent,
   defaultProblemContent,
   type AboutContent,
@@ -24,9 +31,11 @@ import {
   type FaqContent,
   type HeroContent,
   type HomepageSectionsContent,
+  type LegalContent,
   type ProblemContent,
   type RoiCalculatorContent,
   type SiteContentBundle,
+  type SubPagesContent,
 } from '@/lib/content/defaults'
 
 const heroProofMetricSchema = z.object({
@@ -193,6 +202,8 @@ const chromeContentSchema = z.object({
   footer_cta_heading: z.string().trim().max(80),
   footer_cta_subtext: z.string().trim().max(240),
   footer_cta_label: z.string().trim().max(80),
+  chatbot_title: z.string().trim().max(80).default('AI Automation Assistant'),
+  chatbot_subtitle: z.string().trim().max(120).default('Voice & Workflow Engineering'),
   chatbot_welcome_message: z.string().trim().min(1, 'Welcome message is required').max(1000),
   chatbot_quick_replies: z
     .array(
@@ -204,12 +215,54 @@ const chromeContentSchema = z.object({
     .max(8),
 })
 
+const subPagesContentSchema = z.object({
+  blog_title_prefix: z.string().trim().max(120),
+  blog_title_highlight: z.string().trim().max(120),
+  blog_subtitle: z.string().trim().max(500),
+  blog_author_bio: z.string().trim().max(600),
+  blog_cta_heading: z.string().trim().max(200),
+  blog_cta_subtext: z.string().trim().max(500),
+  blog_cta_button: z.string().trim().max(80),
+  blog_sidebar_title: z.string().trim().max(80),
+  blog_sidebar_text: z.string().trim().max(300),
+  portfolio_title_prefix: z.string().trim().max(120),
+  portfolio_title_highlight: z.string().trim().max(120),
+  portfolio_subtitle: z.string().trim().max(500),
+  portfolio_cta_heading: z.string().trim().max(200),
+  portfolio_cta_subtext: z.string().trim().max(500),
+  portfolio_cta_button: z.string().trim().max(80),
+  playground_title_prefix: z.string().trim().max(120),
+  playground_title_highlight: z.string().trim().max(120),
+  playground_subtitle: z.string().trim().max(500),
+  playground_latency_label: z.string().trim().max(60),
+  playground_security_label: z.string().trim().max(100),
+  playground_cta_heading: z.string().trim().max(200),
+  playground_cta_subtext: z.string().trim().max(500),
+  playground_cta_button: z.string().trim().max(80),
+  playground_popup_title: z.string().trim().max(120),
+  playground_popup_text: z.string().trim().max(400),
+  playground_popup_button: z.string().trim().max(80),
+  use_cases_title_prefix: z.string().trim().max(120),
+  use_cases_title_highlight: z.string().trim().max(120),
+  use_cases_subtitle: z.string().trim().max(600),
+})
+
+const legalContentSchema = z.object({
+  privacy_badge: z.string().trim().max(140),
+  privacy_title: z.string().trim().min(1, 'Privacy title is required').max(120),
+  privacy_last_updated: z.string().trim().max(80),
+  privacy_body: z.string().max(100_000),
+  terms_title: z.string().trim().min(1, 'Terms title is required').max(120),
+  terms_last_updated: z.string().trim().max(80),
+  terms_body: z.string().max(100_000),
+})
+
 async function saveContentKey<T>(
   settingKey: (typeof CONTENT_SETTING_KEYS)[number],
   auditAction: string,
   schema: z.ZodType<T>,
   content: T,
-  revalidateGlobalLayout = false
+  extraPaths: string[] = []
 ) {
   const auth = await requireAdmin()
   if (auth.error || !auth.supabase) {
@@ -221,18 +274,40 @@ async function saveContentKey<T>(
     return { error: parsed.error.issues[0]?.message || `Invalid ${settingKey}` }
   }
 
-  const { error } = await auth.supabase.from('site_settings').upsert(
-    {
-      setting_key: settingKey,
-      setting_value: parsed.data,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: 'setting_key' }
-  )
+  let res = await auth.supabase
+    .from('site_settings')
+    .upsert(
+      {
+        setting_key: settingKey,
+        setting_value: parsed.data,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'setting_key' }
+    )
+    .select('setting_key')
 
-  if (error) {
-    console.error(`Error updating ${settingKey}:`, error)
-    return { error: `Failed to save ${settingKey.replace(/_/g, ' ')}` }
+  if (res.error && isMissingColumnError(res.error.message, 'updated_at')) {
+    res = await auth.supabase
+      .from('site_settings')
+      .upsert(
+        {
+          setting_key: settingKey,
+          setting_value: parsed.data,
+        },
+        { onConflict: 'setting_key' }
+      )
+      .select('setting_key')
+  }
+
+  if (res.error) {
+    console.error(`Error updating ${settingKey}:`, res.error)
+    return {
+      error: formatMutationError(`Failed to save ${settingKey.replace(/_/g, ' ')}`, res.error),
+    }
+  }
+
+  if (!res.data || res.data.length === 0) {
+    return { error: buildNoRowsAffectedError(`Saving ${settingKey.replace(/_/g, ' ')}`) }
   }
 
   await recordAdminAuditLog({
@@ -243,13 +318,13 @@ async function saveContentKey<T>(
     resourceId: settingKey,
   })
 
-  invalidatePublicTags(CACHE_TAGS.content)
-  if (revalidateGlobalLayout) {
-    revalidatePath('/', 'layout')
-  } else {
-    revalidatePath('/')
-  }
+  invalidatePublicTags(CACHE_TAGS.content, CACHE_TAGS.siteSettings)
+  revalidatePath('/', 'layout')
+  revalidatePath('/')
   revalidatePath('/admin/content')
+  for (const p of extraPaths) {
+    revalidatePath(p)
+  }
   return { success: true }
 }
 
@@ -287,6 +362,8 @@ export async function getAdminContentSettings(): Promise<
     faq: defaultSiteContentBundle.faq,
     consultation: defaultSiteContentBundle.consultation,
     chrome: defaultSiteContentBundle.chrome,
+    pages: defaultSiteContentBundle.pages,
+    legal: defaultSiteContentBundle.legal,
   }
 
   data?.forEach((row) => {
@@ -320,6 +397,12 @@ export async function getAdminContentSettings(): Promise<
       case 'chrome_content':
         result.chrome = mergeChromeContent(val)
         break
+      case 'pages_content':
+        result.pages = mergeSubPagesContent(val)
+        break
+      case 'legal_content':
+        result.legal = mergeLegalContent(val)
+        break
     }
   })
 
@@ -331,7 +414,10 @@ export async function updateHeroContent(content: HeroContent) {
 }
 
 export async function updateAboutContent(content: AboutContent) {
-  return saveContentKey('about_content', 'content.update_about', aboutContentSchema, content)
+  return saveContentKey('about_content', 'content.update_about', aboutContentSchema, content, [
+    '/privacy',
+    '/terms',
+  ])
 }
 
 export async function updateProblemContent(content: ProblemContent) {
@@ -374,11 +460,28 @@ export async function updateConsultationContent(content: ConsultationContent) {
 }
 
 export async function updateChromeContent(content: ChromeContent) {
-  return saveContentKey(
-    'chrome_content',
-    'content.update_chrome',
-    chromeContentSchema,
-    content,
-    true
-  )
+  return saveContentKey('chrome_content', 'content.update_chrome', chromeContentSchema, content, [
+    '/blog',
+    '/portfolio',
+    '/playground',
+    '/use-cases',
+    '/privacy',
+    '/terms',
+  ])
+}
+
+export async function updateSubPagesContent(content: SubPagesContent) {
+  return saveContentKey('pages_content', 'content.update_pages', subPagesContentSchema, content, [
+    '/blog',
+    '/portfolio',
+    '/playground',
+    '/use-cases',
+  ])
+}
+
+export async function updateLegalContent(content: LegalContent) {
+  return saveContentKey('legal_content', 'content.update_legal', legalContentSchema, content, [
+    '/privacy',
+    '/terms',
+  ])
 }

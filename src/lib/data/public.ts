@@ -17,8 +17,10 @@ import {
   mergeEstimatorContent,
   mergeFaqContent,
   mergeHeroContent,
+  mergeLegalContent,
   mergeRoiContent,
   mergeSectionsContent,
+  mergeSubPagesContent,
   type AboutContent,
   type ChromeContent,
   type ConsultationContent,
@@ -26,8 +28,10 @@ import {
   type FaqContent,
   type HeroContent,
   type HomepageSectionsContent,
+  type LegalContent,
   type ProblemContent,
   type RoiCalculatorContent,
+  type SubPagesContent,
 } from '@/lib/content/defaults'
 import type {
   BlogPostRecord,
@@ -39,6 +43,7 @@ import type {
   SiteSettingsRecord,
   TechStackRecord,
   TestimonialRecord,
+  UseCaseExtendedContent,
   UseCaseRecord,
 } from '@/lib/types'
 
@@ -69,6 +74,8 @@ export interface SiteAndContentBundle {
   faq: FaqContent
   consultation: ConsultationContent
   chrome: ChromeContent
+  pages: SubPagesContent
+  legal: LegalContent
 }
 
 const fetchSiteAndContentBundleCached = unstable_cache(
@@ -131,6 +138,8 @@ const fetchSiteAndContentBundleCached = unstable_cache(
       let faq = defaultSiteContentBundle.faq
       let consultation = defaultSiteContentBundle.consultation
       let chrome = defaultSiteContentBundle.chrome
+      let pages = defaultSiteContentBundle.pages
+      let legal = defaultSiteContentBundle.legal
 
       for (const row of data) {
         const val = row.setting_value
@@ -212,10 +221,29 @@ const fetchSiteAndContentBundleCached = unstable_cache(
           case 'chrome_content':
             chrome = mergeChromeContent(val)
             break
+          case 'pages_content':
+            pages = mergeSubPagesContent(val)
+            break
+          case 'legal_content':
+            legal = mergeLegalContent(val)
+            break
         }
       }
 
-      return { settings, hero, about, problem, sections, estimator, roi, faq, consultation, chrome }
+      return {
+        settings,
+        hero,
+        about,
+        problem,
+        sections,
+        estimator,
+        roi,
+        faq,
+        consultation,
+        chrome,
+        pages,
+        legal,
+      }
     } catch {
       return defaults
     }
@@ -243,6 +271,8 @@ export const getPublicContentSettings = cache(async () => {
     faq: bundle.faq,
     consultation: bundle.consultation,
     chrome: bundle.chrome,
+    pages: bundle.pages,
+    legal: bundle.legal,
   }
 })
 
@@ -528,6 +558,30 @@ export const getPublicHiddenUseCaseSlugs = cache(async (): Promise<Set<string>> 
   return new Set(list)
 })
 
+const fetchUseCaseRichOverridesCached = unstable_cache(
+  async (): Promise<Record<string, UseCaseExtendedContent>> => {
+    try {
+      const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY
+        ? createServerSupabaseAdminClient()
+        : createPublicClient()
+      const { data, error } = await supabase
+        .from('site_settings')
+        .select('setting_value')
+        .eq('setting_key', 'use_case_rich_overrides')
+        .maybeSingle()
+
+      if (error || !data?.setting_value || typeof data.setting_value !== 'object') {
+        return {}
+      }
+      return data.setting_value as Record<string, UseCaseExtendedContent>
+    } catch {
+      return {}
+    }
+  },
+  ['public-use-case-rich-overrides'],
+  { revalidate: 300, tags: [CACHE_TAGS.useCases] }
+)
+
 const fetchPublishedUseCasesCached = unstable_cache(
   async (summaryOnly: boolean): Promise<UseCaseRecord[]> => {
     try {
@@ -535,14 +589,25 @@ const fetchPublishedUseCasesCached = unstable_cache(
       const cols = summaryOnly
         ? 'id, industry_slug, name, headline, subhead, cover_image_url, icon_name, display_order'
         : '*'
-      const { data, error } = await supabase
-        .from('use_cases')
-        .select(cols)
-        .eq('status', 'published')
-        .order('display_order', { ascending: true })
+      const [{ data, error }, overrides] = await Promise.all([
+        supabase
+          .from('use_cases')
+          .select(cols)
+          .eq('status', 'published')
+          .order('display_order', { ascending: true }),
+        summaryOnly ? Promise.resolve({} as Record<string, UseCaseExtendedContent>) : fetchUseCaseRichOverridesCached(),
+      ])
 
       if (error || !data) return []
-      return data as unknown as UseCaseRecord[]
+      return (data as unknown as UseCaseRecord[]).map((row) => {
+        const slug = row.industry_slug?.trim()
+        const override = slug ? overrides[slug] : undefined
+        if (!override) return row
+        return {
+          ...row,
+          extended_content: { ...(row.extended_content || {}), ...override },
+        }
+      })
     } catch {
       return []
     }
@@ -559,15 +624,24 @@ const fetchUseCaseBySlugCached = unstable_cache(
   async (slug: string): Promise<UseCaseRecord | null> => {
     try {
       const supabase = createPublicClient()
-      const { data, error } = await supabase
-        .from('use_cases')
-        .select('*')
-        .eq('industry_slug', slug)
-        .eq('status', 'published')
-        .maybeSingle()
+      const [{ data, error }, overrides] = await Promise.all([
+        supabase
+          .from('use_cases')
+          .select('*')
+          .eq('industry_slug', slug)
+          .eq('status', 'published')
+          .maybeSingle(),
+        fetchUseCaseRichOverridesCached(),
+      ])
 
       if (error || !data) return null
-      return data as UseCaseRecord
+      const record = data as UseCaseRecord
+      const override = overrides[slug]
+      if (!override) return record
+      return {
+        ...record,
+        extended_content: { ...(record.extended_content || {}), ...override },
+      }
     } catch {
       return null
     }

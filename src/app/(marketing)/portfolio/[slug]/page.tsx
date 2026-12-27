@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, ChevronRight, FileJson, PlayCircle, Sparkles } f
 import {
   getPublicPortfolioProjectBySlug,
   getPublicPortfolioProjects,
-  getPublicSiteSettings,
+  getPublicSiteAndContent,
 } from '@/lib/data/public'
 import { buildPortfolioSlug } from '@/lib/slug'
 import { buildPageMetadata } from '@/lib/seo/metadata'
@@ -117,10 +117,10 @@ export default async function PortfolioCaseStudyPage({
   params: Promise<{ slug: string }>
 }) {
   const { slug } = await params
-  const [project, allProjects, { data: settings }] = await Promise.all([
+  const [project, allProjects, { settings, pages }] = await Promise.all([
     getPublicPortfolioProjectBySlug(slug),
     getPublicPortfolioProjects({ includeBody: false }),
-    getPublicSiteSettings(),
+    getPublicSiteAndContent(),
   ])
 
   if (!project) {
@@ -448,10 +448,10 @@ export default async function PortfolioCaseStudyPage({
         <section className="rounded-3xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white p-8 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-xl mb-16">
           <div className="max-w-xl">
             <h2 className="text-2xl sm:text-3xl font-extrabold mb-2">
-              Need a similar system built for your team?
+              {pages.portfolio_cta_heading}
             </h2>
             <p className="text-blue-100 text-sm sm:text-base">
-              We architect, train, and deploy production voice agents integrated directly into your telephony and CRM in 1–3 weeks.
+              {pages.portfolio_cta_subtext}
             </p>
           </div>
           <div className="flex flex-wrap gap-3 shrink-0">
@@ -461,7 +461,7 @@ export default async function PortfolioCaseStudyPage({
               rel={isExternalConsult ? 'noopener noreferrer' : undefined}
               className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-white text-blue-900 font-bold text-sm hover:bg-blue-50 transition-colors"
             >
-              Book Strategy Call
+              {pages.portfolio_cta_button}
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
             <Link

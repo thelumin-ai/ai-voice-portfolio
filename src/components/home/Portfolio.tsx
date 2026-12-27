@@ -239,7 +239,12 @@ export default function Portfolio({
                 <div className="text-center max-w-3xl mx-auto mb-12">
                     {showAll ? (
                         <h1 className="text-3xl md:text-5xl font-bold tracking-tight text-black dark:text-white mb-6 transition-colors duration-300">
-                            All <span className="text-blue-600 dark:text-blue-500">Projects</span>
+                            {heading?.title_prefix ?? "All"}{" "}
+                            {(heading?.title_highlight ?? "Projects") && (
+                                <span className="text-blue-600 dark:text-blue-500">
+                                    {heading?.title_highlight ?? "Projects"}
+                                </span>
+                            )}
                         </h1>
                     ) : (
                         <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-black dark:text-white mb-6 transition-colors duration-300">
@@ -253,7 +258,10 @@ export default function Portfolio({
                     )}
                     <p className="text-lg text-gray-600 dark:text-gray-400 transition-colors duration-300">
                         {showAll
-                            ? `${filteredItems.length} of ${allItems.length} ${allItems.length === 1 ? "project" : "projects"} — open any card for a live preview or jump straight to the dedicated case study.`
+                            ? `${filteredItems.length} of ${allItems.length} ${allItems.length === 1 ? "project" : "projects"} — ${
+                                  heading?.subtitle?.trim() ||
+                                  "open any card for a live preview or jump straight to the dedicated case study."
+                              }`
                             : sectionHeading.subtitle}
                     </p>
                     {!showAll && (

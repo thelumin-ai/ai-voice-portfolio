@@ -2,18 +2,20 @@
 
 import { useState } from 'react'
 import Image from 'next/image'
-import { useForm, useFieldArray, useWatch } from 'react-hook-form'
+import { useForm, useFieldArray, useWatch, type FieldErrors } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
 import {
   CheckCircle2,
   Circle,
   ExternalLink,
+  MessageSquare,
   Mic,
   Plus,
   Sparkles,
   Trash2,
   TrendingUp,
+  X,
 } from 'lucide-react'
 import { useCaseSchema, UseCaseFormValues } from '@/lib/validations/useCase'
 import { Button } from '@/components/ui/button'
@@ -23,12 +25,25 @@ import { AdminImageUpload } from '@/components/admin/AdminImageUpload'
 import { AdminIconPicker } from '@/components/admin/AdminIconPicker'
 import { AdminStickyFormBar } from '@/components/admin/AdminStickyFormBar'
 import { useAdminToast } from '@/components/admin/AdminToast'
+import { focusFirstInvalidField } from '@/lib/admin/formErrors'
 import { getErrorMessage } from '@/lib/errors'
 import { isSafeHttpUrl } from '@/lib/url'
 import { createUseCase, updateUseCase } from './actions'
 
+const ACCENT_SWATCHES = [
+  { id: 'blue', label: 'Blue', dot: 'bg-blue-500' },
+  { id: 'amber', label: 'Amber', dot: 'bg-amber-500' },
+  { id: 'emerald', label: 'Emerald', dot: 'bg-emerald-500' },
+  { id: 'violet', label: 'Violet', dot: 'bg-violet-500' },
+  { id: 'cyan', label: 'Cyan', dot: 'bg-cyan-500' },
+  { id: 'rose', label: 'Rose', dot: 'bg-rose-500' },
+] as const
+
 interface UseCaseFormProps {
-  initialData?: Partial<UseCaseFormValues> & { id?: string }
+  initialData?: Omit<Partial<UseCaseFormValues>, 'status'> & {
+    id?: string
+    status?: string
+  }
 }
 
 function slugifyIndustry(input: string): string {
@@ -45,11 +60,17 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(Boolean(initialData?.id))
+  const [newIntegration, setNewIntegration] = useState('')
 
   const initialFeatures =
     Array.isArray(initialData?.features) && initialData.features.length > 0
       ? initialData.features
       : ['']
+
+  const initialDeepDiveParagraphs =
+    Array.isArray(initialData?.deep_dive_paragraphs) && initialData.deep_dive_paragraphs.length > 0
+      ? initialData.deep_dive_paragraphs
+      : []
 
   const normalizedStatus =
     initialData?.status === 'draft' || initialData?.status === 'archived'
@@ -76,6 +97,17 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
       cover_image_url: initialData?.cover_image_url ?? '',
       icon_name: initialData?.icon_name ?? 'Briefcase',
       voice_agent_url: initialData?.voice_agent_url ?? '',
+      category_tag: initialData?.category_tag ?? '',
+      accent: initialData?.accent ?? 'blue',
+      deep_dive_title: initialData?.deep_dive_title ?? '',
+      deep_dive_paragraphs: initialDeepDiveParagraphs,
+      scenarios: Array.isArray(initialData?.scenarios) ? initialData.scenarios : [],
+      sample_dialogue_agent: initialData?.sample_dialogue_agent ?? '',
+      sample_dialogue_context: initialData?.sample_dialogue_context ?? '',
+      sample_dialogue_turns: Array.isArray(initialData?.sample_dialogue_turns)
+        ? initialData.sample_dialogue_turns
+        : [],
+      integrations: Array.isArray(initialData?.integrations) ? initialData.integrations : [],
       status: normalizedStatus,
       display_order: typeof initialData?.display_order === 'number' ? initialData.display_order : 0,
     },
@@ -91,6 +123,24 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
     name: 'results',
   })
 
+  const {
+    fields: scenarioFields,
+    append: appendScenario,
+    remove: removeScenario,
+  } = useFieldArray({
+    control: form.control,
+    name: 'scenarios',
+  })
+
+  const {
+    fields: dialogueFields,
+    append: appendDialogueTurn,
+    remove: removeDialogueTurn,
+  } = useFieldArray({
+    control: form.control,
+    name: 'sample_dialogue_turns',
+  })
+
   const currentName = useWatch({ control: form.control, name: 'name' }) || ''
   const currentSlug = useWatch({ control: form.control, name: 'industry_slug' }) || ''
   const currentHeadline = useWatch({ control: form.control, name: 'headline' }) || ''
@@ -98,10 +148,22 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
   const currentProblem = useWatch({ control: form.control, name: 'problem' }) || ''
   const currentStatus = useWatch({ control: form.control, name: 'status' }) || 'published'
   const currentVoiceUrl = useWatch({ control: form.control, name: 'voice_agent_url' }) || ''
+  const currentAccent = useWatch({ control: form.control, name: 'accent' }) || 'blue'
   const watchedFeatures = useWatch({ control: form.control, name: 'features' })
   const features = Array.isArray(watchedFeatures) ? watchedFeatures : ['']
+  const watchedDeepDiveParagraphs = useWatch({
+    control: form.control,
+    name: 'deep_dive_paragraphs',
+  })
+  const deepDiveParagraphs = Array.isArray(watchedDeepDiveParagraphs)
+    ? watchedDeepDiveParagraphs
+    : []
+  const watchedIntegrations = useWatch({ control: form.control, name: 'integrations' })
+  const integrations = Array.isArray(watchedIntegrations) ? watchedIntegrations : []
   const watchedFlow = useWatch({ control: form.control, name: 'flow' }) || []
   const watchedResults = useWatch({ control: form.control, name: 'results' }) || []
+  const watchedScenarios = useWatch({ control: form.control, name: 'scenarios' }) || []
+  const watchedDialogue = useWatch({ control: form.control, name: 'sample_dialogue_turns' }) || []
   const currentIconName = useWatch({ control: form.control, name: 'icon_name' }) || 'Briefcase'
   const currentCoverUrl = useWatch({ control: form.control, name: 'cover_image_url' }) || ''
 
@@ -116,6 +178,8 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
     { label: 'Key Capabilities', done: features.some((f) => f.trim().length > 0) },
     { label: 'Conversation Flow Steps', done: watchedFlow.some((s) => s?.step?.trim()) },
     { label: 'Expected ROI Outcomes', done: watchedResults.some((r) => r?.stat?.trim() && r?.label?.trim()) },
+    { label: 'Workflow Scenarios', done: watchedScenarios.some((s) => s?.title?.trim()) },
+    { label: 'Sample Call Transcript', done: watchedDialogue.some((d) => d?.text?.trim()) },
     { label: 'Live Voice Agent (Optional)', done: Boolean(currentVoiceUrl.trim()) },
   ]
   const completedCount = readinessItems.filter((r) => r.done).length
@@ -131,6 +195,12 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
     }
   }
 
+  const onInvalid = (errors: FieldErrors<UseCaseFormValues>) => {
+    const first = focusFirstInvalidField(errors)
+    setError(first.message)
+    toast.error(first.message)
+  }
+
   const onSubmit = async (values: UseCaseFormValues) => {
     setIsSubmitting(true)
     setError(null)
@@ -138,6 +208,10 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
     const payload: UseCaseFormValues = {
       ...values,
       features: (values.features || []).map((f) => f.trim()).filter(Boolean),
+      deep_dive_paragraphs: (values.deep_dive_paragraphs || [])
+        .map((p) => p.trim())
+        .filter(Boolean),
+      integrations: (values.integrations || []).map((i) => i.trim()).filter(Boolean),
     }
 
     try {
@@ -147,20 +221,23 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
 
       if (result.error) {
         setError(result.error)
+        toast.error(result.error)
       } else {
         toast.success(initialData?.id ? 'Use case updated' : 'Use case created')
         router.push('/admin/use-cases')
         router.refresh()
       }
     } catch (err: unknown) {
-      setError(getErrorMessage(err))
+      const msg = getErrorMessage(err)
+      setError(msg)
+      toast.error(msg)
     } finally {
       setIsSubmitting(false)
     }
   }
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pb-16">
+    <form onSubmit={form.handleSubmit(onSubmit, onInvalid)} className="space-y-6 pb-16">
       {error && (
         <div
           role="alert"
@@ -265,6 +342,49 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
                 {form.formState.errors.problem && (
                   <p className="adm-error">{form.formState.errors.problem.message}</p>
                 )}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label htmlFor="uc-category-tag" className="adm-label">
+                    Category Badge Tag
+                  </label>
+                  <input
+                    id="uc-category-tag"
+                    {...form.register('category_tag')}
+                    className="adm-input"
+                    placeholder="e.g. Industry Vertical or Enterprise Capability"
+                  />
+                  <p className="adm-hint">Shown in the top pill above the headline.</p>
+                </div>
+                <div className="space-y-1.5">
+                  <span className="adm-label">Page Accent Theme</span>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {ACCENT_SWATCHES.map((swatch) => {
+                      const active = currentAccent === swatch.id
+                      return (
+                        <button
+                          key={swatch.id}
+                          type="button"
+                          onClick={() =>
+                            form.setValue('accent', swatch.id, {
+                              shouldValidate: true,
+                              shouldDirty: true,
+                            })
+                          }
+                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                            active
+                              ? 'border-adm-accent bg-adm-accent-soft text-adm-text ring-1 ring-adm-accent/30'
+                              : 'border-adm-border bg-adm-surface-2/60 text-adm-muted hover:text-adm-text'
+                          }`}
+                        >
+                          <span className={`w-2.5 h-2.5 rounded-full ${swatch.dot}`} />
+                          {swatch.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
               </div>
 
               <AdminIconPicker
@@ -501,6 +621,334 @@ export function UseCaseForm({ initialData }: UseCaseFormProps) {
                     form.formState.errors.results?.root?.message}
                 </p>
               )}
+            </CardContent>
+          </Card>
+
+          {/* 5. Industry Deep-Dive Narrative */}
+          <Card>
+            <CardHeader className="pb-3 border-b border-adm-border">
+              <div className="flex items-center justify-between gap-2">
+                <CardTitle className="text-base flex items-center gap-2.5">
+                  <span className="w-6 h-6 rounded-lg bg-adm-accent-soft text-adm-accent text-xs font-bold flex items-center justify-center adm-num">
+                    05
+                  </span>
+                  Architecture Deep-Dive
+                </CardTitle>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    form.setValue('deep_dive_paragraphs', [...deepDiveParagraphs, ''], {
+                      shouldDirty: true,
+                    })
+                  }
+                >
+                  <Plus className="w-4 h-4 mr-1.5" />
+                  Add Paragraph
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="pt-5 space-y-4">
+              <div className="space-y-1.5">
+                <label htmlFor="uc-deep-title" className="adm-label">
+                  Deep-Dive Section Heading
+                </label>
+                <input
+                  id="uc-deep-title"
+                  {...form.register('deep_dive_title')}
+                  className="adm-input"
+                  placeholder="e.g. Why Speed-to-Lead Wins Every Listing"
+                />
+              </div>
+              <div className="space-y-3">
+                {deepDiveParagraphs.map((para, idx) => (
+                  <div key={idx} className="flex gap-2 items-start">
+                    <textarea
+                      value={para}
+                      rows={3}
+                      onChange={(e) => {
+                        const next = [...deepDiveParagraphs]
+                        next[idx] = e.target.value
+                        form.setValue('deep_dive_paragraphs', next, { shouldDirty: true })
+                      }}
+                      placeholder={`Deep-dive paragraph ${idx + 1}...`}
+                      className="adm-input flex-1"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      aria-label={`Remove paragraph ${idx + 1}`}
+                      onClick={() =>
+                        form.setValue(
+                          'deep_dive_paragraphs',
+                          deepDiveParagraphs.filter((_, i) => i !== idx),
+                          { shouldDirty: true }
+                        )
+                      }
+                      className="text-adm-danger-text hover:bg-adm-danger-bg hover:border-adm-danger-border shrink-0"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                ))}
+                {deepDiveParagraphs.length === 0 && (
+                  <p className="adm-hint">
+                    Add 1–3 detailed engineering paragraphs explaining why voice AI excels for this vertical.
+                  </p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* 6. Real-World Workflow Scenarios */}
+          <Card>
+            <CardHeader className="pb-3 border-b border-adm-border">
+              <div className="flex items-center justify-between gap-2">
+                <CardTitle className="text-base flex items-center gap-2.5">
+                  <span className="w-6 h-6 rounded-lg bg-adm-accent-soft text-adm-accent text-xs font-bold flex items-center justify-center adm-num">
+                    06
+                  </span>
+                  Real-World Workflow Scenarios
+                </CardTitle>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    appendScenario({ title: '', trigger: '', action: '', outcome: '' })
+                  }
+                >
+                  <Plus className="w-4 h-4 mr-1.5" />
+                  Add Scenario
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="pt-5 space-y-4">
+              {scenarioFields.map((field, index) => (
+                <div
+                  key={field.id}
+                  className="rounded-xl border border-adm-border bg-adm-surface-2/40 p-4 space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-adm-subtle">
+                      Scenario #{index + 1}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => removeScenario(index)}
+                      className="h-7 px-2 text-xs text-adm-danger-text hover:bg-adm-danger-bg hover:border-adm-danger-border"
+                    >
+                      <Trash2 className="w-3.5 h-3.5 mr-1" />
+                      Remove
+                    </Button>
+                  </div>
+                  <div className="space-y-1">
+                    <input
+                      {...form.register(`scenarios.${index}.title`)}
+                      placeholder="Scenario Title (e.g. Zillow / Portal Speed-to-Lead)"
+                      className="adm-input font-medium"
+                    />
+                    {form.formState.errors.scenarios?.[index]?.title && (
+                      <p className="adm-error">
+                        {form.formState.errors.scenarios[index]?.title?.message}
+                      </p>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                    <textarea
+                      {...form.register(`scenarios.${index}.trigger`)}
+                      rows={2}
+                      placeholder="Trigger: What initiates the call?"
+                      className="adm-input text-xs"
+                    />
+                    <textarea
+                      {...form.register(`scenarios.${index}.action`)}
+                      rows={2}
+                      placeholder="AI Action: What does the voice agent say/do?"
+                      className="adm-input text-xs"
+                    />
+                    <textarea
+                      {...form.register(`scenarios.${index}.outcome`)}
+                      rows={2}
+                      placeholder="Outcome: Final booked result / CRM update"
+                      className="adm-input text-xs"
+                    />
+                  </div>
+                </div>
+              ))}
+              {scenarioFields.length === 0 && (
+                <p className="adm-hint">
+                  Show concrete Trigger → AI Action → Outcome cards on the public use-case page.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* 7. Sample Conversation Transcript */}
+          <Card>
+            <CardHeader className="pb-3 border-b border-adm-border">
+              <div className="flex items-center justify-between gap-2">
+                <CardTitle className="text-base flex items-center gap-2.5">
+                  <span className="w-6 h-6 rounded-lg bg-adm-accent-soft text-adm-accent text-xs font-bold flex items-center justify-center adm-num">
+                    07
+                  </span>
+                  <MessageSquare className="w-4 h-4 text-adm-accent" />
+                  Sample Conversation Transcript
+                </CardTitle>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    appendDialogueTurn({
+                      speaker: dialogueFields.length % 2 === 0 ? 'AI' : 'Caller',
+                      text: '',
+                    })
+                  }
+                >
+                  <Plus className="w-4 h-4 mr-1.5" />
+                  Add Turn
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="pt-5 space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label htmlFor="uc-dialogue-agent" className="adm-label">
+                    Agent Persona Name
+                  </label>
+                  <input
+                    id="uc-dialogue-agent"
+                    {...form.register('sample_dialogue_agent')}
+                    className="adm-input"
+                    placeholder="e.g. Maya — Real Estate Inside Sales AI"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="uc-dialogue-ctx" className="adm-label">
+                    Call Context Banner
+                  </label>
+                  <input
+                    id="uc-dialogue-ctx"
+                    {...form.register('sample_dialogue_context')}
+                    className="adm-input"
+                    placeholder="e.g. Outbound call 4 seconds after property inquiry"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                {dialogueFields.map((field, index) => (
+                  <div
+                    key={field.id}
+                    className="flex flex-col sm:flex-row gap-2 items-start rounded-xl border border-adm-border bg-adm-surface-2/40 p-3"
+                  >
+                    <select
+                      {...form.register(`sample_dialogue_turns.${index}.speaker`)}
+                      aria-label={`Turn ${index + 1} speaker`}
+                      className="adm-input sm:w-28 shrink-0 font-semibold text-xs"
+                    >
+                      <option value="AI">AI Agent</option>
+                      <option value="Caller">Caller</option>
+                    </select>
+                    <textarea
+                      {...form.register(`sample_dialogue_turns.${index}.text`)}
+                      rows={2}
+                      placeholder="Spoken dialogue line..."
+                      className="adm-input flex-1 text-xs sm:text-sm"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      aria-label={`Remove dialogue turn ${index + 1}`}
+                      onClick={() => removeDialogueTurn(index)}
+                      className="text-adm-danger-text hover:bg-adm-danger-bg hover:border-adm-danger-border shrink-0"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                ))}
+                {dialogueFields.length === 0 && (
+                  <p className="adm-hint">
+                    Add AI &amp; Caller turns to render an interactive call transcript preview on this page.
+                  </p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* 8. Integrations Stack */}
+          <Card>
+            <CardHeader className="pb-3 border-b border-adm-border">
+              <CardTitle className="text-base flex items-center gap-2.5">
+                <span className="w-6 h-6 rounded-lg bg-adm-accent-soft text-adm-accent text-xs font-bold flex items-center justify-center adm-num">
+                  08
+                </span>
+                Supported CRM &amp; Stack Integrations
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="pt-5 space-y-3">
+              <div className="flex flex-wrap gap-2">
+                {integrations.map((item, idx) => (
+                  <span
+                    key={`${item}-${idx}`}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-adm-border bg-adm-surface-2 px-3 py-1 text-xs font-medium text-adm-text"
+                  >
+                    <span>{item}</span>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${item}`}
+                      onClick={() =>
+                        form.setValue(
+                          'integrations',
+                          integrations.filter((_, i) => i !== idx),
+                          { shouldDirty: true }
+                        )
+                      }
+                      className="text-adm-muted hover:text-adm-danger-text"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <input
+                  value={newIntegration}
+                  onChange={(e) => setNewIntegration(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && newIntegration.trim()) {
+                      e.preventDefault()
+                      form.setValue('integrations', [...integrations, newIntegration.trim()], {
+                        shouldDirty: true,
+                      })
+                      setNewIntegration('')
+                    }
+                  }}
+                  placeholder="e.g. HubSpot, Follow Up Boss, Twilio, Cal.com (press Enter)"
+                  className="adm-input flex-1"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    if (newIntegration.trim()) {
+                      form.setValue('integrations', [...integrations, newIntegration.trim()], {
+                        shouldDirty: true,
+                      })
+                      setNewIntegration('')
+                    }
+                  }}
+                >
+                  <Plus className="w-4 h-4 mr-1.5" />
+                  Add
+                </Button>
+              </div>
             </CardContent>
           </Card>
         </div>

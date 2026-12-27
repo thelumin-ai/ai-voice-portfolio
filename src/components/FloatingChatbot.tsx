@@ -56,12 +56,18 @@ function renderMessageWithLinks(text: string, onNavigate: () => void) {
 }
 
 export default function FloatingChatbot({
+  title,
+  subtitle,
   welcomeMessage,
   quickReplies: customQuickReplies,
 }: {
+  title?: string;
+  subtitle?: string;
   welcomeMessage?: string;
   quickReplies?: ChatbotQuickReply[];
 } = {}) {
+  const headerTitle = (title || "").trim() || defaultChromeContent.chatbot_title;
+  const headerSubtitle = (subtitle || "").trim() || defaultChromeContent.chatbot_subtitle;
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -292,7 +298,7 @@ export default function FloatingChatbot({
       {isOpen && (
         <div
           role="dialog"
-          aria-label="AI Automation Assistant"
+          aria-label={headerTitle}
           className="w-[calc(100vw-2rem)] max-w-[380px] h-[min(520px,calc(100dvh-6.5rem))] bg-white/95 dark:bg-zinc-950/95 backdrop-blur-xl border border-black/10 dark:border-zinc-800 rounded-2xl flex flex-col shadow-2xl overflow-hidden mb-3 animate-in fade-in slide-in-from-bottom-4 duration-200"
         >
           {/* Header */}
@@ -304,11 +310,11 @@ export default function FloatingChatbot({
               </div>
               <div className="min-w-0">
                 <p className="text-sm font-bold text-white flex items-center gap-1.5 truncate">
-                  AI Automation Assistant
+                  {headerTitle}
                   <Sparkles className="w-3.5 h-3.5 text-blue-200 shrink-0" aria-hidden="true" />
                 </p>
                 <p className="text-xs text-blue-100 font-medium truncate">
-                  Voice &amp; Workflow Engineering
+                  {headerSubtitle}
                 </p>
               </div>
             </div>

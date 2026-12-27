@@ -1,6 +1,7 @@
 'use client'
 
 import { RotateCcw } from 'lucide-react'
+import { AdminNumericInput } from '@/components/admin/AdminNumericInput'
 import type { RoiCalculatorContent } from '@/lib/content/defaults'
 
 interface RoiTabProps {
@@ -78,51 +79,42 @@ export function RoiTab({ value, onChange, onRequestReset }: RoiTabProps) {
             <label htmlFor="roi-calls" className="adm-label">
               Default Calls / Day (10–1000)
             </label>
-            <input
+            <AdminNumericInput
               id="roi-calls"
-              type="number"
               min={10}
               max={1000}
               step={10}
+              fallback={10}
               value={value.default_calls}
-              onChange={(e) =>
-                onChange({ ...value, default_calls: Number(e.target.value) || 10 })
-              }
-              className="adm-input"
+              onChange={(default_calls) => onChange({ ...value, default_calls })}
             />
           </div>
           <div className="space-y-1">
             <label htmlFor="roi-tasks" className="adm-label">
               Default Tasks / Day (5–500)
             </label>
-            <input
+            <AdminNumericInput
               id="roi-tasks"
-              type="number"
               min={5}
               max={500}
               step={5}
+              fallback={5}
               value={value.default_tasks}
-              onChange={(e) =>
-                onChange({ ...value, default_tasks: Number(e.target.value) || 5 })
-              }
-              className="adm-input"
+              onChange={(default_tasks) => onChange({ ...value, default_tasks })}
             />
           </div>
           <div className="space-y-1">
             <label htmlFor="roi-wage" className="adm-label">
               Default Hourly Wage (12–50)
             </label>
-            <input
+            <AdminNumericInput
               id="roi-wage"
-              type="number"
               min={12}
               max={50}
               step={1}
+              fallback={12}
               value={value.default_wage}
-              onChange={(e) =>
-                onChange({ ...value, default_wage: Number(e.target.value) || 12 })
-              }
-              className="adm-input"
+              onChange={(default_wage) => onChange({ ...value, default_wage })}
             />
           </div>
         </div>
@@ -135,100 +127,82 @@ export function RoiTab({ value, onChange, onRequestReset }: RoiTabProps) {
             <label htmlFor="roi-days" className="adm-label">
               Working Days / Month
             </label>
-            <input
+            <AdminNumericInput
               id="roi-days"
-              type="number"
               min={1}
               max={31}
+              fallback={22}
               value={value.working_days}
-              onChange={(e) =>
-                onChange({ ...value, working_days: Number(e.target.value) || 22 })
-              }
-              className="adm-input"
+              onChange={(working_days) => onChange({ ...value, working_days })}
             />
           </div>
           <div className="space-y-1">
             <label htmlFor="roi-call-min" className="adm-label">
               Avg Minutes / Call
             </label>
-            <input
+            <AdminNumericInput
               id="roi-call-min"
-              type="number"
               min={0.5}
               max={60}
               step={0.5}
+              fallback={3}
               value={value.minutes_per_call}
-              onChange={(e) =>
-                onChange({ ...value, minutes_per_call: Number(e.target.value) || 3 })
-              }
-              className="adm-input"
+              onChange={(minutes_per_call) => onChange({ ...value, minutes_per_call })}
             />
           </div>
           <div className="space-y-1">
             <label htmlFor="roi-task-min" className="adm-label">
               Avg Minutes / Task
             </label>
-            <input
+            <AdminNumericInput
               id="roi-task-min"
-              type="number"
               min={0.5}
               max={120}
               step={0.5}
+              fallback={5}
               value={value.minutes_per_task}
-              onChange={(e) =>
-                onChange({ ...value, minutes_per_task: Number(e.target.value) || 5 })
-              }
-              className="adm-input"
+              onChange={(minutes_per_task) => onChange({ ...value, minutes_per_task })}
             />
           </div>
           <div className="space-y-1">
             <label htmlFor="roi-overhead" className="adm-label">
               Human Overhead (%)
             </label>
-            <input
+            <AdminNumericInput
               id="roi-overhead"
-              type="number"
               min={0}
               max={200}
+              fallback={0}
               value={value.human_overhead_pct}
-              onChange={(e) =>
-                onChange({ ...value, human_overhead_pct: Number(e.target.value) || 0 })
-              }
-              className="adm-input"
+              onChange={(human_overhead_pct) => onChange({ ...value, human_overhead_pct })}
             />
           </div>
           <div className="space-y-1">
             <label htmlFor="roi-voice-cost" className="adm-label">
               AI Voice Cost ($ / min)
             </label>
-            <input
+            <AdminNumericInput
               id="roi-voice-cost"
-              type="number"
               min={0}
               max={10}
               step={0.01}
+              fallback={0}
               value={value.voice_cost_per_min}
-              onChange={(e) =>
-                onChange({ ...value, voice_cost_per_min: Number(e.target.value) || 0 })
-              }
-              className="adm-input"
+              onChange={(voice_cost_per_min) => onChange({ ...value, voice_cost_per_min })}
             />
           </div>
           <div className="space-y-1">
             <label htmlFor="roi-workflow-cost" className="adm-label">
               Workflow Cost ($ / run)
             </label>
-            <input
+            <AdminNumericInput
               id="roi-workflow-cost"
-              type="number"
               min={0}
               max={10}
               step={0.01}
+              fallback={0}
               value={value.workflow_cost_per_run}
-              onChange={(e) =>
-                onChange({ ...value, workflow_cost_per_run: Number(e.target.value) || 0 })
-              }
-              className="adm-input"
+              onChange={(workflow_cost_per_run) => onChange({ ...value, workflow_cost_per_run })}
             />
           </div>
         </div>

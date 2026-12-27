@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { optionalHttpUrlSchema } from './url.ts'
+import { optionalHttpUrlSchema, optionalImageUrlSchema } from './url.ts'
 
 export const settingsSchema = z.object({
   contact_email: z.string().trim().email('Invalid email address').max(254).optional().or(z.literal('')),
@@ -16,7 +16,7 @@ export const settingsSchema = z.object({
     .max(80, 'Subtitle must be 80 characters or fewer')
     .optional()
     .or(z.literal('')),
-  admin_logo_url: optionalHttpUrlSchema,
+  admin_logo_url: optionalImageUrlSchema,
   social_links: z.object({
     twitter: optionalHttpUrlSchema,
     linkedin: optionalHttpUrlSchema,
@@ -25,7 +25,7 @@ export const settingsSchema = z.object({
     instagram: optionalHttpUrlSchema,
     youtube: optionalHttpUrlSchema,
   }),
-  profile_image_url: optionalHttpUrlSchema,
+  profile_image_url: optionalImageUrlSchema,
   consultation_provider: z.enum(['internal', 'upwork', 'fiverr', 'calendly']).optional(),
   consultation_link_upwork: optionalHttpUrlSchema,
   consultation_link_fiverr: optionalHttpUrlSchema,

@@ -4,7 +4,11 @@ import { processStepSchema, ProcessStepFormValues } from '@/lib/validations/proc
 import { requireAdmin } from '@/lib/auth/admin'
 import { deleteStorageFileByUrl } from '@/lib/storage'
 import { reorderAdminTableItems } from '@/lib/server/reorder'
-import { updateAdminRowStatus } from '@/lib/server/adminMutations'
+import {
+  buildNoRowsAffectedError,
+  formatMutationError,
+  updateAdminRowStatus,
+} from '@/lib/server/adminMutations'
 import { CACHE_TAGS, invalidatePublicTags } from '@/lib/data/cacheTags'
 import { DEFAULT_PROCESS_STEPS_SEED } from '@/lib/content/defaults'
 import { revalidatePath } from 'next/cache'
@@ -61,19 +65,26 @@ export async function createProcessStep(data: ProcessStepFormValues) {
 
   const validatedData = parsed.data
 
-  const { error } = await auth.supabase.from('process_steps').insert([
-    {
-      title: validatedData.title,
-      description: validatedData.description,
-      icon_url: validatedData.icon_url,
-      status: validatedData.status,
-      display_order: validatedData.display_order,
-    },
-  ])
+  const { data: created, error } = await auth.supabase
+    .from('process_steps')
+    .insert([
+      {
+        title: validatedData.title,
+        description: validatedData.description,
+        icon_url: validatedData.icon_url,
+        status: validatedData.status,
+        display_order: validatedData.display_order,
+      },
+    ])
+    .select('id')
 
   if (error) {
     console.error('Error creating process step:', error)
-    return { error: 'Failed to create process step' }
+    return { error: formatMutationError('Failed to create process step', error) }
+  }
+
+  if (!created || created.length === 0) {
+    return { error: buildNoRowsAffectedError('Creating process step') }
   }
 
   invalidatePublicTags(CACHE_TAGS.processSteps)
@@ -101,7 +112,7 @@ export async function updateProcessStep(id: string, data: ProcessStepFormValues)
     .eq('id', id)
     .maybeSingle()
 
-  const { error } = await auth.supabase
+  const { data: updated, error } = await auth.supabase
     .from('process_steps')
     .update({
       title: validatedData.title,
@@ -111,10 +122,15 @@ export async function updateProcessStep(id: string, data: ProcessStepFormValues)
       display_order: validatedData.display_order,
     })
     .eq('id', id)
+    .select('id')
 
   if (error) {
     console.error('Error updating process step:', error)
-    return { error: 'Failed to update process step' }
+    return { error: formatMutationError('Failed to update process step', error) }
+  }
+
+  if (!updated || updated.length === 0) {
+    return { error: buildNoRowsAffectedError('Updating process step') }
   }
 
   if (current?.icon_url && current.icon_url !== (validatedData.icon_url || '')) {
@@ -139,10 +155,19 @@ export async function deleteProcessStep(id: string) {
     .eq('id', id)
     .maybeSingle()
 
-  const { error } = await auth.supabase.from('process_steps').delete().eq('id', id)
+  const { data: deleted, error } = await auth.supabase
+    .from('process_steps')
+    .delete()
+    .eq('id', id)
+    .select('id')
+
   if (error) {
     console.error('Error deleting process step:', error)
-    return { error: 'Failed to delete process step' }
+    return { error: formatMutationError('Failed to delete process step', error) }
+  }
+
+  if (!deleted || deleted.length === 0) {
+    return { error: buildNoRowsAffectedError('Deleting process step') }
   }
 
   if (current?.icon_url) {

@@ -1,7 +1,7 @@
 import {
   getPublicPublishedPlaygroundApps,
   getPublicSeoByPath,
-  getPublicSiteSettings,
+  getPublicSiteAndContent,
 } from '@/lib/data/public'
 import { DEFAULT_VAPI_AGENT_ID, VAPI_DEMO_AGENTS } from '@/lib/vapiConfig'
 import {
@@ -78,13 +78,14 @@ const DEFAULT_AGENT_CONFIGS: PlaygroundAgentClientItem[] = [
 ]
 
 export default async function PlaygroundPage() {
-  const [{ data: apps }, { data: settings }] = await Promise.all([
+  const [{ data: apps }, { settings, pages }] = await Promise.all([
     getPublicPublishedPlaygroundApps(),
-    getPublicSiteSettings(),
+    getPublicSiteAndContent(),
   ])
 
   const consultationLink = resolveConsultationLink(settings)
   const vapiPublicKey = settings?.vapi_public_key || ''
+  const brandName = settings?.admin_brand_name?.trim() || 'Abimbola.AI'
 
   const initialAgents: PlaygroundAgentClientItem[] =
     apps && apps.length > 0
@@ -113,8 +114,9 @@ export default async function PlaygroundPage() {
     '@graph': [
       {
         '@type': 'WebApplication',
-        name: 'AI Voice Playground — Abimbola.AI',
+        name: `AI Voice Playground — ${brandName}`,
         description:
+          pages.playground_subtitle ||
           'Interactive browser sandbox to speak directly with low-latency AI voice agents powered by Vapi, Retell AI, and ElevenLabs.',
         url: `${siteUrl}/playground`,
         applicationCategory: 'BusinessApplication',
@@ -140,6 +142,7 @@ export default async function PlaygroundPage() {
         initialAgents={initialAgents}
         vapiPublicKey={vapiPublicKey}
         consultationLink={consultationLink}
+        pageCopy={pages}
       />
     </>
   )

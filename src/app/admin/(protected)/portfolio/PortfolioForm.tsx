@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
 import Image from 'next/image'
-import { useForm, useFieldArray, useWatch } from 'react-hook-form'
+import { useForm, useFieldArray, useWatch, type FieldErrors } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
 import { Bot, ExternalLink, Loader2, Plus, Sparkles, Star, Trash2, UploadCloud, Wand2 } from 'lucide-react'
@@ -15,7 +15,12 @@ import { AdminStickyFormBar } from '@/components/admin/AdminStickyFormBar'
 import { useAdminToast } from '@/components/admin/AdminToast'
 import { createClient } from '@/lib/supabase/client'
 import { generateAndUploadAiCover } from '@/lib/admin/aiCoverUpload'
-import { buildCoverPromptFromPortfolio } from '@/lib/admin/coverPrompt'
+import {
+  buildCoverPromptFromPortfolio,
+  COVER_IMAGE_STYLE_OPTIONS,
+  type CoverImageStyle,
+} from '@/lib/admin/coverPrompt'
+import { focusFirstInvalidField } from '@/lib/admin/formErrors'
 import { isSafeHttpUrl } from '@/lib/url'
 import { getErrorMessage } from '@/lib/errors'
 import type { PortfolioProject } from '@/lib/types'
@@ -111,6 +116,7 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
   const [uploadingMedia, setUploadingMedia] = useState(false)
 
   const [showImageAi, setShowImageAi] = useState(false)
+  const [imageAiStyle, setImageAiStyle] = useState<CoverImageStyle>('editorial-photo')
   const [imageAiPrompt, setImageAiPrompt] = useState('')
   const [isGeneratingImage, setIsGeneratingImage] = useState(false)
 
@@ -177,6 +183,7 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
         title: form.getValues('title'),
         industryTag: form.getValues('industry_tag'),
         description: form.getValues('short_description'),
+        style: imageAiStyle,
       })
       if (resolvedPrompt) setImageAiPrompt(resolvedPrompt)
     }
@@ -219,24 +226,45 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
         }
         const fileExt =
           file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin'
-        const fileName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${fileExt}`
-        const filePath = `portfolio_files/${fileName}`
-
-        const { error: uploadError } = await supabase.storage
-          .from('portfolio_media')
-          .upload(filePath, file, { contentType: file.type || undefined })
-
-        if (uploadError) throw uploadError
-
-        const { data } = supabase.storage.from('portfolio_media').getPublicUrl(filePath)
-
         let type: 'image' | 'video' | 'audio' | 'json' = 'image'
         if (file.type.startsWith('video/') || ['mp4', 'webm', 'mov'].includes(fileExt)) type = 'video'
         else if (file.type.startsWith('audio/') || ['mp3', 'wav', 'ogg', 'm4a'].includes(fileExt)) type = 'audio'
         else if (file.type === 'application/json' || fileExt === 'json') type = 'json'
 
+        let publicUrl = ''
+        if (type === 'image' && file.size <= 4 * 1024 * 1024) {
+          const formData = new FormData()
+          formData.append('file', file)
+          formData.append('folder', 'portfolio_files')
+          formData.append('prefix', 'media')
+          const res = await fetch('/api/admin/upload', { method: 'POST', body: formData })
+          const uploaded = (await res.json().catch(() => ({}))) as {
+            publicUrl?: string
+            error?: string
+          }
+          if (res.ok && uploaded.publicUrl) {
+            publicUrl = uploaded.publicUrl
+          } else if (res.status !== 413) {
+            throw new Error(uploaded.error || 'Failed to upload image')
+          }
+        }
+
+        if (!publicUrl) {
+          const fileName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${fileExt}`
+          const filePath = `portfolio_files/${fileName}`
+
+          const { error: uploadError } = await supabase.storage
+            .from('portfolio_media')
+            .upload(filePath, file, { contentType: file.type || undefined })
+
+          if (uploadError) throw uploadError
+
+          const { data } = supabase.storage.from('portfolio_media').getPublicUrl(filePath)
+          publicUrl = data.publicUrl
+        }
+
         appendMedia({
-          url: data.publicUrl,
+          url: publicUrl,
           type,
           name: file.name,
         })
@@ -248,7 +276,7 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
           ((projectType === 'audio' && type === 'audio') ||
             (projectType === 'video' && type === 'video'))
         ) {
-          form.setValue('media_url', data.publicUrl, { shouldDirty: true })
+          form.setValue('media_url', publicUrl, { shouldDirty: true })
         }
       }
       toast.success('Additional media uploaded')
@@ -297,6 +325,12 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
     }
   }
 
+  const onInvalid = (errors: FieldErrors<PortfolioFormValues>) => {
+    const first = focusFirstInvalidField(errors)
+    setError(first.message)
+    toast.error(first.message)
+  }
+
   const onSubmit = async (values: PortfolioFormValues) => {
     setIsSubmitting(true)
     setError(null)
@@ -308,13 +342,16 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
 
       if (result.error) {
         setError(result.error)
+        toast.error(result.error)
       } else {
         toast.success(initialData?.id ? 'Portfolio project updated' : 'Portfolio project created')
         router.push('/admin/portfolio')
         router.refresh()
       }
     } catch (err: unknown) {
-      setError(getErrorMessage(err))
+      const msg = getErrorMessage(err)
+      setError(msg)
+      toast.error(msg)
     } finally {
       setIsSubmitting(false)
     }
@@ -341,7 +378,7 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
       (coverImageUrlVal.startsWith('/') && !coverImageUrlVal.startsWith('//')))
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pb-16">
+    <form onSubmit={form.handleSubmit(onSubmit, onInvalid)} className="space-y-6 pb-16">
       {error && (
         <div
           role="alert"
@@ -881,6 +918,7 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
                         title: form.getValues('title'),
                         industryTag: form.getValues('industry_tag'),
                         description: form.getValues('short_description'),
+                        style: imageAiStyle,
                       })
                       if (!derived) {
                         setAiCoverError('Add a project title or description first.')
@@ -888,7 +926,7 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
                       }
                       setAiCoverError(null)
                       setImageAiPrompt(derived)
-                      toast.success('Cover prompt updated from project details')
+                      toast.success('Realistic photo prompt updated from project details')
                     }}
                     className="inline-flex items-center gap-1 text-[11px] font-semibold text-adm-accent hover:underline disabled:opacity-50"
                   >
@@ -896,13 +934,51 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
                     From Project
                   </button>
                 </div>
+                <div className="space-y-1.5">
+                  <span className="block text-[11px] font-semibold text-adm-muted">
+                    Realistic Photo Style
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {COVER_IMAGE_STYLE_OPTIONS.map((opt) => {
+                      const active = imageAiStyle === opt.id
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          disabled={isGeneratingImage}
+                          title={opt.hint}
+                          onClick={() => {
+                            setImageAiStyle(opt.id)
+                            const derived = buildCoverPromptFromPortfolio({
+                              title: form.getValues('title'),
+                              industryTag: form.getValues('industry_tag'),
+                              description: form.getValues('short_description'),
+                              style: opt.id,
+                            })
+                            if (derived) {
+                              setAiCoverError(null)
+                              setImageAiPrompt(derived)
+                            }
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors ${
+                            active
+                              ? 'border-adm-accent bg-adm-accent text-adm-accent-fg'
+                              : 'border-adm-border bg-adm-surface text-adm-muted hover:text-adm-text'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
                 <textarea
                   value={imageAiPrompt}
                   onChange={(e) => {
                     setImageAiPrompt(e.target.value)
                     if (aiCoverError) setAiCoverError(null)
                   }}
-                  placeholder="Auto-filled from your project details, or describe your visual style..."
+                  placeholder="Auto-filled as a photorealistic scene from your project, or describe a real-world photo..."
                   className="adm-input text-xs leading-relaxed"
                   rows={4}
                 />
@@ -971,6 +1047,7 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
                         title: form.getValues('title'),
                         industryTag: form.getValues('industry_tag'),
                         description: form.getValues('short_description'),
+                        style: imageAiStyle,
                       })
                       if (derived) setImageAiPrompt(derived)
                     }

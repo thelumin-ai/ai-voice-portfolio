@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { useForm, useWatch, type FieldErrors } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
 import { Calendar, Eye, EyeOff, Globe, KeyRound, Palette, RotateCcw } from 'lucide-react'
@@ -16,6 +16,7 @@ import {
 import { AdminImageUpload } from '@/components/admin/AdminImageUpload'
 import { AdminStickyFormBar } from '@/components/admin/AdminStickyFormBar'
 import { useAdminToast } from '@/components/admin/AdminToast'
+import { focusFirstInvalidField } from '@/lib/admin/formErrors'
 import { getErrorMessage } from '@/lib/errors'
 import { updateSiteSettings, type ConfiguredSecretsMap, type SecretSettingKey } from './actions'
 
@@ -97,6 +98,12 @@ export function SettingsForm({
 
   const watchedValues = useWatch({ control: form.control })
   const activeProvider = watchedValues.consultation_provider || 'internal'
+
+  const onInvalid = (errors: FieldErrors<SettingsFormValues>) => {
+    const first = focusFirstInvalidField(errors)
+    setError(first.message)
+    toast.error(first.message)
+  }
 
   const onSubmit = async (values: SettingsFormValues) => {
     setIsSubmitting(true)
@@ -229,7 +236,7 @@ export function SettingsForm({
   }
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pb-8">
+    <form onSubmit={form.handleSubmit(onSubmit, onInvalid)} className="space-y-6 pb-8">
       {/* Section Jump Nav */}
       <nav
         aria-label="Settings sections"
@@ -259,26 +266,29 @@ export function SettingsForm({
         </div>
       )}
 
-      {/* Admin Branding */}
+      {/* Site & Admin Branding */}
       <Card id="admin-branding" className="scroll-mt-20">
         <CardHeader>
-          <CardTitle>Admin Panel Branding</CardTitle>
+          <CardTitle>Site &amp; Admin Branding</CardTitle>
           <CardDescription>
-            Customize the admin workspace title, subtitle, and logo shown in the sidebar and login screen.
+            Customize your brand name (used across the public Navbar, Footer, Legal pages, and Admin sidebar), console subtitle, and admin logo.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label htmlFor="set-brand-name" className="adm-label">
-                Admin Brand Name
+                Site &amp; Admin Brand Name
               </label>
               <input
                 id="set-brand-name"
                 {...form.register('admin_brand_name')}
                 className="adm-input"
-                placeholder="Admin Panel"
+                placeholder="Abimbola.AI"
               />
+              <p className="adm-hint">
+                Displayed in the public website Navbar, Footer logo, Privacy/Terms pages, and Admin header.
+              </p>
               {form.formState.errors.admin_brand_name && (
                 <p className="adm-error">{form.formState.errors.admin_brand_name.message}</p>
               )}

@@ -8,7 +8,11 @@ import { sanitizeRichHtml } from '@/lib/sanitizeHtml'
 import { encryptSecret } from '@/lib/server/crypto'
 import { buildPortfolioSlug } from '@/lib/slug'
 import { reorderAdminTableItems } from '@/lib/server/reorder'
-import { updateAdminRowStatus } from '@/lib/server/adminMutations'
+import {
+  buildNoRowsAffectedError,
+  formatMutationError,
+  updateAdminRowStatus,
+} from '@/lib/server/adminMutations'
 import { CACHE_TAGS, invalidatePublicTags } from '@/lib/data/cacheTags'
 import { recordAdminAuditLog } from '@/lib/server/logger'
 import type { PortfolioMediaFile, PortfolioProject } from '@/lib/types'
@@ -157,7 +161,11 @@ export async function createPortfolioProject(values: PortfolioFormValues) {
 
   if (insertRes.error) {
     console.error('Error creating portfolio project:', insertRes.error)
-    return { error: 'Failed to create portfolio project' }
+    return { error: formatMutationError('Failed to create portfolio project', insertRes.error) }
+  }
+
+  if (!insertRes.data) {
+    return { error: buildNoRowsAffectedError('Creating portfolio project') }
   }
 
   await recordAdminAuditLog({
@@ -241,7 +249,14 @@ export async function updatePortfolioProject(id: string, values: PortfolioFormVa
 
   if (updateRes.error) {
     console.error('Error updating portfolio project:', updateRes.error)
-    return { error: 'Failed to update portfolio project' }
+    if (updateRes.error.code === 'PGRST116') {
+      return { error: buildNoRowsAffectedError('Updating portfolio project') }
+    }
+    return { error: formatMutationError('Failed to update portfolio project', updateRes.error) }
+  }
+
+  if (!updateRes.data) {
+    return { error: buildNoRowsAffectedError('Updating portfolio project') }
   }
 
   // Delete ALL replaced/removed storage assets (cover_image_url, media_url, media_files[])
@@ -289,14 +304,19 @@ export async function deletePortfolioProject(id: string) {
     .eq('id', id)
     .maybeSingle()
 
-  const { error } = await auth.supabase
+  const { data: deleted, error } = await auth.supabase
     .from('portfolio_projects')
     .delete()
     .eq('id', id)
+    .select('id')
 
   if (error) {
     console.error('Error deleting portfolio project:', error)
-    return { error: 'Failed to delete portfolio project' }
+    return { error: formatMutationError('Failed to delete portfolio project', error) }
+  }
+
+  if (!deleted || deleted.length === 0) {
+    return { error: buildNoRowsAffectedError('Deleting portfolio project') }
   }
 
   if (existing) {

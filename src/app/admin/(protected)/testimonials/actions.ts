@@ -4,7 +4,11 @@ import { testimonialSchema, TestimonialFormValues } from '@/lib/validations/test
 import { requireAdmin } from '@/lib/auth/admin'
 import { deleteStorageFileByUrl } from '@/lib/storage'
 import { reorderAdminTableItems } from '@/lib/server/reorder'
-import { updateAdminRowStatus } from '@/lib/server/adminMutations'
+import {
+  buildNoRowsAffectedError,
+  formatMutationError,
+  updateAdminRowStatus,
+} from '@/lib/server/adminMutations'
 import { CACHE_TAGS, invalidatePublicTags } from '@/lib/data/cacheTags'
 import { DEFAULT_TESTIMONIALS_SEED } from '@/lib/content/defaults'
 import { revalidatePath } from 'next/cache'
@@ -61,22 +65,29 @@ export async function createTestimonial(data: TestimonialFormValues) {
 
   const validatedData = parsed.data
 
-  const { error } = await auth.supabase.from('testimonials').insert([
-    {
-      client_name: validatedData.client_name,
-      company: validatedData.company,
-      content: validatedData.content,
-      image_url: validatedData.image_url,
-      video_url: validatedData.video_url,
-      rating: validatedData.rating,
-      status: validatedData.status,
-      display_order: validatedData.display_order,
-    },
-  ])
+  const { data: created, error } = await auth.supabase
+    .from('testimonials')
+    .insert([
+      {
+        client_name: validatedData.client_name,
+        company: validatedData.company,
+        content: validatedData.content,
+        image_url: validatedData.image_url,
+        video_url: validatedData.video_url,
+        rating: validatedData.rating,
+        status: validatedData.status,
+        display_order: validatedData.display_order,
+      },
+    ])
+    .select('id')
 
   if (error) {
     console.error('Error creating testimonial:', error)
-    return { error: 'Failed to create testimonial' }
+    return { error: formatMutationError('Failed to create testimonial', error) }
+  }
+
+  if (!created || created.length === 0) {
+    return { error: buildNoRowsAffectedError('Creating testimonial') }
   }
 
   invalidatePublicTags(CACHE_TAGS.testimonials)
@@ -104,7 +115,7 @@ export async function updateTestimonial(id: string, data: TestimonialFormValues)
     .eq('id', id)
     .maybeSingle()
 
-  const { error } = await auth.supabase
+  const { data: updated, error } = await auth.supabase
     .from('testimonials')
     .update({
       client_name: validatedData.client_name,
@@ -117,10 +128,15 @@ export async function updateTestimonial(id: string, data: TestimonialFormValues)
       display_order: validatedData.display_order,
     })
     .eq('id', id)
+    .select('id')
 
   if (error) {
     console.error('Error updating testimonial:', error)
-    return { error: 'Failed to update testimonial' }
+    return { error: formatMutationError('Failed to update testimonial', error) }
+  }
+
+  if (!updated || updated.length === 0) {
+    return { error: buildNoRowsAffectedError('Updating testimonial') }
   }
 
   if (current?.image_url && current.image_url !== (validatedData.image_url || '')) {
@@ -145,11 +161,19 @@ export async function deleteTestimonial(id: string) {
     .eq('id', id)
     .maybeSingle()
 
-  const { error } = await auth.supabase.from('testimonials').delete().eq('id', id)
+  const { data: deleted, error } = await auth.supabase
+    .from('testimonials')
+    .delete()
+    .eq('id', id)
+    .select('id')
 
   if (error) {
     console.error('Error deleting testimonial:', error)
-    return { error: 'Failed to delete testimonial' }
+    return { error: formatMutationError('Failed to delete testimonial', error) }
+  }
+
+  if (!deleted || deleted.length === 0) {
+    return { error: buildNoRowsAffectedError('Deleting testimonial') }
   }
 
   if (current?.image_url) {

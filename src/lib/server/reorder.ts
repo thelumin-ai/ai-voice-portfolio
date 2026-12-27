@@ -2,6 +2,7 @@ import { revalidatePath } from 'next/cache'
 import { requireAdmin } from '@/lib/auth/admin'
 import { reorderItemsSchema } from '@/lib/validations/reorder'
 import { invalidatePublicTags, type PublicCacheTag } from '@/lib/data/cacheTags'
+import { buildNoRowsAffectedError, formatMutationError } from '@/lib/server/adminMutations'
 
 export type ReorderableTable =
   | 'portfolio_projects'
@@ -15,7 +16,7 @@ export type ReorderableTable =
 /**
  * Shared admin reorder action helper.
  * Uses the atomic `public.reorder_table_items` RPC when migrated, and falls back
- * cleanly to parallel updates if the RPC has not been applied yet.
+ * cleanly to verified parallel updates if the RPC has not been applied yet.
  */
 export async function reorderAdminTableItems(params: {
   table: ReorderableTable
@@ -50,20 +51,25 @@ export async function reorderAdminTableItems(params: {
           .from(params.table)
           .update({ display_order: item.display_order })
           .eq('id', item.id)
+          .select('id')
       )
     )
     const failed = results.find((r) => r.error)
     if (failed?.error) {
       console.error(`Error reordering ${params.table}:`, failed.error)
-      return { error: 'Failed to update display order' }
+      return { error: formatMutationError('Failed to update display order', failed.error) }
+    }
+    const zeroRows = results.find((r) => !r.data || r.data.length === 0)
+    if (zeroRows) {
+      return { error: buildNoRowsAffectedError('Display order update') }
     }
   }
 
-  for (const path of params.revalidatePaths) {
-    revalidatePath(path)
-  }
   if (params.tags?.length) {
     invalidatePublicTags(...params.tags)
+  }
+  for (const path of params.revalidatePaths) {
+    revalidatePath(path)
   }
 
   return { success: true }

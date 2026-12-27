@@ -4,7 +4,7 @@ import Portfolio from "@/components/home/Portfolio";
 import {
     getPublicPortfolioProjects,
     getPublicSeoByPath,
-    getPublicSiteSettings,
+    getPublicSiteAndContent,
 } from "@/lib/data/public";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { getSiteUrl } from "@/lib/seo/site";
@@ -40,13 +40,14 @@ export async function generateMetadata() {
 }
 
 export default async function PortfolioPage() {
-    const [projectsRaw, settingsRes] = await Promise.all([
+    const [projectsRaw, { settings, about, pages }] = await Promise.all([
         getPublicPortfolioProjects({ includeBody: true }),
-        getPublicSiteSettings(),
+        getPublicSiteAndContent(),
     ]);
 
     const initialProjects = (projectsRaw || []) as PortfolioProject[];
-    const initialVapiPublicKey = settingsRes?.data?.vapi_public_key || "";
+    const initialVapiPublicKey = settings?.vapi_public_key || "";
+    const ownerName = about?.name?.trim() || "Abimbola Akinsanmi";
     const siteUrl = getSiteUrl();
 
     const portfolioJsonLd = {
@@ -54,7 +55,7 @@ export default async function PortfolioPage() {
         "@graph": [
             {
                 "@type": "CollectionPage",
-                name: "AI Voice Automation Portfolio | Abimbola Akinsanmi",
+                name: `AI Voice Automation Portfolio | ${ownerName}`,
                 description:
                     "Explore AI voice architectures, live WebRTC demos, call recordings, and workflow automation systems.",
                 url: `${siteUrl}/portfolio`,
@@ -93,6 +94,11 @@ export default async function PortfolioPage() {
                 showAll
                 initialProjects={initialProjects}
                 initialVapiPublicKey={initialVapiPublicKey}
+                heading={{
+                    title_prefix: pages.portfolio_title_prefix,
+                    title_highlight: pages.portfolio_title_highlight,
+                    subtitle: pages.portfolio_subtitle,
+                }}
             />
         </div>
     );

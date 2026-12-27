@@ -7,6 +7,7 @@ import { getServerApiKeys } from '@/lib/server/secrets'
 import { assertSafePublicHttpsUrl } from '@/lib/server/safeFetch'
 import { getSiteUrl } from '@/lib/seo/site'
 import { logEvent } from '@/lib/server/logger'
+import { enforceRealismOnImagePrompt } from '@/lib/admin/coverPrompt'
 import {
   buildOpenAiImagePayload,
   CURATED_OPENROUTER_IMAGE_MODELS,
@@ -364,19 +365,21 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json().catch(() => null)
-    const prompt = typeof body?.prompt === 'string' ? body.prompt.trim() : ''
+    const rawPrompt = typeof body?.prompt === 'string' ? body.prompt.trim() : ''
     const folder = normalizeFolder(body?.folder)
 
-    if (!prompt) {
+    if (!rawPrompt) {
       return NextResponse.json({ error: 'Prompt is required' }, { status: 400 })
     }
 
-    if (prompt.length > 2500) {
+    if (rawPrompt.length > 2500) {
       return NextResponse.json(
         { error: 'Prompt must be 2,500 characters or fewer' },
         { status: 400 }
       )
     }
+
+    const prompt = enforceRealismOnImagePrompt(rawPrompt)
 
     const keys = await getServerApiKeys()
     const hasGemini = Boolean(keys.gemini_api_key)

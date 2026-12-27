@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import Image from 'next/image'
-import { useForm, useWatch } from 'react-hook-form'
+import { useForm, useWatch, type FieldErrors } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
 import ReactMarkdown from 'react-markdown'
@@ -39,7 +39,13 @@ import { useAdminPreferences } from '@/components/admin/AdminPreferencesContext'
 import { useAdminToast } from '@/components/admin/AdminToast'
 import { createClient } from '@/lib/supabase/client'
 import { generateAndUploadAiCover } from '@/lib/admin/aiCoverUpload'
-import { buildCoverPromptFromBlog } from '@/lib/admin/coverPrompt'
+import {
+  buildCoverPromptFromBlog,
+  COVER_IMAGE_STYLE_OPTIONS,
+  ensurePhotorealisticCoverPrompt,
+  type CoverImageStyle,
+} from '@/lib/admin/coverPrompt'
+import { focusFirstInvalidField } from '@/lib/admin/formErrors'
 import { getErrorMessage } from '@/lib/errors'
 import { isSafeHttpUrl, validateImageFile } from '@/lib/url'
 import { createBlogPost, updateBlogPost } from './actions'
@@ -88,6 +94,7 @@ export function BlogForm({ initialData }: BlogFormProps) {
   } | null>(null)
 
   const [showImageAi, setShowImageAi] = useState(false)
+  const [imageAiStyle, setImageAiStyle] = useState<CoverImageStyle>('editorial-photo')
   const [imageAiPrompt, setImageAiPrompt] = useState('')
   const [isGeneratingImage, setIsGeneratingImage] = useState(false)
 
@@ -195,18 +202,37 @@ export function BlogForm({ initialData }: BlogFormProps) {
     }
     setIsUploadingInlineImage(true)
     try {
-      const ext = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'png'
-      const uid =
-        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-          ? crypto.randomUUID()
-          : 'upload'
-      const filePath = `blog/inline-${uid}.${ext}`
-      const { error: uploadError } = await supabase.storage
-        .from('portfolio_media')
-        .upload(filePath, file)
-      if (uploadError) throw uploadError
-      const { data: pub } = supabase.storage.from('portfolio_media').getPublicUrl(filePath)
-      insertMarkdown(`\n![${file.name.replace(/\.[^.]+$/, '')}](${pub.publicUrl})\n`)
+      let publicUrl = ''
+      if (file.size <= 4 * 1024 * 1024) {
+        const formData = new FormData()
+        formData.append('file', file)
+        formData.append('folder', 'blog')
+        formData.append('prefix', 'inline')
+        const res = await fetch('/api/admin/upload', { method: 'POST', body: formData })
+        const data = (await res.json().catch(() => ({}))) as { publicUrl?: string; error?: string }
+        if (res.ok && data.publicUrl) {
+          publicUrl = data.publicUrl
+        } else if (res.status !== 413) {
+          throw new Error(data.error || 'Failed to upload inline image')
+        }
+      }
+
+      if (!publicUrl) {
+        const ext = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'png'
+        const uid =
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : 'upload'
+        const filePath = `blog/inline-${uid}.${ext}`
+        const { error: uploadError } = await supabase.storage
+          .from('portfolio_media')
+          .upload(filePath, file)
+        if (uploadError) throw uploadError
+        const { data: pub } = supabase.storage.from('portfolio_media').getPublicUrl(filePath)
+        publicUrl = pub.publicUrl
+      }
+
+      insertMarkdown(`\n![${file.name.replace(/\.[^.]+$/, '')}](${publicUrl})\n`)
       toast.success('Image inserted into article')
     } catch (err) {
       toast.error(getErrorMessage(err, 'Failed to upload inline image'))
@@ -257,6 +283,7 @@ export function BlogForm({ initialData }: BlogFormProps) {
         title: form.getValues('title'),
         excerpt: form.getValues('excerpt'),
         content: form.getValues('content'),
+        style: imageAiStyle,
       })
       if (resolvedPrompt) {
         setImageAiPrompt(resolvedPrompt)
@@ -289,11 +316,13 @@ export function BlogForm({ initialData }: BlogFormProps) {
     }
   }
 
-  const handlePullPromptFromBlog = () => {
+  const handlePullPromptFromBlog = (nextStyle?: CoverImageStyle) => {
+    const activeStyle = nextStyle ?? imageAiStyle
     const derived = buildCoverPromptFromBlog({
       title: form.getValues('title'),
       excerpt: form.getValues('excerpt'),
       content: form.getValues('content'),
+      style: activeStyle,
     })
     if (!derived) {
       setAiCoverError('Add a post title, excerpt, or body content first to derive a cover prompt.')
@@ -301,7 +330,7 @@ export function BlogForm({ initialData }: BlogFormProps) {
     }
     setAiCoverError(null)
     setImageAiPrompt(derived)
-    toast.success('Cover prompt updated from blog content')
+    toast.success('Realistic photo prompt updated from blog content')
   }
 
   const applyGeneratedDraft = (draft: GeneratedBlogDraft) => {
@@ -316,13 +345,12 @@ export function BlogForm({ initialData }: BlogFormProps) {
     if (draft.content) {
       form.setValue('content', draft.content, { shouldValidate: true, shouldDirty: true })
     }
-    const resolvedCoverPrompt =
-      draft.coverImagePrompt?.trim() ||
-      buildCoverPromptFromBlog({
-        title: draft.title,
-        excerpt: draft.excerpt,
-        content: draft.content,
-      })
+    const resolvedCoverPrompt = ensurePhotorealisticCoverPrompt(draft.coverImagePrompt, {
+      title: draft.title,
+      excerpt: draft.excerpt,
+      content: draft.content,
+      style: imageAiStyle,
+    })
     if (resolvedCoverPrompt) {
       setImageAiPrompt(resolvedCoverPrompt)
       setAiCoverError(null)
@@ -352,6 +380,12 @@ export function BlogForm({ initialData }: BlogFormProps) {
     applyGeneratedDraft(draft)
   }
 
+  const onInvalid = (errors: FieldErrors<BlogPostFormValues>) => {
+    const first = focusFirstInvalidField(errors)
+    setError(first.message)
+    toast.error(first.message)
+  }
+
   const onSubmit = async (values: BlogPostFormValues) => {
     setIsSubmitting(true)
     setError(null)
@@ -368,6 +402,7 @@ export function BlogForm({ initialData }: BlogFormProps) {
 
       if (result.error) {
         setError(result.error)
+        toast.error(result.error)
       } else {
         try {
           window.localStorage.removeItem(draftStorageKey)
@@ -379,7 +414,9 @@ export function BlogForm({ initialData }: BlogFormProps) {
         router.refresh()
       }
     } catch (err: unknown) {
-      setError(getErrorMessage(err))
+      const msg = getErrorMessage(err)
+      setError(msg)
+      toast.error(msg)
     } finally {
       setIsSubmitting(false)
     }
@@ -444,7 +481,7 @@ export function BlogForm({ initialData }: BlogFormProps) {
         </div>
       )}
 
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+      <form onSubmit={form.handleSubmit(onSubmit, onInvalid)} className="space-y-6">
         {error && (
           <div
             role="alert"
@@ -819,14 +856,52 @@ export function BlogForm({ initialData }: BlogFormProps) {
                   </h4>
                   <button
                     type="button"
-                    onClick={handlePullPromptFromBlog}
+                    onClick={() => handlePullPromptFromBlog()}
                     disabled={isGeneratingImage}
                     className="inline-flex items-center gap-1 text-[11px] font-semibold text-adm-accent hover:underline disabled:opacity-50"
-                    title="Auto-build visual prompt from your blog title, excerpt, and headings"
+                    title="Auto-build realistic photo prompt from your blog title, excerpt, and headings"
                   >
                     <Wand2 className="w-3 h-3" />
                     From Blog
                   </button>
+                </div>
+                <div className="space-y-1.5">
+                  <span className="block text-[11px] font-semibold text-adm-muted">
+                    Realistic Photo Style (High CTR)
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {COVER_IMAGE_STYLE_OPTIONS.map((opt) => {
+                      const active = imageAiStyle === opt.id
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          disabled={isGeneratingImage}
+                          title={opt.hint}
+                          onClick={() => {
+                            setImageAiStyle(opt.id)
+                            const derived = buildCoverPromptFromBlog({
+                              title: form.getValues('title'),
+                              excerpt: form.getValues('excerpt'),
+                              content: form.getValues('content'),
+                              style: opt.id,
+                            })
+                            if (derived) {
+                              setAiCoverError(null)
+                              setImageAiPrompt(derived)
+                            }
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors ${
+                            active
+                              ? 'border-adm-accent bg-adm-accent text-adm-accent-fg'
+                              : 'border-adm-border bg-adm-surface text-adm-muted hover:text-adm-text'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      )
+                    })}
+                  </div>
                 </div>
                 <textarea
                   aria-label="Cover image generation prompt"
@@ -835,7 +910,7 @@ export function BlogForm({ initialData }: BlogFormProps) {
                     setImageAiPrompt(e.target.value)
                     if (aiCoverError) setAiCoverError(null)
                   }}
-                  placeholder="Auto-filled from your generated blog, or describe your custom editorial visual..."
+                  placeholder="Auto-filled as a photorealistic magazine scene from your blog, or describe a real-world scene..."
                   className="adm-input text-xs leading-relaxed"
                   rows={4}
                 />
@@ -901,6 +976,7 @@ export function BlogForm({ initialData }: BlogFormProps) {
                         title: form.getValues('title'),
                         excerpt: form.getValues('excerpt'),
                         content: form.getValues('content'),
+                        style: imageAiStyle,
                       })
                       if (derived) setImageAiPrompt(derived)
                     }

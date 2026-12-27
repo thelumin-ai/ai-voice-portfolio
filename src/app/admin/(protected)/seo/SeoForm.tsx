@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { useForm, useWatch, type FieldErrors } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
 import { Globe, Share2 } from 'lucide-react'
@@ -10,6 +10,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { AdminImageUpload } from '@/components/admin/AdminImageUpload'
 import { AdminStickyFormBar } from '@/components/admin/AdminStickyFormBar'
 import { useAdminToast } from '@/components/admin/AdminToast'
+import { focusFirstInvalidField } from '@/lib/admin/formErrors'
 import { getErrorMessage } from '@/lib/errors'
 import { getSiteUrl } from '@/lib/seo/site'
 import { isSafeHttpUrl } from '@/lib/url'
@@ -55,6 +56,12 @@ export function SeoForm({ initialData }: SeoFormProps) {
   const descVal = watchedDesc || ''
   const previewDomain = getSiteUrl().replace(/^https?:\/\//, '')
 
+  const onInvalid = (errors: FieldErrors<SeoFormValues>) => {
+    const first = focusFirstInvalidField(errors)
+    setError(first.message)
+    toast.error(first.message)
+  }
+
   const onSubmit = async (values: SeoFormValues) => {
     setIsSubmitting(true)
     setError(null)
@@ -66,20 +73,23 @@ export function SeoForm({ initialData }: SeoFormProps) {
 
       if (result.error) {
         setError(result.error)
+        toast.error(result.error)
       } else {
         toast.success(initialData?.id ? 'SEO route updated' : 'SEO route created')
         router.push('/admin/seo')
         router.refresh()
       }
     } catch (err: unknown) {
-      setError(getErrorMessage(err))
+      const msg = getErrorMessage(err)
+      setError(msg)
+      toast.error(msg)
     } finally {
       setIsSubmitting(false)
     }
   }
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pb-8">
+    <form onSubmit={form.handleSubmit(onSubmit, onInvalid)} className="space-y-6 pb-8">
       {error && (
         <div
           role="alert"

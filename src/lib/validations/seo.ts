@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { optionalHttpUrlSchema } from './url.ts'
+import { optionalImageUrlSchema } from './url.ts'
 
 export const seoSchema = z.object({
   id: z.string().optional(),
@@ -18,7 +18,7 @@ export const seoSchema = z.object({
   title: z.string().trim().min(1, 'Title is required').max(160),
   description: z.string().trim().min(1, 'Description is required').max(360),
   keywords: z.string().trim().max(500).optional(),
-  og_image_url: optionalHttpUrlSchema,
+  og_image_url: optionalImageUrlSchema,
 })
 
 export type SeoFormValues = z.infer<typeof seoSchema>

@@ -2,6 +2,7 @@ import {
   getPublicHiddenUseCaseSlugs,
   getPublicPublishedUseCases,
   getPublicSeoByPath,
+  getPublicSiteAndContent,
 } from '@/lib/data/public'
 import Link from 'next/link'
 import { ArrowRight, ChevronRight } from 'lucide-react'
@@ -42,9 +43,10 @@ export async function generateMetadata() {
 }
 
 export default async function UseCasesIndexPage() {
-  const [useCasesRes, hiddenSlugs] = await Promise.all([
+  const [useCasesRes, hiddenSlugs, { pages }] = await Promise.all([
     getPublicPublishedUseCases().catch(() => ({ data: null })),
     getPublicHiddenUseCaseSlugs().catch(() => new Set<string>()),
+    getPublicSiteAndContent(),
   ])
 
   const useCases = mergePublishedUseCases(useCasesRes?.data ?? null, hiddenSlugs)
@@ -95,10 +97,15 @@ export default async function UseCasesIndexPage() {
           <div className="relative">
             <div className="absolute -top-10 -left-10 w-40 h-40 bg-blue-600/20 blur-[50px] rounded-full pointer-events-none" />
             <h1 className="text-4xl md:text-6xl font-extrabold text-black dark:text-white mb-6 leading-tight relative z-10 transition-colors duration-300">
-              Dedicated <span className="text-blue-600 dark:text-blue-500">AI Voice</span> Use Cases
+              {pages.use_cases_title_prefix}{' '}
+              {pages.use_cases_title_highlight && (
+                <span className="text-blue-600 dark:text-blue-500">
+                  {pages.use_cases_title_highlight}
+                </span>
+              )}
             </h1>
             <p className="text-xl text-gray-600 dark:text-gray-400 leading-relaxed transition-colors duration-300">
-              Every industry and phone workflow has its own caller psychology, qualification logic, and CRM stack. Select a use case below to explore its full architecture, real call scenarios, and sample conversation transcript.
+              {pages.use_cases_subtitle}
             </p>
           </div>
         </div>

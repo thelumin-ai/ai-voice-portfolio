@@ -12,7 +12,7 @@ export default async function ContentPage() {
     <div className="space-y-6">
       <AdminPageHeader
         title="Content Editor"
-        description="Edit every homepage section—Hero, Proof Metrics, Problem, Section Headings, Project Estimator, ROI Calculator, About, FAQ, Consultation copy, plus global Navbar, Footer, and Chatbot settings."
+        description="Edit every homepage section, global Navbar/Footer/Chatbot copy, Sub-Page headings & CTAs (Blog, Portfolio, Playground, Use Cases), plus Privacy Policy and Terms of Service."
       />
 
       {error && <AdminErrorBanner title="Failed to load content settings" message={error} />}

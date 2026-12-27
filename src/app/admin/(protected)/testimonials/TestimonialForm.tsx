@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { useForm, useWatch, type FieldErrors } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
 import { Eye, Star } from 'lucide-react'
@@ -11,6 +11,7 @@ import { AdminImageUpload } from '@/components/admin/AdminImageUpload'
 import { AdminStatusBadge } from '@/components/admin/AdminStates'
 import { AdminStickyFormBar } from '@/components/admin/AdminStickyFormBar'
 import { useAdminToast } from '@/components/admin/AdminToast'
+import { focusFirstInvalidField } from '@/lib/admin/formErrors'
 import { getErrorMessage } from '@/lib/errors'
 import { isSafeHttpUrl } from '@/lib/url'
 import { createTestimonial, updateTestimonial } from './actions'
@@ -56,6 +57,12 @@ export function TestimonialForm({ initialData }: TestimonialFormProps) {
     (isSafeHttpUrl(watchedImageUrl.trim()) ||
       (watchedImageUrl.trim().startsWith('/') && !watchedImageUrl.trim().startsWith('//')))
 
+  const onInvalid = (errors: FieldErrors<TestimonialFormValues>) => {
+    const first = focusFirstInvalidField(errors)
+    setError(first.message)
+    toast.error(first.message)
+  }
+
   const onSubmit = async (values: TestimonialFormValues) => {
     setIsSubmitting(true)
     setError(null)
@@ -67,20 +74,23 @@ export function TestimonialForm({ initialData }: TestimonialFormProps) {
 
       if (result.error) {
         setError(result.error)
+        toast.error(result.error)
       } else {
         toast.success(initialData?.id ? 'Testimonial updated' : 'Testimonial created')
         router.push('/admin/testimonials')
         router.refresh()
       }
     } catch (err: unknown) {
-      setError(getErrorMessage(err))
+      const msg = getErrorMessage(err)
+      setError(msg)
+      toast.error(msg)
     } finally {
       setIsSubmitting(false)
     }
   }
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pb-8">
+    <form onSubmit={form.handleSubmit(onSubmit, onInvalid)} className="space-y-6 pb-8">
       {error && (
         <div
           role="alert"

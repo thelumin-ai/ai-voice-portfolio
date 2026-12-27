@@ -1,4 +1,8 @@
-import { getPublicPublishedBlogIndex, getPublicSeoByPath } from "@/lib/data/public"
+import {
+    getPublicPublishedBlogIndex,
+    getPublicSeoByPath,
+    getPublicSiteAndContent,
+} from "@/lib/data/public"
 import Link from "next/link"
 import { ChevronRight } from "lucide-react"
 import { isSafeHttpUrl } from "@/lib/url"
@@ -61,9 +65,14 @@ export async function generateMetadata() {
 }
 
 export default async function BlogIndexPage() {
-    const { data: posts } = await getPublicPublishedBlogIndex()
+    const [{ data: posts }, { settings, about, pages }] = await Promise.all([
+        getPublicPublishedBlogIndex(),
+        getPublicSiteAndContent(),
+    ])
     const publishedPosts = (posts || []) as Partial<BlogPostRecord>[]
     const siteUrl = getSiteUrl()
+    const brandName = settings?.admin_brand_name?.trim() || 'Abimbola.AI'
+    const ownerName = about?.name?.trim() || 'Abimbola Akinsanmi'
 
     const indexItems: BlogIndexItem[] = publishedPosts
         .filter((p) => Boolean(p.slug && p.title))
@@ -72,21 +81,22 @@ export default async function BlogIndexPage() {
             title: post.title || 'Untitled Article',
             slug: post.slug!,
             excerpt: stripMarkdownPreview(post.excerpt),
-            author: post.author || 'Abimbola Akinsanmi',
+            author: post.author || ownerName,
             coverImageUrl: isSafeImage(post.cover_image_url) ? post.cover_image_url!.trim() : null,
             formattedDate: formatSafeDate(post.published_at || post.created_at),
         }))
+
+    const blogHeadingFull = `${pages.blog_title_prefix} ${pages.blog_title_highlight}`.trim()
 
     const blogJsonLd = {
         '@context': 'https://schema.org',
         '@graph': [
             {
                 '@type': 'Blog',
-                name: 'Insights & Case Studies — Abimbola.AI',
-                description:
-                    'Thoughts, architectures, and deep dives into AI voice automation and workflow engineering.',
+                name: `${blogHeadingFull} — ${brandName}`,
+                description: pages.blog_subtitle,
                 url: `${siteUrl}/blog`,
-                author: { '@type': 'Person', name: 'Abimbola Akinsanmi' },
+                author: { '@type': 'Person', name: ownerName },
             },
             {
                 '@type': 'ItemList',
@@ -124,10 +134,15 @@ export default async function BlogIndexPage() {
 
                 <div className="mb-10">
                     <h1 className="text-4xl md:text-5xl font-extrabold text-black dark:text-white mb-4 transition-colors duration-300">
-                        Insights &amp; <span className="text-blue-600 dark:text-blue-500">Case Studies</span>
+                        {pages.blog_title_prefix}{" "}
+                        {pages.blog_title_highlight && (
+                            <span className="text-blue-600 dark:text-blue-500">
+                                {pages.blog_title_highlight}
+                            </span>
+                        )}
                     </h1>
                     <p className="text-lg sm:text-xl text-gray-600 dark:text-gray-400 transition-colors duration-300">
-                        Architectures, engineering teardowns, and production lessons from AI voice deployments.
+                        {pages.blog_subtitle}
                     </p>
                 </div>
 

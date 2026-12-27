@@ -3,11 +3,113 @@
 import { useCaseSchema, UseCaseFormValues } from '@/lib/validations/useCase'
 import { requireAdmin } from '@/lib/auth/admin'
 import { deleteStorageFileByUrl } from '@/lib/storage'
-import { RICH_USE_CASES } from '@/lib/useCasesData'
+import { RICH_USE_CASES, resolveRichUseCase } from '@/lib/useCasesData'
 import { reorderAdminTableItems } from '@/lib/server/reorder'
-import { updateAdminRowStatus } from '@/lib/server/adminMutations'
+import {
+  buildNoRowsAffectedError,
+  formatMutationError,
+  isMissingColumnError,
+  updateAdminRowStatus,
+} from '@/lib/server/adminMutations'
 import { CACHE_TAGS, invalidatePublicTags } from '@/lib/data/cacheTags'
+import type { UseCaseExtendedContent, UseCaseRecord } from '@/lib/types'
 import { revalidatePath } from 'next/cache'
+
+const RICH_OVERRIDES_KEY = 'use_case_rich_overrides'
+type SupabaseLike = NonNullable<Awaited<ReturnType<typeof requireAdmin>>['supabase']>
+
+function extractExtendedContent(validated: UseCaseFormValues): UseCaseExtendedContent | null {
+  const ext: UseCaseExtendedContent = {}
+  if (validated.category_tag?.trim()) ext.categoryTag = validated.category_tag.trim()
+  if (validated.accent) ext.accent = validated.accent
+  const ddTitle = validated.deep_dive_title?.trim() || ''
+  const ddParas = (validated.deep_dive_paragraphs || []).map((p) => p.trim()).filter(Boolean)
+  if (ddTitle || ddParas.length > 0) {
+    ext.deepDive = { title: ddTitle, paragraphs: ddParas }
+  }
+  const scenarios = (validated.scenarios || []).filter(
+    (s) => s.title || s.trigger || s.action || s.outcome
+  )
+  if (scenarios.length > 0) ext.scenarios = scenarios
+
+  const agentName = validated.sample_dialogue_agent?.trim() || ''
+  const context = validated.sample_dialogue_context?.trim() || ''
+  const turns = (validated.sample_dialogue_turns || []).filter((t) => t.text.trim().length > 0)
+  if (agentName || context || turns.length > 0) {
+    ext.sampleDialogue = { agentName, context, turns }
+  }
+
+  const integrations = (validated.integrations || []).map((i) => i.trim()).filter(Boolean)
+  if (integrations.length > 0) ext.integrations = integrations
+
+  return Object.keys(ext).length > 0 ? ext : null
+}
+
+function splitDbCorePayload(validated: UseCaseFormValues) {
+  return {
+    industry_slug: validated.industry_slug,
+    name: validated.name,
+    headline: validated.headline,
+    subhead: validated.subhead,
+    problem: validated.problem,
+    features: validated.features || [],
+    flow: validated.flow || [],
+    results: validated.results || [],
+    cover_image_url: validated.cover_image_url || '',
+    icon_name: validated.icon_name || 'Briefcase',
+    voice_agent_url: validated.voice_agent_url || '',
+    status: validated.status,
+    display_order: validated.display_order ?? 0,
+  }
+}
+
+async function readRichOverridesMap(
+  supabase: SupabaseLike
+): Promise<Record<string, UseCaseExtendedContent>> {
+  try {
+    const { data } = await supabase
+      .from('site_settings')
+      .select('setting_value')
+      .eq('setting_key', RICH_OVERRIDES_KEY)
+      .maybeSingle()
+    if (data?.setting_value && typeof data.setting_value === 'object') {
+      return data.setting_value as Record<string, UseCaseExtendedContent>
+    }
+  } catch {
+    // non-fatal
+  }
+  return {}
+}
+
+async function persistRichOverride(
+  supabase: SupabaseLike,
+  slug: string,
+  ext: UseCaseExtendedContent | null,
+  previousSlug?: string | null
+) {
+  try {
+    const current = await readRichOverridesMap(supabase)
+    const next = { ...current }
+    if (previousSlug && previousSlug !== slug) {
+      delete next[previousSlug]
+    }
+    if (ext) {
+      next[slug] = ext
+    } else {
+      delete next[slug]
+    }
+    await supabase.from('site_settings').upsert(
+      {
+        setting_key: RICH_OVERRIDES_KEY,
+        setting_value: next,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'setting_key' }
+    )
+  } catch (err) {
+    console.error('Error persisting use-case rich override:', err)
+  }
+}
 
 export async function getUseCases() {
   const auth = await requireAdmin()
@@ -30,14 +132,47 @@ export async function getUseCase(id: string) {
     return { error: 'Unauthorized' }
   }
 
-  const { data, error } = await auth.supabase
-    .from('use_cases')
-    .select('*')
-    .eq('id', id)
-    .single()
+  const [{ data, error }, overrides] = await Promise.all([
+    auth.supabase.from('use_cases').select('*').eq('id', id).single(),
+    readRichOverridesMap(auth.supabase),
+  ])
 
-  if (error) return { error: 'Failed to fetch use case' }
-  return { data }
+  if (error || !data) return { error: 'Failed to fetch use case' }
+
+  const row = data as UseCaseRecord
+  const override = row.industry_slug ? overrides[row.industry_slug] : undefined
+  const mergedRow: UseCaseRecord = override
+    ? { ...row, extended_content: { ...(row.extended_content || {}), ...override } }
+    : row
+  const resolved = resolveRichUseCase(mergedRow.industry_slug, mergedRow)
+
+  return {
+    data: {
+      id: mergedRow.id,
+      industry_slug: mergedRow.industry_slug || '',
+      name: mergedRow.name || '',
+      headline: mergedRow.headline || '',
+      subhead: mergedRow.subhead || '',
+      problem: mergedRow.problem || '',
+      features: Array.isArray(mergedRow.features) ? mergedRow.features : [],
+      flow: Array.isArray(mergedRow.flow) ? mergedRow.flow : [],
+      results: Array.isArray(mergedRow.results) ? mergedRow.results : [],
+      cover_image_url: mergedRow.cover_image_url ?? '',
+      icon_name: mergedRow.icon_name ?? 'Briefcase',
+      voice_agent_url: mergedRow.voice_agent_url ?? '',
+      status: mergedRow.status ?? 'published',
+      display_order: typeof mergedRow.display_order === 'number' ? mergedRow.display_order : 0,
+      category_tag: resolved?.categoryTag || '',
+      accent: resolved?.accent || 'blue',
+      deep_dive_title: resolved?.deepDive?.title || '',
+      deep_dive_paragraphs: resolved?.deepDive?.paragraphs || [],
+      scenarios: resolved?.scenarios || [],
+      sample_dialogue_agent: resolved?.sampleDialogue?.agentName || '',
+      sample_dialogue_context: resolved?.sampleDialogue?.context || '',
+      sample_dialogue_turns: resolved?.sampleDialogue?.turns || [],
+      integrations: resolved?.integrations || [],
+    },
+  }
 }
 
 export async function createUseCase(data: UseCaseFormValues) {
@@ -52,19 +187,47 @@ export async function createUseCase(data: UseCaseFormValues) {
   }
 
   const validatedData = parsed.data
-  let { error } = await auth.supabase.from('use_cases').insert([{ ...validatedData }])
+  const corePayload = splitDbCorePayload(validatedData)
+  const extendedContent = extractExtendedContent(validatedData)
 
-  if (error && /column .*voice_agent_url.* does not exist/i.test(error.message || '')) {
-    const { voice_agent_url: _v, ...withoutVoice } = validatedData
-    void _v
-    const retry = await auth.supabase.from('use_cases').insert([withoutVoice])
-    error = retry.error
+  let res = await auth.supabase
+    .from('use_cases')
+    .insert([
+      extendedContent ? { ...corePayload, extended_content: extendedContent } : corePayload,
+    ])
+    .select('id')
+
+  if (
+    res.error &&
+    (isMissingColumnError(res.error.message, 'extended_content') ||
+      isMissingColumnError(res.error.message, 'voice_agent_url'))
+  ) {
+    const retryPayload: Record<string, unknown> = { ...corePayload }
+    if (isMissingColumnError(res.error.message, 'voice_agent_url')) {
+      delete retryPayload.voice_agent_url
+    }
+    res = await auth.supabase.from('use_cases').insert([retryPayload]).select('id')
+    if (res.error && isMissingColumnError(res.error.message, 'voice_agent_url')) {
+      delete retryPayload.voice_agent_url
+      res = await auth.supabase.from('use_cases').insert([retryPayload]).select('id')
+    }
   }
 
-  if (error) {
-    console.error('Error creating use case:', error)
-    return { error: 'Failed to create use case' }
+  if (res.error) {
+    console.error('Error creating use case:', res.error)
+    return {
+      error:
+        res.error.code === '23505'
+          ? 'A use case with this industry slug already exists.'
+          : formatMutationError('Failed to create use case', res.error),
+    }
   }
+
+  if (!res.data || res.data.length === 0) {
+    return { error: buildNoRowsAffectedError('Creating use case') }
+  }
+
+  await persistRichOverride(auth.supabase, validatedData.industry_slug, extendedContent)
 
   invalidatePublicTags(CACHE_TAGS.useCases)
   revalidatePath('/admin/use-cases')
@@ -87,6 +250,8 @@ export async function updateUseCase(id: string, data: UseCaseFormValues) {
   }
 
   const validatedData = parsed.data
+  const corePayload = splitDbCorePayload(validatedData)
+  const extendedContent = extractExtendedContent(validatedData)
 
   const { data: current } = await auth.supabase
     .from('use_cases')
@@ -94,22 +259,48 @@ export async function updateUseCase(id: string, data: UseCaseFormValues) {
     .eq('id', id)
     .maybeSingle()
 
-  let { error } = await auth.supabase
+  let res = await auth.supabase
     .from('use_cases')
-    .update({ ...validatedData })
+    .update(extendedContent ? { ...corePayload, extended_content: extendedContent } : corePayload)
     .eq('id', id)
+    .select('id')
 
-  if (error && /column .*voice_agent_url.* does not exist/i.test(error.message || '')) {
-    const { voice_agent_url: _v, ...withoutVoice } = validatedData
-    void _v
-    const retry = await auth.supabase.from('use_cases').update(withoutVoice).eq('id', id)
-    error = retry.error
+  if (
+    res.error &&
+    (isMissingColumnError(res.error.message, 'extended_content') ||
+      isMissingColumnError(res.error.message, 'voice_agent_url'))
+  ) {
+    const retryPayload: Record<string, unknown> = { ...corePayload }
+    if (isMissingColumnError(res.error.message, 'voice_agent_url')) {
+      delete retryPayload.voice_agent_url
+    }
+    res = await auth.supabase.from('use_cases').update(retryPayload).eq('id', id).select('id')
+    if (res.error && isMissingColumnError(res.error.message, 'voice_agent_url')) {
+      delete retryPayload.voice_agent_url
+      res = await auth.supabase.from('use_cases').update(retryPayload).eq('id', id).select('id')
+    }
   }
 
-  if (error) {
-    console.error('Error updating use case:', error)
-    return { error: 'Failed to update use case' }
+  if (res.error) {
+    console.error('Error updating use case:', res.error)
+    return {
+      error:
+        res.error.code === '23505'
+          ? 'Another use case already uses that industry slug.'
+          : formatMutationError('Failed to update use case', res.error),
+    }
   }
+
+  if (!res.data || res.data.length === 0) {
+    return { error: buildNoRowsAffectedError('Updating use case') }
+  }
+
+  await persistRichOverride(
+    auth.supabase,
+    validatedData.industry_slug,
+    extendedContent,
+    current?.industry_slug
+  )
 
   if (current?.cover_image_url && current.cover_image_url !== validatedData.cover_image_url) {
     await deleteStorageFileByUrl(auth.supabase, current.cover_image_url)
@@ -139,10 +330,23 @@ export async function deleteUseCase(id: string) {
     .eq('id', id)
     .maybeSingle()
 
-  const { error } = await auth.supabase.from('use_cases').delete().eq('id', id)
+  const { data: deleted, error } = await auth.supabase
+    .from('use_cases')
+    .delete()
+    .eq('id', id)
+    .select('id')
+
   if (error) {
     console.error('Error deleting use case:', error)
-    return { error: 'Failed to delete use case' }
+    return { error: formatMutationError('Failed to delete use case', error) }
+  }
+
+  if (!deleted || deleted.length === 0) {
+    return { error: buildNoRowsAffectedError('Deleting use case') }
+  }
+
+  if (current?.industry_slug) {
+    await persistRichOverride(auth.supabase, current.industry_slug, null)
   }
 
   if (current?.cover_image_url) {
@@ -196,7 +400,7 @@ export async function seedDefaultUseCases() {
 
   if (error) {
     console.error('Error seeding use cases:', error)
-    return { error: 'Failed to seed default use cases' }
+    return { error: formatMutationError('Failed to seed default use cases', error) }
   }
 
   invalidatePublicTags(CACHE_TAGS.useCases)
@@ -236,11 +440,10 @@ export async function duplicateUseCase(id: string) {
   const auth = await requireAdmin()
   if (auth.error || !auth.supabase) return { error: 'Unauthorized' }
 
-  const { data: source, error: fetchError } = await auth.supabase
-    .from('use_cases')
-    .select('*')
-    .eq('id', id)
-    .single()
+  const [{ data: source, error: fetchError }, overrides] = await Promise.all([
+    auth.supabase.from('use_cases').select('*').eq('id', id).single(),
+    readRichOverridesMap(auth.supabase),
+  ])
 
   if (fetchError || !source) {
     return { error: 'Could not find use case to duplicate' }
@@ -272,7 +475,7 @@ export async function duplicateUseCase(id: string) {
     .select()
     .single()
 
-  if (error && /column .*voice_agent_url.* does not exist/i.test(error.message || '')) {
+  if (error && isMissingColumnError(error.message, 'voice_agent_url')) {
     const { voice_agent_url: _v, ...withoutVoice } = insertPayload
     void _v
     const retry = await auth.supabase.from('use_cases').insert([withoutVoice]).select().single()
@@ -282,7 +485,15 @@ export async function duplicateUseCase(id: string) {
 
   if (error) {
     console.error('Error duplicating use case:', error)
-    return { error: 'Failed to duplicate use case' }
+    return { error: formatMutationError('Failed to duplicate use case', error) }
+  }
+
+  const sourceExt =
+    (source.extended_content as UseCaseExtendedContent | null | undefined) ||
+    (source.industry_slug ? overrides[source.industry_slug] : undefined) ||
+    null
+  if (sourceExt) {
+    await persistRichOverride(auth.supabase, copySlug, sourceExt)
   }
 
   invalidatePublicTags(CACHE_TAGS.useCases)

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { useForm, useWatch, type FieldErrors } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
 import { ArrowRight, Eye } from 'lucide-react'
@@ -12,6 +12,7 @@ import { AdminIconPicker } from '@/components/admin/AdminIconPicker'
 import { AdminStatusBadge } from '@/components/admin/AdminStates'
 import { AdminStickyFormBar } from '@/components/admin/AdminStickyFormBar'
 import { useAdminToast } from '@/components/admin/AdminToast'
+import { focusFirstInvalidField } from '@/lib/admin/formErrors'
 import { getErrorMessage } from '@/lib/errors'
 import { createService, updateService } from './actions'
 
@@ -58,6 +59,12 @@ export function ServiceForm({ initialData }: ServiceFormProps) {
   const currentLink = useWatch({ control: form.control, name: 'link' }) || ''
   const currentIconName = useWatch({ control: form.control, name: 'icon_name' }) || 'PhoneIncoming'
 
+  const onInvalid = (errors: FieldErrors<ServiceFormValues>) => {
+    const first = focusFirstInvalidField(errors)
+    setError(first.message)
+    toast.error(first.message)
+  }
+
   const onSubmit = async (values: ServiceFormValues) => {
     setIsSubmitting(true)
     setError(null)
@@ -69,20 +76,23 @@ export function ServiceForm({ initialData }: ServiceFormProps) {
 
       if (result.error) {
         setError(result.error)
+        toast.error(result.error)
       } else {
         toast.success(initialData?.id ? 'Service updated' : 'Service added')
         router.push('/admin/services')
         router.refresh()
       }
     } catch (err: unknown) {
-      setError(getErrorMessage(err))
+      const msg = getErrorMessage(err)
+      setError(msg)
+      toast.error(msg)
     } finally {
       setIsSubmitting(false)
     }
   }
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pb-8">
+    <form onSubmit={form.handleSubmit(onSubmit, onInvalid)} className="space-y-6 pb-8">
       {error && (
         <div
           role="alert"

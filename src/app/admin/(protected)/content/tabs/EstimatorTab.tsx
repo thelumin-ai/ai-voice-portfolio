@@ -2,6 +2,7 @@
 
 import { Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { AdminNumericInput } from '@/components/admin/AdminNumericInput'
 import { CURATED_ICON_CHOICES } from '@/lib/icons'
 import type {
   EstimatorContent,
@@ -130,13 +131,12 @@ export function EstimatorTab({ value, onChange, onRequestReset }: EstimatorTabPr
                 </div>
                 <div className="sm:col-span-3 space-y-1">
                   <label className="adm-label">Base Price (USD)</label>
-                  <input
-                    type="number"
+                  <AdminNumericInput
                     min={0}
                     step={50}
+                    fallback={0}
                     value={uc.base}
-                    onChange={(e) => updateUseCase(idx, { base: Number(e.target.value) || 0 })}
-                    className="adm-input"
+                    onChange={(base) => updateUseCase(idx, { base })}
                   />
                 </div>
                 <div className="sm:col-span-3 space-y-1">
@@ -241,13 +241,12 @@ export function EstimatorTab({ value, onChange, onRequestReset }: EstimatorTabPr
               </div>
               <div className="sm:col-span-2 space-y-1">
                 <label className="adm-label">Cost (USD)</label>
-                <input
-                  type="number"
+                <AdminNumericInput
                   min={0}
                   step={25}
+                  fallback={0}
                   value={feat.cost}
-                  onChange={(e) => updateFeature(idx, { cost: Number(e.target.value) || 0 })}
-                  className="adm-input"
+                  onChange={(cost) => updateFeature(idx, { cost })}
                 />
               </div>
               <div className="sm:col-span-1 flex justify-end">
@@ -319,16 +318,13 @@ export function EstimatorTab({ value, onChange, onRequestReset }: EstimatorTabPr
               </div>
               <div className="sm:col-span-2 space-y-1">
                 <label className="adm-label">Multiplier</label>
-                <input
-                  type="number"
+                <AdminNumericInput
                   min={0.25}
                   max={5}
                   step={0.05}
+                  fallback={1}
                   value={tl.multiplier}
-                  onChange={(e) =>
-                    updateTimeline(idx, { multiplier: Number(e.target.value) || 1 })
-                  }
-                  className="adm-input"
+                  onChange={(multiplier) => updateTimeline(idx, { multiplier })}
                 />
               </div>
               <div className="sm:col-span-4 space-y-1">

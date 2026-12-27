@@ -1,4 +1,4 @@
-import { revalidateTag } from 'next/cache'
+import { revalidateTag, updateTag } from 'next/cache'
 
 export const CACHE_TAGS = {
   siteSettings: 'public:site-settings',
@@ -16,12 +16,22 @@ export const CACHE_TAGS = {
 
 export type PublicCacheTag = (typeof CACHE_TAGS)[keyof typeof CACHE_TAGS]
 
+/**
+ * Immediately expires public cache tags so admin writes reflect live on the very next read.
+ * Prefers Next.js 16's `updateTag()` inside Server Actions (read-your-own-writes),
+ * falling back to `revalidateTag(tag, { expire: 0 })` in Route Handlers and safe no-op in tests.
+ */
 export function invalidatePublicTags(...tags: PublicCacheTag[]): void {
-  for (const tag of tags) {
+  const uniqueTags = Array.from(new Set(tags))
+  for (const tag of uniqueTags) {
     try {
-      revalidateTag(tag, { expire: 0 })
+      updateTag(tag)
     } catch {
-      // Safe no-op outside Next.js request/action context (e.g., unit tests)
+      try {
+        revalidateTag(tag, { expire: 0 })
+      } catch {
+        // Safe no-op outside Next.js request/action context (e.g., unit tests)
+      }
     }
   }
 }

@@ -4,7 +4,11 @@ import { techStackSchema, TechStackFormValues } from '@/lib/validations/techStac
 import { requireAdmin } from '@/lib/auth/admin'
 import { deleteStorageFileByUrl } from '@/lib/storage'
 import { reorderAdminTableItems } from '@/lib/server/reorder'
-import { updateAdminRowStatus } from '@/lib/server/adminMutations'
+import {
+  buildNoRowsAffectedError,
+  formatMutationError,
+  updateAdminRowStatus,
+} from '@/lib/server/adminMutations'
 import { CACHE_TAGS, invalidatePublicTags } from '@/lib/data/cacheTags'
 import { DEFAULT_TECH_STACK_SEED } from '@/lib/content/defaults'
 import { revalidatePath } from 'next/cache'
@@ -77,7 +81,11 @@ export async function createTechItem(data: TechStackFormValues) {
 
   if (error) {
     console.error('Error creating tech item:', error)
-    return { error: 'Failed to create tech item' }
+    return { error: formatMutationError('Failed to create tech item', error) }
+  }
+
+  if (!inserted) {
+    return { error: buildNoRowsAffectedError('Creating tech item') }
   }
 
   invalidatePublicTags(CACHE_TAGS.techStack)
@@ -120,7 +128,14 @@ export async function updateTechItem(id: string, data: TechStackFormValues) {
 
   if (error) {
     console.error('Error updating tech item:', error)
-    return { error: 'Failed to update tech item' }
+    if (error.code === 'PGRST116') {
+      return { error: buildNoRowsAffectedError('Updating tech item') }
+    }
+    return { error: formatMutationError('Failed to update tech item', error) }
+  }
+
+  if (!updated) {
+    return { error: buildNoRowsAffectedError('Updating tech item') }
   }
 
   if (current?.icon_url && current.icon_url !== (validatedData.icon_url || '')) {
@@ -145,10 +160,19 @@ export async function deleteTechItem(id: string) {
     .eq('id', id)
     .maybeSingle()
 
-  const { error } = await auth.supabase.from('tech_stack').delete().eq('id', id)
+  const { data: deleted, error } = await auth.supabase
+    .from('tech_stack')
+    .delete()
+    .eq('id', id)
+    .select('id')
+
   if (error) {
     console.error('Error deleting tech item:', error)
-    return { error: 'Failed to delete tech item' }
+    return { error: formatMutationError('Failed to delete tech item', error) }
+  }
+
+  if (!deleted || deleted.length === 0) {
+    return { error: buildNoRowsAffectedError('Deleting tech item') }
   }
 
   if (current?.icon_url) {

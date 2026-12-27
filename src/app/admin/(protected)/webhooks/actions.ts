@@ -8,6 +8,11 @@ import { encryptSecret } from '@/lib/server/crypto'
 import { deliverWebhookOnceOrRetry } from '@/lib/server/webhooks'
 import { checkRateLimitAsync } from '@/lib/server/rateLimit'
 import { recordAdminAuditLog } from '@/lib/server/logger'
+import {
+  buildNoRowsAffectedError,
+  formatMutationError,
+  isMissingColumnError,
+} from '@/lib/server/adminMutations'
 import type { WebhookConfig, WebhookDeliveryRecord } from '@/lib/types'
 
 export type Webhook = WebhookConfig
@@ -148,18 +153,38 @@ export async function saveWebhooks(webhooks: WebhookConfig[]) {
       })
     }
 
-    const { error } = await auth.supabase.from('site_settings').upsert(
-      {
-        setting_key: 'webhooks',
-        setting_value: validatedWebhooks,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'setting_key' }
-    )
+    let upsertRes = await auth.supabase
+      .from('site_settings')
+      .upsert(
+        {
+          setting_key: 'webhooks',
+          setting_value: validatedWebhooks,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'setting_key' }
+      )
+      .select('setting_key')
 
-    if (error) {
-      console.error('Error saving webhooks:', error)
-      return { error: 'Failed to save webhooks' }
+    if (upsertRes.error && isMissingColumnError(upsertRes.error.message, 'updated_at')) {
+      upsertRes = await auth.supabase
+        .from('site_settings')
+        .upsert(
+          {
+            setting_key: 'webhooks',
+            setting_value: validatedWebhooks,
+          },
+          { onConflict: 'setting_key' }
+        )
+        .select('setting_key')
+    }
+
+    if (upsertRes.error) {
+      console.error('Error saving webhooks:', upsertRes.error)
+      return { error: formatMutationError('Failed to save webhooks', upsertRes.error) }
+    }
+
+    if (!upsertRes.data || upsertRes.data.length === 0) {
+      return { error: buildNoRowsAffectedError('Saving webhooks') }
     }
 
     await recordAdminAuditLog({

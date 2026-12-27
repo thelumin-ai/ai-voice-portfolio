@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { useForm, useWatch, type FieldErrors } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
 import { CheckCircle2, Eye, Info, Radio, Search } from 'lucide-react'
@@ -20,6 +20,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { AdminStatusBadge } from '@/components/admin/AdminStates'
 import { AdminStickyFormBar } from '@/components/admin/AdminStickyFormBar'
 import { useAdminToast } from '@/components/admin/AdminToast'
+import { focusFirstInvalidField } from '@/lib/admin/formErrors'
 import { getErrorMessage } from '@/lib/errors'
 import { createPlaygroundApp, updatePlaygroundApp } from './actions'
 
@@ -94,13 +95,32 @@ export function PlaygroundForm({ initialData }: PlaygroundFormProps) {
       )
     : PLAYGROUND_ICON_CHOICES
 
+  const onInvalid = (errors: FieldErrors<PlaygroundAppFormValues>) => {
+    const first = focusFirstInvalidField(errors)
+    setError(first.message)
+    toast.error(first.message)
+  }
+
   const onSubmit = async (values: PlaygroundAppFormValues) => {
+    const rawEmbed = (values.embed_url || '').trim()
+    if (rawEmbed) {
+      const parsed = parseVoiceAgentInput(rawEmbed, platformHint)
+      if (parsed.platform === 'none') {
+        const msg =
+          'Enter a valid ElevenLabs, Vapi, or Retell share link / Agent ID, or a safe https:// embed URL (or switch Voice Platform above).'
+        form.setError('embed_url', { type: 'manual', message: msg })
+        setError(msg)
+        toast.error(msg)
+        return
+      }
+    }
+
     setIsSubmitting(true)
     setError(null)
 
     try {
-      const canonicalEmbedUrl = values.embed_url
-        ? buildCanonicalVoiceEmbedUrl(values.embed_url, platformHint, vapiPublicKeyOverride)
+      const canonicalEmbedUrl = rawEmbed
+        ? buildCanonicalVoiceEmbedUrl(rawEmbed, platformHint, vapiPublicKeyOverride)
         : ''
 
       const payload: PlaygroundAppFormValues = {
@@ -115,20 +135,23 @@ export function PlaygroundForm({ initialData }: PlaygroundFormProps) {
 
       if (result.error) {
         setError(result.error)
+        toast.error(result.error)
       } else {
         toast.success(initialData?.id ? 'Playground app updated' : 'Playground app created')
         router.push('/admin/playground')
         router.refresh()
       }
     } catch (err: unknown) {
-      setError(getErrorMessage(err))
+      const msg = getErrorMessage(err)
+      setError(msg)
+      toast.error(msg)
     } finally {
       setIsSubmitting(false)
     }
   }
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pb-16">
+    <form onSubmit={form.handleSubmit(onSubmit, onInvalid)} className="space-y-6 pb-16">
       {error && (
         <div
           role="alert"

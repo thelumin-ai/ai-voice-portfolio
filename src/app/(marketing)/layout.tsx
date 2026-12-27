@@ -45,6 +45,8 @@ export default async function MarketingLayout({ children }: MarketingLayoutProps
       </main>
       <Footer chrome={chrome} />
       <FloatingChatbot
+        title={chrome.chatbot_title}
+        subtitle={chrome.chatbot_subtitle}
         welcomeMessage={chrome.chatbot_welcome_message}
         quickReplies={chrome.chatbot_quick_replies}
       />

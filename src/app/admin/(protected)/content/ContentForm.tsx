@@ -2,18 +2,21 @@
 
 import { useCallback, useMemo, useState, useTransition } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import {
   AlertTriangle,
   Calculator,
   Calendar,
   DollarSign,
   ExternalLink,
+  FileText,
   Heading,
   HelpCircle,
   LayoutTemplate,
   Plus,
   RotateCcw,
   SaveAll,
+  Shield,
   Trash2,
   Type,
   User,
@@ -32,9 +35,11 @@ import {
   defaultEstimatorContent,
   defaultFaqContent,
   defaultHeroContent,
+  defaultLegalContent,
   defaultProblemContent,
   defaultRoiContent,
   defaultSectionsContent,
+  defaultSubPagesContent,
   type SiteContentBundle,
 } from '@/lib/content/defaults'
 import {
@@ -44,9 +49,11 @@ import {
   updateEstimatorContent,
   updateFaqContent,
   updateHeroContent,
+  updateLegalContent,
   updateProblemContent,
   updateRoiContent,
   updateSectionsContent,
+  updateSubPagesContent,
 } from './actions'
 import { SectionsTab } from './tabs/SectionsTab'
 import { EstimatorTab } from './tabs/EstimatorTab'
@@ -54,6 +61,8 @@ import { RoiTab } from './tabs/RoiTab'
 import { FaqTab } from './tabs/FaqTab'
 import { ConsultationTab } from './tabs/ConsultationTab'
 import { ChromeTab } from './tabs/ChromeTab'
+import { PagesTab } from './tabs/PagesTab'
+import { LegalTab } from './tabs/LegalTab'
 
 const tabs = [
   { id: 'hero', label: 'Hero & Metrics', hint: 'Headline, CTAs & proof bar', liveHref: '/', icon: Type },
@@ -65,6 +74,8 @@ const tabs = [
   { id: 'faq', label: 'FAQ', hint: 'Q&A + Google schema', liveHref: '/#faq', icon: HelpCircle },
   { id: 'consultation', label: 'Consultation', hint: 'Bottom form & CTA copy', liveHref: '/#consultation', icon: Calendar },
   { id: 'chrome', label: 'Nav, Footer & Chat', hint: 'Global site chrome', liveHref: '/', icon: LayoutTemplate },
+  { id: 'pages', label: 'Sub-Pages', hint: 'Blog, Portfolio & Playground', liveHref: '/blog', icon: FileText },
+  { id: 'legal', label: 'Privacy & Terms', hint: 'Legal & policy pages', liveHref: '/privacy', icon: Shield },
 ] as const
 
 type TabId = (typeof tabs)[number]['id']
@@ -74,6 +85,7 @@ interface ContentFormProps {
 }
 
 export default function ContentForm({ initialContent }: ContentFormProps) {
+  const router = useRouter()
   const [activeTab, setActiveTab] = useState<TabId>('hero')
   const [resetConfirmTab, setResetConfirmTab] = useState<TabId | null>(null)
   const [isPending, startTransition] = useTransition()
@@ -94,6 +106,8 @@ export default function ContentForm({ initialContent }: ContentFormProps) {
       faq: JSON.stringify(draft.faq) !== JSON.stringify(saved.faq),
       consultation: JSON.stringify(draft.consultation) !== JSON.stringify(saved.consultation),
       chrome: JSON.stringify(draft.chrome) !== JSON.stringify(saved.chrome),
+      pages: JSON.stringify(draft.pages) !== JSON.stringify(saved.pages),
+      legal: JSON.stringify(draft.legal) !== JSON.stringify(saved.legal),
     }),
     [draft, saved]
   )
@@ -119,6 +133,10 @@ export default function ContentForm({ initialContent }: ContentFormProps) {
           return updateConsultationContent(draft.consultation)
         case 'chrome':
           return updateChromeContent(draft.chrome)
+        case 'pages':
+          return updateSubPagesContent(draft.pages)
+        case 'legal':
+          return updateLegalContent(draft.legal)
       }
     },
     [draft]
@@ -133,11 +151,12 @@ export default function ContentForm({ initialContent }: ContentFormProps) {
         } else {
           setSaved((prev) => ({ ...prev, [section]: draft[section] }))
           const label = tabs.find((t) => t.id === section)?.label || 'Content'
-          toast.success(`${label} saved`)
+          toast.success(`${label} saved and published`)
+          router.refresh()
         }
       })
     },
-    [draft, saveSingleSection, toast]
+    [draft, router, saveSingleSection, toast]
   )
 
   const dirtyTabs = tabs.filter((t) => dirtyMap[t.id]).map((t) => t.id)
@@ -165,18 +184,44 @@ export default function ContentForm({ initialContent }: ContentFormProps) {
           }
           return next
         })
+        router.refresh()
       }
       if (failed.length > 0) {
         toast.error(failed[0])
+      } else if (succeeded.length === 1) {
+        const lbl = tabs.find((t) => t.id === succeeded[0])?.label || 'Content'
+        toast.success(`${lbl} saved and published`)
       } else {
         toast.success(`Saved all ${succeeded.length} modified sections`)
       }
     })
-  }, [dirtyMap, draft, saveSingleSection, toast])
+  }, [dirtyMap, draft, router, saveSingleSection, toast])
 
   const anyDirty = dirtyTabs.length > 0
   const activeTabMeta = tabs.find((t) => t.id === activeTab) || tabs[0]
   const activeTabLabel = activeTabMeta.label
+
+  const handlePrimarySave = useCallback(() => {
+    if (dirtyTabs.length > 1) {
+      handleSaveAll()
+      return
+    }
+    if (dirtyTabs.length === 1) {
+      handleSave(dirtyTabs[0])
+      return
+    }
+    handleSave(activeTab)
+  }, [activeTab, dirtyTabs, handleSave, handleSaveAll])
+
+  const primarySubmitLabel =
+    dirtyTabs.length > 1
+      ? `Save All (${dirtyTabs.length} tabs)`
+      : dirtyTabs.length === 1 && dirtyTabs[0] !== activeTab
+      ? `Save ${tabs.find((t) => t.id === dirtyTabs[0])?.label || 'Changes'}`
+      : `Save ${activeTabLabel}`
+
+  const primarySubmittingLabel =
+    dirtyTabs.length > 1 ? 'Saving all changes...' : `Saving ${activeTabLabel}...`
 
   const handleConfirmReset = () => {
     if (!resetConfirmTab) return
@@ -190,6 +235,8 @@ export default function ContentForm({ initialContent }: ContentFormProps) {
       faq: defaultFaqContent,
       consultation: defaultConsultationContent,
       chrome: defaultChromeContent,
+      pages: defaultSubPagesContent,
+      legal: defaultLegalContent,
     }
     setDraft((prev) => ({ ...prev, [resetConfirmTab]: defaultsByTab[resetConfirmTab] }))
     setResetConfirmTab(null)
@@ -899,6 +946,22 @@ export default function ContentForm({ initialContent }: ContentFormProps) {
             onRequestReset={() => setResetConfirmTab('chrome')}
           />
         )}
+
+        {activeTab === 'pages' && (
+          <PagesTab
+            value={draft.pages}
+            onChange={(pages) => setDraft({ ...draft, pages })}
+            onRequestReset={() => setResetConfirmTab('pages')}
+          />
+        )}
+
+        {activeTab === 'legal' && (
+          <LegalTab
+            value={draft.legal}
+            onChange={(legal) => setDraft({ ...draft, legal })}
+            onRequestReset={() => setResetConfirmTab('legal')}
+          />
+        )}
         </div>
       </div>
 
@@ -906,36 +969,38 @@ export default function ContentForm({ initialContent }: ContentFormProps) {
       <AdminStickyFormBar
         isSubmitting={isPending}
         isDirty={anyDirty}
-        submitLabel={`Save ${activeTabLabel}`}
-        submittingLabel={`Saving ${activeTabLabel}...`}
-        onSubmitClick={() => handleSave(activeTab)}
-        onSaveShortcut={() => handleSave(activeTab)}
+        submitLabel={primarySubmitLabel}
+        submittingLabel={primarySubmittingLabel}
+        onSubmitClick={handlePrimarySave}
+        onSaveShortcut={handlePrimarySave}
         leftSlot={
           <div className="flex flex-wrap items-center gap-2.5">
-            {dirtyMap[activeTab] ? (
+            {dirtyTabs.length > 0 ? (
               <>
                 <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse shrink-0" />
                 <span className="font-medium text-adm-text">
-                  Unsaved edits in {activeTabLabel}
+                  {dirtyTabs.length === 1
+                    ? `Unsaved edits in ${tabs.find((t) => t.id === dirtyTabs[0])?.label || activeTabLabel}`
+                    : `Unsaved edits across ${dirtyTabs.length} tabs`}
                 </span>
-                <span className="hidden sm:inline text-adm-subtle">• ⌘S / Ctrl+S to save</span>
+                <span className="hidden sm:inline text-adm-subtle">• ⌘S / Ctrl+S to save all</span>
               </>
             ) : (
               <span className="text-adm-muted">
                 Editing <strong className="text-adm-text">{activeTabLabel}</strong> • ⌘S to save
               </span>
             )}
-            {dirtyTabs.length > 1 && (
+            {dirtyTabs.length > 1 && dirtyMap[activeTab] && (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 disabled={isPending}
-                onClick={handleSaveAll}
-                className="h-7 px-2.5 text-xs border-adm-accent/40 text-adm-accent hover:bg-adm-accent-soft"
+                onClick={() => handleSave(activeTab)}
+                className="h-7 px-2.5 text-xs"
               >
                 <SaveAll className="w-3.5 h-3.5 mr-1.5" />
-                Save All ({dirtyTabs.length} tabs)
+                Save only {activeTabLabel}
               </Button>
             )}
           </div>

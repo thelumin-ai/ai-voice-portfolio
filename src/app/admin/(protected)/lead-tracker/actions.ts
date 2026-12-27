@@ -3,6 +3,7 @@
 import { z } from 'zod'
 import { requireAdmin } from '@/lib/auth/admin'
 import { recordAdminAuditLog } from '@/lib/server/logger'
+import { buildNoRowsAffectedError, formatMutationError } from '@/lib/server/adminMutations'
 import { revalidatePath } from 'next/cache'
 
 const leadDetailsSchema = z.object({
@@ -44,10 +45,17 @@ export async function updateLeadStatus(id: string, status: 'new' | 'contacted' |
     return { error: 'Invalid lead status' }
   }
 
-  const { error } = await auth.supabase.from('leads').update({ status }).eq('id', id)
+  const { data: updated, error } = await auth.supabase
+    .from('leads')
+    .update({ status })
+    .eq('id', id)
+    .select('id')
   if (error) {
     console.error('Error updating lead status:', error)
-    return { error: 'Failed to update lead status' }
+    return { error: formatMutationError('Failed to update lead status', error) }
+  }
+  if (!updated || updated.length === 0) {
+    return { error: buildNoRowsAffectedError('Updating lead status') }
   }
 
   revalidatePath('/admin/lead-tracker')
@@ -80,7 +88,11 @@ export async function updateLeadDetails(
     updateBody.estimated_value = parsed.data.estimated_value
   }
 
-  const { error } = await auth.supabase.from('leads').update(updateBody).eq('id', id)
+  const { data: updated, error } = await auth.supabase
+    .from('leads')
+    .update(updateBody)
+    .eq('id', id)
+    .select('id')
   if (error) {
     if (/column .* does not exist/i.test(error.message || '')) {
       return {
@@ -89,7 +101,10 @@ export async function updateLeadDetails(
       }
     }
     console.error('Error updating lead details:', error)
-    return { error: 'Failed to update lead details' }
+    return { error: formatMutationError('Failed to update lead details', error) }
+  }
+  if (!updated || updated.length === 0) {
+    return { error: buildNoRowsAffectedError('Updating lead details') }
   }
 
   await recordAdminAuditLog({
@@ -120,20 +135,24 @@ export async function bulkUpdateLeadStatus(
     return { error: 'Invalid bulk update request' }
   }
 
-  const { error } = await auth.supabase
+  const { data: updated, error } = await auth.supabase
     .from('leads')
     .update({ status })
     .in('id', parsedIds.data)
+    .select('id')
 
   if (error) {
     console.error('Error bulk updating leads:', error)
-    return { error: 'Failed to update selected leads' }
+    return { error: formatMutationError('Failed to update selected leads', error) }
+  }
+  if (!updated || updated.length === 0) {
+    return { error: buildNoRowsAffectedError('Bulk updating leads') }
   }
 
   revalidatePath('/admin/lead-tracker')
   revalidatePath('/admin/dashboard')
   revalidatePath('/admin', 'layout')
-  return { success: true, count: parsedIds.data.length }
+  return { success: true, count: updated.length }
 }
 
 export async function bulkDeleteLeads(ids: string[]) {
@@ -147,10 +166,17 @@ export async function bulkDeleteLeads(ids: string[]) {
     return { error: 'Invalid lead selection' }
   }
 
-  const { error } = await auth.supabase.from('leads').delete().in('id', parsedIds.data)
+  const { data: deleted, error } = await auth.supabase
+    .from('leads')
+    .delete()
+    .in('id', parsedIds.data)
+    .select('id')
   if (error) {
     console.error('Error bulk deleting leads:', error)
-    return { error: 'Failed to delete selected leads' }
+    return { error: formatMutationError('Failed to delete selected leads', error) }
+  }
+  if (!deleted || deleted.length === 0) {
+    return { error: buildNoRowsAffectedError('Bulk deleting leads') }
   }
 
   await recordAdminAuditLog({
@@ -158,13 +184,13 @@ export async function bulkDeleteLeads(ids: string[]) {
     actorEmail: auth.user?.email,
     action: 'leads.bulk_delete',
     resourceType: 'leads',
-    metadata: { count: parsedIds.data.length },
+    metadata: { count: deleted.length },
   })
 
   revalidatePath('/admin/lead-tracker')
   revalidatePath('/admin/dashboard')
   revalidatePath('/admin', 'layout')
-  return { success: true, count: parsedIds.data.length }
+  return { success: true, count: deleted.length }
 }
 
 export async function deleteLead(id: string) {
@@ -173,10 +199,17 @@ export async function deleteLead(id: string) {
     return { error: 'Unauthorized' }
   }
 
-  const { error } = await auth.supabase.from('leads').delete().eq('id', id)
+  const { data: deleted, error } = await auth.supabase
+    .from('leads')
+    .delete()
+    .eq('id', id)
+    .select('id')
   if (error) {
     console.error('Error deleting lead:', error)
-    return { error: 'Failed to delete lead' }
+    return { error: formatMutationError('Failed to delete lead', error) }
+  }
+  if (!deleted || deleted.length === 0) {
+    return { error: buildNoRowsAffectedError('Deleting lead') }
   }
 
   revalidatePath('/admin/lead-tracker')

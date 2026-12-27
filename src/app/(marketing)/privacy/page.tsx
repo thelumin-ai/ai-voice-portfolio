@@ -1,4 +1,6 @@
 import Link from "next/link";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { ArrowLeft, ShieldCheck, Mail, Calendar, Eye, Database, Share2, Lock } from "lucide-react";
 import { getPublicSeoByPath, getPublicSiteAndContent } from "@/lib/data/public";
 import { buildPageMetadata } from "@/lib/seo/metadata";
@@ -34,10 +36,14 @@ export async function generateMetadata() {
 }
 
 export default async function PrivacyPage() {
-  const { settings, about } = await getPublicSiteAndContent();
+  const { settings, about, legal } = await getPublicSiteAndContent();
   const contactEmail = settings?.contact_email?.trim() || "contact@abimbola.ai";
   const ownerName = about?.name?.trim() || "Abimbola Akinsanmi";
   const ownerTitle = about?.title?.trim() || "AI Voice Automation Engineer";
+  const pageTitle = legal.privacy_title?.trim() || "Privacy Policy";
+  const badgeText = legal.privacy_badge?.trim() || "";
+  const lastUpdated = legal.privacy_last_updated?.trim() || "December 2026";
+  const customBody = legal.privacy_body?.trim() || "";
   const siteUrl = getSiteUrl();
 
   const privacyJsonLd = {
@@ -45,16 +51,16 @@ export default async function PrivacyPage() {
     "@graph": [
       {
         "@type": "WebPage",
-        name: "Privacy Policy | Abimbola Akinsanmi",
+        name: `${pageTitle} | ${ownerName}`,
         description:
-          "Privacy Policy and data handling practices for Abimbola Akinsanmi's AI Voice Automation portfolio and live voice demos.",
+          `Privacy Policy and data handling practices for ${ownerName}'s AI Voice Automation portfolio and live voice demos.`,
         url: `${siteUrl}/privacy`,
       },
       {
         "@type": "BreadcrumbList",
         itemListElement: [
           { "@type": "ListItem", position: 1, name: "Home", item: siteUrl },
-          { "@type": "ListItem", position: 2, name: "Privacy Policy", item: `${siteUrl}/privacy` },
+          { "@type": "ListItem", position: 2, name: pageTitle, item: `${siteUrl}/privacy` },
         ],
       },
     ],
@@ -78,18 +84,20 @@ export default async function PrivacyPage() {
 
         {/* Hero Section */}
         <header className="mb-12 border-b border-gray-200 dark:border-zinc-800 pb-10">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-400 border border-blue-100 dark:border-blue-900/30 mb-4">
-            <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Secure &amp; Transparent Data Practices</span>
-          </div>
+          {badgeText && (
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-400 border border-blue-100 dark:border-blue-900/30 mb-4">
+              <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{badgeText}</span>
+            </div>
+          )}
           <h1 className="text-4xl md:text-5xl font-extrabold text-black dark:text-white mb-6 leading-tight tracking-tight">
-            Privacy Policy
+            {pageTitle}
           </h1>
 
           <div className="flex flex-wrap items-center gap-6 text-sm text-gray-600 dark:text-gray-400">
             <div className="flex items-center gap-2">
               <Calendar className="w-4 h-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
-              <span>Last updated: December 2026</span>
+              <span>Last updated: {lastUpdated}</span>
             </div>
             <div className="flex items-center gap-2">
               <Lock className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
@@ -98,6 +106,25 @@ export default async function PrivacyPage() {
           </div>
         </header>
 
+        {customBody ? (
+          <section className="prose prose-lg dark:prose-invert prose-blue max-w-none prose-headings:font-bold prose-headings:text-black dark:prose-headings:text-white prose-a:text-blue-700 dark:prose-a:text-blue-400 hover:prose-a:text-blue-600 transition-colors">
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>{customBody}</ReactMarkdown>
+            <div className="not-prose mt-10 p-6 rounded-2xl bg-blue-50/50 dark:bg-blue-950/10 border border-blue-100/50 dark:border-blue-900/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <p className="font-bold text-black dark:text-white text-base">Direct Privacy Contact</p>
+                <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">{ownerName} — {ownerTitle}</p>
+              </div>
+              <a
+                href={`mailto:${contactEmail}`}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors shadow-sm w-fit"
+              >
+                <Mail className="w-4 h-4" aria-hidden="true" />
+                <span>{contactEmail}</span>
+              </a>
+            </div>
+          </section>
+        ) : (
+          <>
         {/* Executive Summary Cards */}
         <section className="mb-12">
           <h2 className="text-xl font-bold text-black dark:text-white mb-6">At a Glance</h2>
@@ -225,6 +252,8 @@ export default async function PrivacyPage() {
             </a>
           </div>
         </section>
+          </>
+        )}
 
       </div>
     </div>

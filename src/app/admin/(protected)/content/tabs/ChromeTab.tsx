@@ -252,6 +252,33 @@ export function ChromeTab({ value, onChange, onRequestReset }: ChromeTabProps) {
           Floating AI Chatbot
         </h3>
 
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-1">
+            <label htmlFor="chrome-bot-title" className="adm-label">
+              Chatbot Header Title
+            </label>
+            <input
+              id="chrome-bot-title"
+              value={value.chatbot_title}
+              onChange={(e) => onChange({ ...value, chatbot_title: e.target.value })}
+              className="adm-input"
+              placeholder="AI Automation Assistant"
+            />
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="chrome-bot-subtitle" className="adm-label">
+              Chatbot Header Subtitle
+            </label>
+            <input
+              id="chrome-bot-subtitle"
+              value={value.chatbot_subtitle}
+              onChange={(e) => onChange({ ...value, chatbot_subtitle: e.target.value })}
+              className="adm-input"
+              placeholder="Voice & Workflow Engineering"
+            />
+          </div>
+        </div>
+
         <div className="space-y-1">
           <label htmlFor="chrome-bot-welcome" className="adm-label">
             Welcome Greeting Message

@@ -143,8 +143,52 @@ export interface ChromeContent {
   footer_cta_heading: string
   footer_cta_subtext: string
   footer_cta_label: string
+  chatbot_title: string
+  chatbot_subtitle: string
   chatbot_welcome_message: string
   chatbot_quick_replies: ChatbotQuickReply[]
+}
+
+export interface SubPagesContent {
+  blog_title_prefix: string
+  blog_title_highlight: string
+  blog_subtitle: string
+  blog_author_bio: string
+  blog_cta_heading: string
+  blog_cta_subtext: string
+  blog_cta_button: string
+  blog_sidebar_title: string
+  blog_sidebar_text: string
+  portfolio_title_prefix: string
+  portfolio_title_highlight: string
+  portfolio_subtitle: string
+  portfolio_cta_heading: string
+  portfolio_cta_subtext: string
+  portfolio_cta_button: string
+  playground_title_prefix: string
+  playground_title_highlight: string
+  playground_subtitle: string
+  playground_latency_label: string
+  playground_security_label: string
+  playground_cta_heading: string
+  playground_cta_subtext: string
+  playground_cta_button: string
+  playground_popup_title: string
+  playground_popup_text: string
+  playground_popup_button: string
+  use_cases_title_prefix: string
+  use_cases_title_highlight: string
+  use_cases_subtitle: string
+}
+
+export interface LegalContent {
+  privacy_badge: string
+  privacy_title: string
+  privacy_last_updated: string
+  privacy_body: string
+  terms_title: string
+  terms_last_updated: string
+  terms_body: string
 }
 
 export interface SiteContentBundle {
@@ -157,6 +201,8 @@ export interface SiteContentBundle {
   faq: FaqContent
   consultation: ConsultationContent
   chrome: ChromeContent
+  pages: SubPagesContent
+  legal: LegalContent
 }
 
 export const CONTENT_SETTING_KEYS = [
@@ -169,6 +215,8 @@ export const CONTENT_SETTING_KEYS = [
   'faq_content',
   'consultation_content',
   'chrome_content',
+  'pages_content',
+  'legal_content',
 ] as const
 
 export const defaultHeroContent: HeroContent = {
@@ -446,6 +494,8 @@ export const defaultChromeContent: ChromeContent = {
   footer_cta_heading: 'Start Here',
   footer_cta_subtext: 'Ready to automate your calls?',
   footer_cta_label: 'Book a Consultation',
+  chatbot_title: 'AI Automation Assistant',
+  chatbot_subtitle: 'Voice & Workflow Engineering',
   chatbot_welcome_message:
     "Hi there! I'm your AI Automation Assistant.\n\nAsk me anything about AI Voice Agents (ElevenLabs, Vapi, Retell), n8n/Make.com workflows, CRM integrations, timelines, or pricing—or try live agents in /playground.",
   chatbot_quick_replies: [
@@ -456,17 +506,68 @@ export const defaultChromeContent: ChromeContent = {
   ],
 }
 
+export const defaultSubPagesContent: SubPagesContent = {
+  blog_title_prefix: 'Insights &',
+  blog_title_highlight: 'Case Studies',
+  blog_subtitle:
+    'Architectures, engineering teardowns, and production lessons from AI voice deployments.',
+  blog_author_bio:
+    'AI Voice Automation Engineer specializing in low-latency Vapi, Retell AI, and ElevenLabs voice systems, SIP telephony, and end-to-end CRM integrations.',
+  blog_cta_heading: 'Want to deploy a voice AI system like this?',
+  blog_cta_subtext:
+    'Test live AI phone agents in your browser or book a free architecture call to scope your exact workflow, call latency, and CRM integration.',
+  blog_cta_button: 'Book a Free Strategy Call',
+  blog_sidebar_title: 'Live Voice Sandbox',
+  blog_sidebar_text:
+    'Hear real-time AI voice latency and tool calling in your browser.',
+  portfolio_title_prefix: 'All',
+  portfolio_title_highlight: 'Projects',
+  portfolio_subtitle:
+    'Open any card for a live preview or jump straight to the dedicated case study.',
+  portfolio_cta_heading: 'Need a similar system built for your team?',
+  portfolio_cta_subtext:
+    'We architect, train, and deploy production voice agents integrated directly into your telephony and CRM in 1–3 weeks.',
+  portfolio_cta_button: 'Book Strategy Call',
+  playground_title_prefix: 'Talk to an',
+  playground_title_highlight: 'AI Voice Agent',
+  playground_subtitle:
+    'Experience ultra-low latency voice AI across ElevenLabs, Vapi, and Retell directly in your browser. Select an agent below to start talking.',
+  playground_latency_label: '~400ms',
+  playground_security_label: 'TLS / HIPAA-Ready Architecture',
+  playground_cta_heading: 'Want this agent connected to your CRM & phone lines?',
+  playground_cta_subtext:
+    'Custom scripts, instant lead callbacks, and live calendar booking in 1–3 weeks.',
+  playground_cta_button: 'Book Strategy Call',
+  playground_popup_title: 'Impressed by the Demo?',
+  playground_popup_text:
+    "Let's integrate an AI voice agent like this directly into your phone lines and CRM.",
+  playground_popup_button: 'Book Consultation',
+  use_cases_title_prefix: 'Dedicated',
+  use_cases_title_highlight: 'AI Voice Use Cases',
+  use_cases_subtitle:
+    'Every industry and phone workflow has its own caller psychology, qualification logic, and CRM stack. Select a use case below to explore its full architecture, real call scenarios, and sample conversation transcript.',
+}
+
+export const defaultLegalContent: LegalContent = {
+  privacy_badge: 'Secure & Transparent Data Practices',
+  privacy_title: 'Privacy Policy',
+  privacy_last_updated: 'December 2026',
+  privacy_body: '',
+  terms_title: 'Terms of Service',
+  terms_last_updated: 'December 2026',
+  terms_body: '',
+}
+
 export function mergeHeroContent(raw?: unknown): HeroContent {
   if (!raw || typeof raw !== 'object') return defaultHeroContent
   const partial = raw as Partial<HeroContent>
-  const metrics =
-    Array.isArray(partial.proof_metrics) && partial.proof_metrics.length > 0
-      ? partial.proof_metrics.map((m) => ({
-          icon: typeof m?.icon === 'string' && m.icon.trim() ? m.icon.trim() : 'Sparkles',
-          value: typeof m?.value === 'string' ? m.value : '',
-          label: typeof m?.label === 'string' ? m.label : '',
-        }))
-      : defaultHeroContent.proof_metrics
+  const metrics = Array.isArray(partial.proof_metrics)
+    ? partial.proof_metrics.map((m) => ({
+        icon: typeof m?.icon === 'string' && m.icon.trim() ? m.icon.trim() : 'Sparkles',
+        value: typeof m?.value === 'string' ? m.value : '',
+        label: typeof m?.label === 'string' ? m.label : '',
+      }))
+    : defaultHeroContent.proof_metrics
   return {
     ...defaultHeroContent,
     ...partial,
@@ -559,6 +660,22 @@ export function mergeChromeContent(raw?: unknown): ChromeContent {
   }
 }
 
+export function mergeSubPagesContent(raw?: unknown): SubPagesContent {
+  if (!raw || typeof raw !== 'object') return defaultSubPagesContent
+  return {
+    ...defaultSubPagesContent,
+    ...(raw as Partial<SubPagesContent>),
+  }
+}
+
+export function mergeLegalContent(raw?: unknown): LegalContent {
+  if (!raw || typeof raw !== 'object') return defaultLegalContent
+  return {
+    ...defaultLegalContent,
+    ...(raw as Partial<LegalContent>),
+  }
+}
+
 export const defaultSiteContentBundle: SiteContentBundle = {
   hero: defaultHeroContent,
   about: defaultAboutContent,
@@ -569,6 +686,8 @@ export const defaultSiteContentBundle: SiteContentBundle = {
   faq: defaultFaqContent,
   consultation: defaultConsultationContent,
   chrome: defaultChromeContent,
+  pages: defaultSubPagesContent,
+  legal: defaultLegalContent,
 }
 
 export const DEFAULT_SERVICES_SEED = [

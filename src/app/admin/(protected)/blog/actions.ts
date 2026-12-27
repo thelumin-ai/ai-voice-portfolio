@@ -5,7 +5,11 @@ import { requireAdmin } from '@/lib/auth/admin'
 import { deleteStorageFileByUrl } from '@/lib/storage'
 import { CACHE_TAGS, invalidatePublicTags } from '@/lib/data/cacheTags'
 import { recordAdminAuditLog } from '@/lib/server/logger'
-import { updateAdminRowStatus } from '@/lib/server/adminMutations'
+import {
+  buildNoRowsAffectedError,
+  formatMutationError,
+  updateAdminRowStatus,
+} from '@/lib/server/adminMutations'
 import { revalidatePath } from 'next/cache'
 
 /**
@@ -86,22 +90,34 @@ export async function createBlogPost(data: BlogPostFormValues) {
   const validatedData = parsed.data
   const published_at = resolvePublishedAt(validatedData.status, validatedData.published_at)
 
-  const { error } = await auth.supabase.from('blog_posts').insert([
-    {
-      title: validatedData.title,
-      slug: validatedData.slug,
-      excerpt: validatedData.excerpt,
-      content: validatedData.content,
-      cover_image_url: validatedData.cover_image_url,
-      author: validatedData.author,
-      status: validatedData.status,
-      published_at,
-    },
-  ])
+  const { data: created, error } = await auth.supabase
+    .from('blog_posts')
+    .insert([
+      {
+        title: validatedData.title,
+        slug: validatedData.slug,
+        excerpt: validatedData.excerpt,
+        content: validatedData.content,
+        cover_image_url: validatedData.cover_image_url,
+        author: validatedData.author,
+        status: validatedData.status,
+        published_at,
+      },
+    ])
+    .select('id')
 
   if (error) {
     console.error('Error creating blog post:', error)
-    return { error: error.code === '23505' ? 'A blog post with this slug already exists.' : 'Failed to create blog post' }
+    return {
+      error:
+        error.code === '23505'
+          ? 'A blog post with this slug already exists.'
+          : formatMutationError('Failed to create blog post', error),
+    }
+  }
+
+  if (!created || created.length === 0) {
+    return { error: buildNoRowsAffectedError('Creating blog post') }
   }
 
   await recordAdminAuditLog({
@@ -149,7 +165,7 @@ export async function updateBlogPost(id: string, data: BlogPostFormValues) {
     current?.published_at
   )
 
-  const { error } = await auth.supabase
+  const { data: updated, error } = await auth.supabase
     .from('blog_posts')
     .update({
       title: validatedData.title,
@@ -162,10 +178,20 @@ export async function updateBlogPost(id: string, data: BlogPostFormValues) {
       published_at,
     })
     .eq('id', id)
+    .select('id')
 
   if (error) {
     console.error('Error updating blog post:', error)
-    return { error: error.code === '23505' ? 'A blog post with this slug already exists.' : 'Failed to update blog post' }
+    return {
+      error:
+        error.code === '23505'
+          ? 'A blog post with this slug already exists.'
+          : formatMutationError('Failed to update blog post', error),
+    }
+  }
+
+  if (!updated || updated.length === 0) {
+    return { error: buildNoRowsAffectedError('Updating blog post') }
   }
 
   if (current?.cover_image_url && current.cover_image_url !== validatedData.cover_image_url) {
@@ -206,14 +232,19 @@ export async function deleteBlogPost(id: string) {
     .eq('id', id)
     .maybeSingle()
 
-  const { error } = await auth.supabase
+  const { data: deleted, error } = await auth.supabase
     .from('blog_posts')
     .delete()
     .eq('id', id)
+    .select('id')
 
   if (error) {
     console.error('Error deleting blog post:', error)
-    return { error: 'Failed to delete blog post' }
+    return { error: formatMutationError('Failed to delete blog post', error) }
+  }
+
+  if (!deleted || deleted.length === 0) {
+    return { error: buildNoRowsAffectedError('Deleting blog post') }
   }
 
   if (current?.cover_image_url) {

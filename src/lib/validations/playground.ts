@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { parseVoiceAgentInput } from '../voiceAgentUrl.ts'
 
 const optionalVoiceEmbedOrUrlSchema = z
   .string()
@@ -9,11 +8,15 @@ const optionalVoiceEmbedOrUrlSchema = z
     (val) => {
       if (!val) return true
       const lower = val.toLowerCase()
-      if (lower.startsWith('javascript:') || lower.startsWith('data:') || lower.startsWith('vbscript:')) {
+      if (
+        lower.startsWith('javascript:') ||
+        lower.startsWith('data:') ||
+        lower.startsWith('vbscript:') ||
+        lower.startsWith('file:')
+      ) {
         return false
       }
-      const parsed = parseVoiceAgentInput(val)
-      return parsed.platform !== 'none'
+      return true
     },
     {
       message:

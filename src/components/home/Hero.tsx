@@ -13,20 +13,20 @@ export default function Hero({
     consultationLink = "/#consultation",
     content,
 }: HeroProps) {
-    const rawBadge = content?.badge || "Next-Gen AI & Voice Automation";
-    const badge = rawBadge.replace(/\.{3,}$/, "").trim() || "Next-Gen AI & Voice Automation";
+    const hasCustomBadge = typeof content?.badge === "string";
+    const rawBadge = hasCustomBadge ? content.badge : defaultHeroContent.badge;
+    const badge = rawBadge.replace(/\.{3,}$/, "").trim();
     const headline =
         content?.headline ||
-        "AI Voice Agents & Chatbots That Call, Qualify, and Convert Leads Automatically";
+        defaultHeroContent.headline;
     const subtext =
         content?.subtext ||
-        "I design intelligent voice systems and omni-channel automations that instantly engage leads, qualify prospects, and scale your business automatically.";
-    const ctaPrimary = content?.cta_primary || "Try a Live AI Agent";
-    const ctaSecondary = content?.cta_secondary || "Book a Consultation";
-    const proofMetrics =
-        Array.isArray(content?.proof_metrics) && content.proof_metrics.length > 0
-            ? content.proof_metrics
-            : defaultHeroContent.proof_metrics;
+        defaultHeroContent.subtext;
+    const ctaPrimary = content?.cta_primary || defaultHeroContent.cta_primary;
+    const ctaSecondary = content?.cta_secondary || defaultHeroContent.cta_secondary;
+    const proofMetrics = Array.isArray(content?.proof_metrics)
+        ? content.proof_metrics
+        : defaultHeroContent.proof_metrics;
     const safeConsultationLink = sanitizeHref(consultationLink, "/#consultation");
     const isExternalConsult = safeConsultationLink.startsWith("http");
 
@@ -39,15 +39,17 @@ export default function Hero({
 
             <div className="container relative mx-auto px-4 sm:px-6 lg:px-8 z-10 max-w-[1400px]">
                 <div className="text-center max-w-4xl mx-auto">
-                    <div>
-                        <span className="inline-flex items-center rounded-full bg-blue-600/10 dark:bg-blue-500/10 px-3.5 py-1 text-sm font-medium text-blue-700 dark:text-blue-400 ring-1 ring-inset ring-blue-600/20 dark:ring-blue-500/25 mb-8">
-                            <span className="relative flex h-2 w-2 mr-2" aria-hidden="true">
-                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-500 dark:bg-blue-400 opacity-75"></span>
-                                <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-600 dark:bg-blue-500"></span>
+                    {badge && (
+                        <div>
+                            <span className="inline-flex items-center rounded-full bg-blue-600/10 dark:bg-blue-500/10 px-3.5 py-1 text-sm font-medium text-blue-700 dark:text-blue-400 ring-1 ring-inset ring-blue-600/20 dark:ring-blue-500/25 mb-8">
+                                <span className="relative flex h-2 w-2 mr-2" aria-hidden="true">
+                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-500 dark:bg-blue-400 opacity-75"></span>
+                                    <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-600 dark:bg-blue-500"></span>
+                                </span>
+                                {badge}
                             </span>
-                            {badge}
-                        </span>
-                    </div>
+                        </div>
+                    )}
 
                     <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-extrabold tracking-tight text-gray-950 dark:text-white mb-6">
                         {headline}
