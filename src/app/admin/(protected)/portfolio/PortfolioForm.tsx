@@ -10,6 +10,7 @@ import { Bot, ExternalLink, Loader2, Plus, Sparkles, Star, Trash2, UploadCloud, 
 import { portfolioSchema, PortfolioFormValues } from '@/lib/validations/portfolio'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { AdminCoverStylePicker } from '@/components/admin/AdminCoverStylePicker'
 import { AdminImageUpload } from '@/components/admin/AdminImageUpload'
 import { AdminStickyFormBar } from '@/components/admin/AdminStickyFormBar'
 import { useAdminToast } from '@/components/admin/AdminToast'
@@ -17,7 +18,6 @@ import { createClient } from '@/lib/supabase/client'
 import { generateAndUploadAiCover } from '@/lib/admin/aiCoverUpload'
 import {
   buildCoverPromptFromPortfolio,
-  COVER_IMAGE_STYLE_OPTIONS,
   type CoverImageStyle,
 } from '@/lib/admin/coverPrompt'
 import { focusFirstInvalidField } from '@/lib/admin/formErrors'
@@ -934,44 +934,23 @@ export function PortfolioForm({ initialData }: PortfolioFormProps) {
                     From Project
                   </button>
                 </div>
-                <div className="space-y-1.5">
-                  <span className="block text-[11px] font-semibold text-adm-muted">
-                    Realistic Photo Style
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {COVER_IMAGE_STYLE_OPTIONS.map((opt) => {
-                      const active = imageAiStyle === opt.id
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          disabled={isGeneratingImage}
-                          title={opt.hint}
-                          onClick={() => {
-                            setImageAiStyle(opt.id)
-                            const derived = buildCoverPromptFromPortfolio({
-                              title: form.getValues('title'),
-                              industryTag: form.getValues('industry_tag'),
-                              description: form.getValues('short_description'),
-                              style: opt.id,
-                            })
-                            if (derived) {
-                              setAiCoverError(null)
-                              setImageAiPrompt(derived)
-                            }
-                          }}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors ${
-                            active
-                              ? 'border-adm-accent bg-adm-accent text-adm-accent-fg'
-                              : 'border-adm-border bg-adm-surface text-adm-muted hover:text-adm-text'
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
+                <AdminCoverStylePicker
+                  value={imageAiStyle}
+                  disabled={isGeneratingImage}
+                  onChange={(nextStyle) => {
+                    setImageAiStyle(nextStyle)
+                    const derived = buildCoverPromptFromPortfolio({
+                      title: form.getValues('title'),
+                      industryTag: form.getValues('industry_tag'),
+                      description: form.getValues('short_description'),
+                      style: nextStyle,
+                    })
+                    if (derived) {
+                      setAiCoverError(null)
+                      setImageAiPrompt(derived)
+                    }
+                  }}
+                />
                 <textarea
                   value={imageAiPrompt}
                   onChange={(e) => {

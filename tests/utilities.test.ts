@@ -7,8 +7,11 @@ import { serializeJsonLd } from '../src/lib/seo/jsonLd.ts'
 import {
   buildCoverPromptFromBlog,
   buildCoverPromptFromPortfolio,
+  COVER_IMAGE_STYLE_OPTIONS,
+  COVER_STYLE_CATEGORIES,
   enforceRealismOnImagePrompt,
   ensurePhotorealisticCoverPrompt,
+  isAbstractSlopPrompt,
 } from '../src/lib/admin/coverPrompt.ts'
 
 test('isSafeHttpUrl accepts http/https and rejects unsafe protocols', () => {
@@ -162,4 +165,25 @@ test('buildCoverPromptFromPortfolio derives visual cover prompt from project det
   assert.equal(prompt.includes('NO text'), true)
   assert.equal(prompt.includes('NO abstract art'), true)
   assert.equal(/solar panels/i.test(prompt), true)
+})
+
+test('all 56 cover photo styles have unique IDs, valid categories, and produce non-abstract realistic prompts', () => {
+  assert.equal(COVER_IMAGE_STYLE_OPTIONS.length, 56)
+  assert.equal(COVER_STYLE_CATEGORIES.length, 7)
+
+  const seenIds = new Set<string>()
+  for (const style of COVER_IMAGE_STYLE_OPTIONS) {
+    assert.equal(seenIds.has(style.id), false, `duplicate style id: ${style.id}`)
+    seenIds.add(style.id)
+    assert.ok(COVER_STYLE_CATEGORIES.includes(style.category), `invalid category: ${style.category}`)
+
+    const generated = buildCoverPromptFromBlog({
+      title: 'How Real Estate Teams Automate Lead Follow-Up',
+      excerpt: 'Instant voice AI callbacks convert 3x more inbound portal leads.',
+      style: style.id,
+    })
+    assert.equal(generated.includes(style.label), true, `missing label for ${style.id}`)
+    assert.equal(generated.includes('NO abstract art'), true, `missing realism rule for ${style.id}`)
+    assert.equal(isAbstractSlopPrompt(generated), false, `style ${style.id} flagged as abstract slop`)
+  }
 })

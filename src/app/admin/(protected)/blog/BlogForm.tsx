@@ -31,6 +31,7 @@ import {
 import { blogPostSchema, BlogPostFormValues } from '@/lib/validations/blog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { AdminCoverStylePicker } from '@/components/admin/AdminCoverStylePicker'
 import { AdminImageUpload } from '@/components/admin/AdminImageUpload'
 import { AdminConfirmDialog } from '@/components/admin/AdminStates'
 import { AdminStickyFormBar } from '@/components/admin/AdminStickyFormBar'
@@ -41,7 +42,6 @@ import { createClient } from '@/lib/supabase/client'
 import { generateAndUploadAiCover } from '@/lib/admin/aiCoverUpload'
 import {
   buildCoverPromptFromBlog,
-  COVER_IMAGE_STYLE_OPTIONS,
   ensurePhotorealisticCoverPrompt,
   type CoverImageStyle,
 } from '@/lib/admin/coverPrompt'
@@ -865,44 +865,23 @@ export function BlogForm({ initialData }: BlogFormProps) {
                     From Blog
                   </button>
                 </div>
-                <div className="space-y-1.5">
-                  <span className="block text-[11px] font-semibold text-adm-muted">
-                    Realistic Photo Style (High CTR)
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {COVER_IMAGE_STYLE_OPTIONS.map((opt) => {
-                      const active = imageAiStyle === opt.id
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          disabled={isGeneratingImage}
-                          title={opt.hint}
-                          onClick={() => {
-                            setImageAiStyle(opt.id)
-                            const derived = buildCoverPromptFromBlog({
-                              title: form.getValues('title'),
-                              excerpt: form.getValues('excerpt'),
-                              content: form.getValues('content'),
-                              style: opt.id,
-                            })
-                            if (derived) {
-                              setAiCoverError(null)
-                              setImageAiPrompt(derived)
-                            }
-                          }}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors ${
-                            active
-                              ? 'border-adm-accent bg-adm-accent text-adm-accent-fg'
-                              : 'border-adm-border bg-adm-surface text-adm-muted hover:text-adm-text'
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
+                <AdminCoverStylePicker
+                  value={imageAiStyle}
+                  disabled={isGeneratingImage}
+                  onChange={(nextStyle) => {
+                    setImageAiStyle(nextStyle)
+                    const derived = buildCoverPromptFromBlog({
+                      title: form.getValues('title'),
+                      excerpt: form.getValues('excerpt'),
+                      content: form.getValues('content'),
+                      style: nextStyle,
+                    })
+                    if (derived) {
+                      setAiCoverError(null)
+                      setImageAiPrompt(derived)
+                    }
+                  }}
+                />
                 <textarea
                   aria-label="Cover image generation prompt"
                   value={imageAiPrompt}
