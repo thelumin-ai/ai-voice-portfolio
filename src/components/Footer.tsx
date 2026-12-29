@@ -2,11 +2,13 @@ import Link from 'next/link';
 import { Github, Instagram, Linkedin, Youtube } from 'lucide-react';
 import { getPublicSiteAndContent } from '@/lib/data/public';
 import { defaultChromeContent, type ChromeContent } from '@/lib/content/defaults';
+import { normalizeSocialProfileUrl } from '@/lib/content/polish';
 import { sanitizeHref } from '@/lib/url';
 import { resolveConsultationLink } from '@/lib/seo/site';
 
-function getSpecificSocialUrl(raw?: string | null): string {
-    const safe = sanitizeHref(raw, '');
+function getSpecificSocialUrl(raw?: string | null, platform = ''): string {
+    const normalized = normalizeSocialProfileUrl(platform, raw);
+    const safe = sanitizeHref(normalized, '');
     if (!safe) return '';
     try {
         const parsed = new URL(safe);
@@ -69,7 +71,7 @@ export default async function Footer({ chrome: chromeProp }: { chrome?: ChromeCo
         {
             id: 'instagram',
             label: 'Instagram',
-            url: getSpecificSocialUrl(settings?.social_links?.instagram),
+            url: getSpecificSocialUrl(settings?.social_links?.instagram, 'instagram'),
             icon: <Instagram className="h-5 w-5" aria-hidden="true" />,
         },
         {

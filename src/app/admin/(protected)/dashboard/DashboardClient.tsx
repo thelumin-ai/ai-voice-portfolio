@@ -1,7 +1,8 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useTransition } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import {
   Activity,
   AlertCircle,
@@ -21,6 +22,7 @@ import {
   Layers,
   LayoutGrid,
   ListOrdered,
+  Loader2,
   MessageSquare,
   Mic,
   Palette,
@@ -29,6 +31,7 @@ import {
   RotateCcw,
   Search,
   SlidersHorizontal,
+  Sparkles,
   TrendingUp,
   Users,
   Webhook,
@@ -54,6 +57,8 @@ import {
   AdminStatusBadge,
 } from '@/components/admin/AdminStates'
 import { Button } from '@/components/ui/button'
+import { useAdminToast } from '@/components/admin/AdminToast'
+import { polishAllMessyContent, type ContentHealthIssue } from './cleanupActions'
 
 export interface DashboardFunnelAnalytics {
   voiceCalls30d: number
@@ -95,6 +100,7 @@ interface DashboardClientProps {
   analytics?: DashboardFunnelAnalytics
   recentLeads: DashboardRecentLead[]
   recentBlogs: DashboardRecentBlog[]
+  contentHealthIssues?: ContentHealthIssue[]
   errors: string[]
 }
 
@@ -113,9 +119,32 @@ export function DashboardClient({
   analytics,
   recentLeads,
   recentBlogs,
+  contentHealthIssues = [],
   errors,
 }: DashboardClientProps) {
+  const router = useRouter()
+  const toast = useAdminToast()
   const [customizing, setCustomizing] = useState(false)
+  const [isPolishing, startPolishing] = useTransition()
+  const [remainingHealthIssues, setRemainingHealthIssues] =
+    useState<ContentHealthIssue[]>(contentHealthIssues)
+
+  const handleAutoPolish = () => {
+    startPolishing(async () => {
+      const res = await polishAllMessyContent()
+      if (res.error) {
+        toast.error(res.error)
+      } else {
+        setRemainingHealthIssues([])
+        toast.success(
+          res.updatedCount
+            ? `Polished ${res.updatedCount} messy record${res.updatedCount === 1 ? '' : 's'} across your live site!`
+            : 'All live content is already clean!'
+        )
+        router.refresh()
+      }
+    })
+  }
   const {
     preferences,
     moveWidget,
@@ -782,6 +811,49 @@ export function DashboardClient({
           title="Some dashboard metrics failed to load"
           message={errors.join(' • ')}
         />
+      )}
+
+      {remainingHealthIssues.length > 0 && (
+        <section
+          aria-label="Content quality cleanup"
+          className="rounded-2xl border border-adm-accent/35 bg-adm-accent-soft/50 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+        >
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex items-center gap-2 text-sm font-bold text-adm-text">
+              <Sparkles className="w-4 h-4 text-adm-accent shrink-0" />
+              <span>
+                {remainingHealthIssues.length} content section
+                {remainingHealthIssues.length === 1 ? '' : 's'} can be auto-filled &amp; polished in
+                your database
+              </span>
+            </div>
+            <ul className="text-xs text-adm-muted space-y-1 pl-6 list-disc">
+              {remainingHealthIssues.map((issue) => (
+                <li key={issue.id}>
+                  <strong className="text-adm-text">{issue.area}:</strong> {issue.summary}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <Button
+            type="button"
+            disabled={isPolishing}
+            onClick={handleAutoPolish}
+            className="shrink-0"
+          >
+            {isPolishing ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                Polishing Live Content...
+              </>
+            ) : (
+              <>
+                <Sparkles className="w-4 h-4 mr-2" />
+                Fix &amp; Fill All Messy Sections
+              </>
+            )}
+          </Button>
+        </section>
       )}
 
       {/* Actionable Needs Attention & Workspace Health Strip */}

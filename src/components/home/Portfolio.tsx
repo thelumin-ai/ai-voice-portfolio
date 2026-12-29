@@ -15,6 +15,14 @@ import type { PortfolioMediaFile, PortfolioMetric, PortfolioProject } from "@/li
 import type { VoicePlatformHint } from "@/lib/voiceAgentUrl";
 import { defaultSectionsContent, type SectionHeadingContent } from "@/lib/content/defaults";
 import {
+    getFallbackPortfolioCover,
+    isPlaceholderGibberish,
+    normalizeIndustryTag,
+    normalizeIntegrationName,
+    POLISHED_PORTFOLIO_UPGRADES,
+    summarizeCardDescription,
+} from "@/lib/content/polish";
+import {
     Dialog,
     DialogContent,
     DialogDescription,
@@ -121,6 +129,58 @@ function buildEmbedVideoUrl(videoSrc: string): { kind: "iframe" | "video"; src: 
     return { kind: "video", src: videoSrc };
 }
 
+function polishProjectForDisplay(p: PortfolioProject): PortfolioProject {
+    const rawDesc = (p.short_description || "").trim();
+    const rawTitle = (p.title || "").trim();
+    const isMessyDesc =
+        !rawDesc ||
+        isPlaceholderGibberish(rawDesc) ||
+        rawDesc.toLowerCase() === rawTitle.toLowerCase();
+
+    const preset = POLISHED_PORTFOLIO_UPGRADES.find((u) => u.match(p));
+    const normalizedTag = normalizeIndustryTag(p.industry_tag);
+    const normalizedIntegrations = Array.isArray(p.integrations)
+        ? p.integrations.map(normalizeIntegrationName).filter(Boolean)
+        : p.integrations;
+
+    if (!preset) {
+        return {
+            ...p,
+            industry_tag: normalizedTag,
+            integrations: normalizedIntegrations,
+            cover_image_url: isSafeImageUrl(p.cover_image_url)
+                ? p.cover_image_url
+                : getFallbackPortfolioCover(normalizedTag),
+        };
+    }
+
+    const existingBody = (p.case_study_body || "").trim();
+    const needsBody = !existingBody || isPlaceholderGibberish(existingBody);
+    const needsTitle =
+        !rawTitle ||
+        isPlaceholderGibberish(rawTitle) ||
+        rawTitle.toLowerCase() === normalizedTag.toLowerCase() ||
+        /^simple receptionist$/i.test(rawTitle) ||
+        /^nurse$/i.test(rawTitle);
+
+    return {
+        ...p,
+        title: needsTitle ? preset.title : rawTitle,
+        industry_tag: preset.industry_tag,
+        short_description: isMessyDesc ? preset.short_description : rawDesc,
+        case_study_body: needsBody ? preset.case_study_body : existingBody,
+        metrics:
+            Array.isArray(p.metrics) && p.metrics.length > 0 ? p.metrics : preset.metrics,
+        integrations:
+            Array.isArray(normalizedIntegrations) && normalizedIntegrations.length > 0
+                ? normalizedIntegrations
+                : preset.integrations,
+        cover_image_url: isSafeImageUrl(p.cover_image_url)
+            ? p.cover_image_url
+            : preset.cover_image_url,
+    };
+}
+
 function mapDisplayProjects(published: PortfolioProject[], showAll: boolean): PortfolioProject[] {
     if (!published || published.length === 0) return defaultPortfolioItems;
     const list = showAll
@@ -131,7 +191,7 @@ function mapDisplayProjects(published: PortfolioProject[], showAll: boolean): Po
           ].slice(0, 3);
 
     return list.map((p, index) => ({
-        ...p,
+        ...polishProjectForDisplay(p),
         color: colorThemes[index % colorThemes.length].color,
         borderClass: colorThemes[index % colorThemes.length].borderClass,
     }));
@@ -160,12 +220,7 @@ function parseProjectMetrics(metrics: unknown): PortfolioMetric[] {
 }
 
 function getSafeTag(tag?: string | null): string {
-    const t = (tag || "").trim();
-    const lower = t.toLowerCase();
-    if (!t || t.length < 2 || lower === "testing" || lower === "test") {
-        return "AI Automation";
-    }
-    return t;
+    return normalizeIndustryTag(tag);
 }
 
 export default function Portfolio({
@@ -710,8 +765,7 @@ function PortfolioCard({
 }) {
     const title = item.title || "AI Automation Suite";
     const tag = getSafeTag(item.industry_tag);
-    const rawDesc = (item.short_description || "").trim();
-    const previewDesc = rawDesc.length > 400 ? `${rawDesc.slice(0, 400)}...` : rawDesc;
+    const previewDesc = summarizeCardDescription(item.short_description, 170);
     const Heading = headingLevel;
     const slug = buildPortfolioSlug(item);
     const hasDedicatedPage = Boolean(item.id);

@@ -6,6 +6,7 @@ import {
 import Link from "next/link"
 import { ChevronRight } from "lucide-react"
 import { isSafeHttpUrl } from "@/lib/url"
+import { getFallbackBlogCover } from "@/lib/content/polish"
 import { buildPageMetadata } from "@/lib/seo/metadata"
 import { getSiteUrl } from "@/lib/seo/site"
 import { serializeJsonLd } from "@/lib/seo/jsonLd"
@@ -76,15 +77,28 @@ export default async function BlogIndexPage() {
 
     const indexItems: BlogIndexItem[] = publishedPosts
         .filter((p) => Boolean(p.slug && p.title))
-        .map((post, idx) => ({
-            id: post.id || post.slug || `post-${idx}`,
-            title: post.title || 'Untitled Article',
-            slug: post.slug!,
-            excerpt: stripMarkdownPreview(post.excerpt),
-            author: post.author || ownerName,
-            coverImageUrl: isSafeImage(post.cover_image_url) ? post.cover_image_url!.trim() : null,
-            formattedDate: formatSafeDate(post.published_at || post.created_at),
-        }))
+        .map((post, idx) => {
+            const rawAuthor = (post.author || '').trim()
+            const displayAuthor = !rawAuthor || /^admin$/i.test(rawAuthor) ? ownerName : rawAuthor
+            const rawExcerpt = stripMarkdownPreview(post.excerpt)
+            const displayExcerpt =
+                post.slug === 'ai-automation-market-trends-2026'
+                    ? rawExcerpt.replace(/\b2024\b/g, '2026')
+                    : rawExcerpt
+            const resolvedCover = isSafeImage(post.cover_image_url)
+                ? post.cover_image_url!.trim()
+                : getFallbackBlogCover(post.slug, post.title)
+
+            return {
+                id: post.id || post.slug || `post-${idx}`,
+                title: post.title || 'Untitled Article',
+                slug: post.slug!,
+                excerpt: displayExcerpt,
+                author: displayAuthor,
+                coverImageUrl: resolvedCover,
+                formattedDate: formatSafeDate(post.published_at || post.created_at),
+            }
+        })
 
     const blogHeadingFull = `${pages.blog_title_prefix} ${pages.blog_title_highlight}`.trim()
 

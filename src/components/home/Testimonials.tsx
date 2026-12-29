@@ -9,6 +9,7 @@ import { A11y, Autoplay, Keyboard, Pagination } from "swiper/modules";
 import "swiper/css";
 import "swiper/css/pagination";
 import { sanitizeHref, isSafeHttpUrl } from "@/lib/url";
+import { polishTestimonialContent } from "@/lib/content/polish";
 import {
     DEFAULT_TESTIMONIALS_SEED,
     defaultSectionsContent,
@@ -140,7 +141,7 @@ export default function Testimonials({
                 <div className="relative flex-grow">
                     <Quote className="absolute -top-2 -left-2 w-8 h-8 text-black/5 dark:text-white/5 rotate-180" aria-hidden="true" />
                     <p className="text-gray-700 dark:text-gray-300 relative z-10 leading-relaxed text-sm md:text-base">
-                        &ldquo;{testimonial.content}&rdquo;
+                        &ldquo;{polishTestimonialContent(testimonial.content)}&rdquo;
                     </p>
                 </div>
 

@@ -13,6 +13,7 @@ import { serializeJsonLd } from "@/lib/seo/jsonLd"
 import { buildPageMetadata } from "@/lib/seo/metadata"
 import { getSiteUrl, resolveConsultationLink } from "@/lib/seo/site"
 import { isSafeHttpUrl } from "@/lib/url"
+import { getFallbackBlogCover, polishBlogContent } from "@/lib/content/polish"
 import { slugifyText } from "@/lib/slug"
 import {
     BlogShareBar,
@@ -119,19 +120,29 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
         })
     }
 
-    const cleanDesc = (post.excerpt || '').replace(/[`*_~#>]+/g, '').trim() || post.title
+    const rawDesc = (post.excerpt || '').replace(/[`*_~#>]+/g, '').trim() || post.title
+    const cleanDesc =
+        resolvedParams.slug === 'ai-automation-market-trends-2026'
+            ? rawDesc.replace(/\b2024\b/g, '2026')
+            : rawDesc
     const publishedTime = post.published_at || post.created_at || null
     const modifiedTime = post.updated_at || publishedTime
+    const rawMetaAuthor = (post.author || '').trim()
+    const metaAuthor =
+        !rawMetaAuthor || /^admin$/i.test(rawMetaAuthor) ? 'Abimbola Akinsanmi' : rawMetaAuthor
+    const metaCoverUrl = isSafeImage(post.cover_image_url)
+        ? post.cover_image_url!.trim()
+        : getFallbackBlogCover(resolvedParams.slug, post.title)
 
     return buildPageMetadata({
         title: `${post.title} | Abimbola.AI`,
         description: cleanDesc,
         canonicalPath: `/blog/${resolvedParams.slug}`,
-        ogImageUrl: isSafeImage(post.cover_image_url) ? post.cover_image_url : null,
+        ogImageUrl: metaCoverUrl,
         ogType: 'article',
         publishedTime,
         modifiedTime,
-        authors: [post.author || 'Abimbola Akinsanmi'],
+        authors: [metaAuthor],
     })
 }
 
@@ -150,7 +161,16 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
     const dateStr = post.published_at || post.created_at
     const modifiedStr = post.updated_at || dateStr
     const formattedDate = formatSafeLongDate(dateStr)
-    const hasSafeCover = isSafeImage(post.cover_image_url)
+    const effectiveCoverUrl = isSafeImage(post.cover_image_url)
+        ? post.cover_image_url!.trim()
+        : getFallbackBlogCover(resolvedParams.slug, post.title)
+    const hasSafeCover = Boolean(effectiveCoverUrl)
+    const polishedContent = polishBlogContent(resolvedParams.slug, post.content || '')
+    const polishedExcerptRaw = (post.excerpt || '').replace(/[`*_~#>]+/g, '').trim()
+    const polishedExcerpt =
+        resolvedParams.slug === 'ai-automation-market-trends-2026'
+            ? polishedExcerptRaw.replace(/\b2024\b/g, '2026')
+            : polishedExcerptRaw
     const siteUrl = getSiteUrl()
     const postPath = `/blog/${resolvedParams.slug}`
     const postUrl = `${siteUrl}${postPath}`
@@ -158,9 +178,13 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
     const isExternalConsult = consultationLink.startsWith('http')
     const brandName = settings?.admin_brand_name?.trim() || 'Abimbola.AI'
 
-    const { words, minutes } = computeReadingStats(post.content || '')
-    const tocHeadings = extractHeadings(post.content || '')
-    const authorName = post.author || about?.name?.trim() || 'Abimbola Akinsanmi'
+    const { words, minutes } = computeReadingStats(polishedContent)
+    const tocHeadings = extractHeadings(polishedContent)
+    const rawAuthor = (post.author || '').trim()
+    const authorName =
+        !rawAuthor || /^admin$/i.test(rawAuthor)
+            ? about?.name?.trim() || 'Abimbola Akinsanmi'
+            : rawAuthor
 
     // Deterministic heading ID queue so rendered H2/H3 match TOC links even on duplicate headings
     const headingIdSeen = new Map<string, number>()
@@ -185,12 +209,12 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                     '@id': postUrl,
                 },
                 headline: post.title,
-                description: (post.excerpt || '').replace(/[`*_~#>]+/g, '').trim(),
+                description: polishedExcerpt,
                 url: postUrl,
                 wordCount: words,
                 ...(dateStr ? { datePublished: dateStr } : {}),
                 ...(modifiedStr ? { dateModified: modifiedStr } : {}),
-                image: hasSafeCover ? post.cover_image_url : `${siteUrl}/opengraph-image`,
+                image: hasSafeCover ? effectiveCoverUrl : `${siteUrl}/opengraph-image`,
                 author: {
                     '@type': 'Person',
                     name: authorName,
@@ -279,7 +303,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                         {hasSafeCover && (
                             <div className="relative w-full aspect-video rounded-2xl overflow-hidden mb-10 shadow-lg bg-gray-100 dark:bg-zinc-900 border border-black/5 dark:border-white/10">
                                 <SafeImage
-                                    src={post.cover_image_url!.trim()}
+                                    src={effectiveCoverUrl}
                                     alt={post.title}
                                     fill
                                     sizes="(max-width: 1024px) 100vw, 768px"
@@ -331,7 +355,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                                     ),
                                 }}
                             >
-                                {post.content}
+                                {polishedContent}
                             </ReactMarkdown>
                         </div>
 

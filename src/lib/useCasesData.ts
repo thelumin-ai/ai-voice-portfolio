@@ -1,4 +1,5 @@
 import type { UseCaseFlowStep, UseCaseRecord, UseCaseResultItem } from './types.ts'
+import { isPlaceholderGibberish } from './content/polish.ts'
 
 export type UseCaseAccent = 'blue' | 'amber' | 'emerald' | 'violet' | 'cyan' | 'rose'
 
@@ -205,7 +206,7 @@ export const RICH_USE_CASES: RichUseCaseSpec[] = [
       turns: [
         {
           speaker: 'AI',
-          text: 'Hiydia, this is Sol with SunPeak Energy—you just checked net-metering incentives for your home in Phoenix. Do you have sixty seconds to verify if your roof qualifies?',
+          text: 'Hi Lydia, this is Sol with SunPeak Energy—you just checked net-metering incentives for your home in Phoenix. Do you have sixty seconds to verify if your roof qualifies?',
         },
         {
           speaker: 'Caller',
@@ -314,7 +315,7 @@ export const RICH_USE_CASES: RichUseCaseSpec[] = [
     ],
     sampleDialogue: {
       context: 'Inbound emergency HVAC call at 9:40 PM during a summer evening',
-      agentName: 'dispatchAI — Apex Comfort',
+      agentName: 'Alex — Apex Comfort Dispatch AI',
       turns: [
         {
           speaker: 'AI',
@@ -528,7 +529,7 @@ export const RICH_USE_CASES: RichUseCaseSpec[] = [
         trigger: 'Policyholder calls after an auto collision or severe weather event.',
         action:
           'Verifies policy number, confirms everyone is safe, captures incident time/location/photos via SMS, and opens claim ticket.',
-        outcome: ' empathetic zero-wait FNOL filing even during regional storm claim spikes.',
+        outcome: 'Empathetic, zero-wait FNOL filing even during regional storm claim spikes.',
       },
       {
         title: 'Policy Renewal & Lapse Prevention',
@@ -1316,7 +1317,7 @@ export const RICH_USE_CASES: RichUseCaseSpec[] = [
       },
       {
         title: 'Automated 100%-Call QA & Prompt Optimization',
-        trigger: 'Every completed call is evaluated asynchronously by an QA rubric.',
+        trigger: 'Every completed call is evaluated asynchronously by a QA rubric.',
         action:
           'Flags calls with high latency, interruptions, unanswered objections, or negative caller sentiment automatically.',
         outcome: 'Engineers spot and fix prompt edge cases in hours instead of listening to random 2% call samples.',
@@ -1429,16 +1430,62 @@ export function resolveRichUseCase(
 
   if (preset && dbRecord) {
     const ext = dbRecord.extended_content || undefined
+    const pickCleanText = (candidate: string | null | undefined, fallback: string): string => {
+      const trimmed = (candidate || '').trim()
+      if (!trimmed || isPlaceholderGibberish(trimmed)) return fallback
+      return trimmed
+    }
+
+    const rawName = (dbRecord.name || '').trim()
+    const cleanName =
+      !rawName ||
+      isPlaceholderGibberish(rawName) ||
+      rawName.toLowerCase() === preset.name.toLowerCase()
+        ? preset.name
+        : rawName
+
+    const cleanFeatures = Array.isArray(dbRecord.features)
+      ? dbRecord.features
+          .map((f) => (typeof f === 'string' ? f.trim() : ''))
+          .filter((f) => Boolean(f) && !isPlaceholderGibberish(f))
+      : []
+
+    const cleanFlow = Array.isArray(dbRecord.flow)
+      ? dbRecord.flow.filter(
+          (item) =>
+            item &&
+            typeof item.step === 'string' &&
+            typeof item.desc === 'string' &&
+            item.step.trim().length > 0 &&
+            item.desc.trim().length > 0 &&
+            !isPlaceholderGibberish(item.step) &&
+            !isPlaceholderGibberish(item.desc)
+        )
+      : []
+
+    const cleanResults = Array.isArray(dbRecord.results)
+      ? dbRecord.results.filter(
+          (item) =>
+            item &&
+            typeof item.stat === 'string' &&
+            typeof item.label === 'string' &&
+            item.stat.trim().length > 0 &&
+            item.label.trim().length > 0 &&
+            !isPlaceholderGibberish(item.stat) &&
+            !isPlaceholderGibberish(item.label)
+        )
+      : []
+
     return {
       ...preset,
       id: dbRecord.id || preset.id,
       created_at: dbRecord.created_at || preset.created_at,
-      name: dbRecord.name?.trim() || preset.name,
-      categoryTag: ext?.categoryTag?.trim() || preset.categoryTag,
+      name: cleanName,
+      categoryTag: pickCleanText(ext?.categoryTag, preset.categoryTag),
       accent: ext?.accent || preset.accent,
-      headline: dbRecord.headline?.trim() || preset.headline,
-      subhead: dbRecord.subhead?.trim() || preset.subhead,
-      problem: dbRecord.problem?.trim() || preset.problem,
+      headline: pickCleanText(dbRecord.headline, preset.headline),
+      subhead: pickCleanText(dbRecord.subhead, preset.subhead),
+      problem: pickCleanText(dbRecord.problem, preset.problem),
       cover_image_url: dbRecord.cover_image_url?.trim() || preset.cover_image_url,
       icon_name: dbRecord.icon_name?.trim() || preset.icon_name,
       deepDive:
@@ -1446,16 +1493,18 @@ export function resolveRichUseCase(
         (ext.deepDive.title?.trim() ||
           (Array.isArray(ext.deepDive.paragraphs) && ext.deepDive.paragraphs.length > 0))
           ? {
-              title: ext.deepDive.title?.trim() || preset.deepDive.title,
+              title: pickCleanText(ext.deepDive.title, preset.deepDive.title),
               paragraphs:
-                Array.isArray(ext.deepDive.paragraphs) && ext.deepDive.paragraphs.length > 0
-                  ? ext.deepDive.paragraphs
+                Array.isArray(ext.deepDive.paragraphs) &&
+                ext.deepDive.paragraphs.some((p) => p.trim() && !isPlaceholderGibberish(p))
+                  ? ext.deepDive.paragraphs.filter((p) => p.trim() && !isPlaceholderGibberish(p))
                   : preset.deepDive.paragraphs,
             }
           : preset.deepDive,
       scenarios:
-        Array.isArray(ext?.scenarios) && ext.scenarios.length > 0
-          ? ext.scenarios
+        Array.isArray(ext?.scenarios) &&
+        ext.scenarios.some((s) => s.title.trim() && !isPlaceholderGibberish(s.title))
+          ? ext.scenarios.filter((s) => s.title.trim() && !isPlaceholderGibberish(s.title))
           : preset.scenarios,
       sampleDialogue:
         ext?.sampleDialogue &&
@@ -1463,11 +1512,12 @@ export function resolveRichUseCase(
           ext.sampleDialogue.context?.trim() ||
           (Array.isArray(ext.sampleDialogue.turns) && ext.sampleDialogue.turns.length > 0))
           ? {
-              agentName: ext.sampleDialogue.agentName?.trim() || preset.sampleDialogue.agentName,
-              context: ext.sampleDialogue.context?.trim() || preset.sampleDialogue.context,
+              agentName: pickCleanText(ext.sampleDialogue.agentName, preset.sampleDialogue.agentName),
+              context: pickCleanText(ext.sampleDialogue.context, preset.sampleDialogue.context),
               turns:
-                Array.isArray(ext.sampleDialogue.turns) && ext.sampleDialogue.turns.length > 0
-                  ? ext.sampleDialogue.turns
+                Array.isArray(ext.sampleDialogue.turns) &&
+                ext.sampleDialogue.turns.some((t) => t.text.trim() && !isPlaceholderGibberish(t.text))
+                  ? ext.sampleDialogue.turns.filter((t) => t.text.trim() && !isPlaceholderGibberish(t.text))
                   : preset.sampleDialogue.turns,
             }
           : preset.sampleDialogue,
@@ -1475,18 +1525,9 @@ export function resolveRichUseCase(
         Array.isArray(ext?.integrations) && ext.integrations.length > 0
           ? ext.integrations
           : preset.integrations,
-      features:
-        Array.isArray(dbRecord.features) && dbRecord.features.length > 0
-          ? dbRecord.features
-          : preset.features,
-      flow:
-        Array.isArray(dbRecord.flow) && dbRecord.flow.length > 0
-          ? dbRecord.flow
-          : preset.flow,
-      results:
-        Array.isArray(dbRecord.results) && dbRecord.results.length > 0
-          ? dbRecord.results
-          : preset.results,
+      features: cleanFeatures.length > 0 ? cleanFeatures : preset.features,
+      flow: cleanFlow.length > 0 ? cleanFlow : preset.flow,
+      results: cleanResults.length > 0 ? cleanResults : preset.results,
       voice_agent_url: dbRecord.voice_agent_url?.trim() || preset.voice_agent_url || null,
       extended_content: ext || null,
     }

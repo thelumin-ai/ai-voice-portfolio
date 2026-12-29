@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, Calendar } from "lucide-react";
 import { SafeImage } from "@/components/SafeImage";
 import { isSafeHttpUrl } from "@/lib/url";
+import { getFallbackBlogCover } from "@/lib/content/polish";
 import { defaultSectionsContent, type SectionHeadingContent } from "@/lib/content/defaults";
 import type { BlogPostRecord } from "@/lib/types";
 
@@ -80,8 +81,15 @@ export default function LatestInsights({
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8 auto-rows-fr">
                     {visible.map((post, idx) => {
-                        const hasCover = isSafeImage(post.cover_image_url);
+                        const coverSrc = isSafeImage(post.cover_image_url)
+                            ? post.cover_image_url!.trim()
+                            : getFallbackBlogCover(post.slug, post.title);
                         const dateStr = formatDate(post.published_at || post.created_at);
+                        const rawPreview = stripPreview(post.excerpt);
+                        const previewText =
+                            post.slug === "ai-automation-market-trends-2026"
+                                ? rawPreview.replace(/\b2024\b/g, "2026")
+                                : rawPreview;
                         return (
                             <Link
                                 key={post.id || post.slug || idx}
@@ -89,24 +97,13 @@ export default function LatestInsights({
                                 className="group flex flex-col bg-white dark:bg-zinc-900 border border-black/10 dark:border-white/10 rounded-3xl overflow-hidden hover:border-blue-500/40 hover:shadow-xl transition-all duration-300"
                             >
                                 <div className="relative w-full aspect-[16/9] bg-gray-100 dark:bg-zinc-800 overflow-hidden">
-                                    {hasCover ? (
-                                        <SafeImage
-                                            src={post.cover_image_url!.trim()}
-                                            alt={post.title || "Article cover"}
-                                            fill
-                                            sizes="(max-width: 768px) 100vw, 33vw"
-                                            className="object-cover group-hover:scale-105 transition-transform duration-500"
-                                        />
-                                    ) : (
-                                        <div className="w-full h-full bg-gradient-to-br from-blue-600/15 via-indigo-500/15 to-purple-500/15 flex items-center justify-center">
-                                            <span
-                                                className="text-blue-700/40 dark:text-blue-400/40 text-3xl font-extrabold tracking-tight"
-                                                aria-hidden="true"
-                                            >
-                                                AI
-                                            </span>
-                                        </div>
-                                    )}
+                                    <SafeImage
+                                        src={coverSrc}
+                                        alt={post.title || "Article cover"}
+                                        fill
+                                        sizes="(max-width: 768px) 100vw, 33vw"
+                                        className="object-cover group-hover:scale-105 transition-transform duration-500"
+                                    />
                                 </div>
 
                                 <div className="p-6 flex flex-col flex-grow">
@@ -120,7 +117,7 @@ export default function LatestInsights({
                                         {post.title}
                                     </h3>
                                     <p className="text-sm text-gray-600 dark:text-zinc-400 line-clamp-3 mb-5 flex-grow">
-                                        {stripPreview(post.excerpt)}
+                                        {previewText}
                                     </p>
                                     <span className="inline-flex items-center text-xs font-bold text-blue-700 dark:text-blue-400 mt-auto">
                                         Read article

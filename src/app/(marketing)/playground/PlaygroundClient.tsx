@@ -8,6 +8,7 @@ import { PlaygroundIcon } from '@/components/PlaygroundIcon'
 import UniversalVoiceAgentEmbed from '@/components/UniversalVoiceAgentEmbed'
 import { trackEvent } from '@/lib/analytics'
 import { defaultSubPagesContent, type SubPagesContent } from '@/lib/content/defaults'
+import { deduplicateRepeatedTitle } from '@/lib/content/polish'
 
 export interface PlaygroundAgentClientItem {
   id: string
@@ -53,7 +54,16 @@ export function PlaygroundClient({
   pageCopy,
 }: PlaygroundClientProps) {
   const copy = { ...defaultSubPagesContent, ...(pageCopy || {}) }
-  const [selectedAgentId, setSelectedAgentId] = useState(initialAgents[0]?.id || '')
+  const normalizedAgents = useMemo(
+    () =>
+      initialAgents.map((agent) => ({
+        ...agent,
+        name: deduplicateRepeatedTitle(agent.name),
+      })),
+    [initialAgents]
+  )
+
+  const [selectedAgentId, setSelectedAgentId] = useState(normalizedAgents[0]?.id || '')
   const [showConsultPopup, setShowConsultPopup] = useState(false)
   const [mobileDescExpanded, setMobileDescExpanded] = useState(false)
 
@@ -62,7 +72,7 @@ export function PlaygroundClient({
     const timer = window.setTimeout(() => {
       try {
         const params = new URLSearchParams(window.location.search)
-        const matched = matchAgentFromParam(initialAgents, params.get('agent'))
+        const matched = matchAgentFromParam(normalizedAgents, params.get('agent'))
         if (matched) {
           setSelectedAgentId(matched.id)
         }
@@ -71,11 +81,11 @@ export function PlaygroundClient({
       }
     }, 0)
     return () => window.clearTimeout(timer)
-  }, [initialAgents])
+  }, [normalizedAgents])
 
   const selectedAgent = useMemo(
-    () => initialAgents.find((a) => a.id === selectedAgentId) || initialAgents[0],
-    [initialAgents, selectedAgentId]
+    () => normalizedAgents.find((a) => a.id === selectedAgentId) || normalizedAgents[0],
+    [normalizedAgents, selectedAgentId]
   )
 
   const selectAgent = (id: string) => {
@@ -140,7 +150,7 @@ export function PlaygroundClient({
             htmlFor="mobile-agent-select"
             className="block text-xs font-semibold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-2"
           >
-            Active Voice Agent ({initialAgents.length} available)
+            Active Voice Agent ({normalizedAgents.length} available)
           </label>
           <select
             id="mobile-agent-select"
@@ -148,7 +158,7 @@ export function PlaygroundClient({
             onChange={(e) => selectAgent(e.target.value)}
             className="w-full min-h-[44px] truncate rounded-xl border border-black/15 dark:border-white/15 bg-gray-50 dark:bg-zinc-900 px-3.5 py-2.5 text-sm font-semibold text-gray-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
-            {initialAgents.map((agent) => (
+            {normalizedAgents.map((agent) => (
               <option key={agent.id} value={agent.id}>
                 {agent.name}
                 {agent.category ? ` — ${agent.category}` : ''}
@@ -188,12 +198,12 @@ export function PlaygroundClient({
                   Select Agent Profile
                 </h2>
                 <span className="text-xs font-mono text-gray-600 dark:text-gray-400">
-                  {initialAgents.length}
+                  {normalizedAgents.length}
                 </span>
               </div>
 
               <div className="space-y-2.5 max-h-[520px] overflow-y-auto custom-scrollbar pr-1">
-                {initialAgents.map((agent) => {
+                {normalizedAgents.map((agent) => {
                   const isActive = selectedAgent?.id === agent.id
                   return (
                     <button

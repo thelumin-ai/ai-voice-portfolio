@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { requireAdmin } from '@/lib/auth/admin'
 import { getAdminSiteSettings } from '../settings/actions'
+import { detectMessyLiveContent } from './cleanupActions'
 import { DashboardClient, type DashboardFunnelAnalytics } from './DashboardClient'
 import type { DashboardRecentBlog, DashboardRecentLead } from '@/lib/types'
 
@@ -40,6 +41,7 @@ export default async function DashboardPage() {
     leads30dRes,
     analytics30dRes,
     webhookDeliveriesRes,
+    contentHealthIssues,
   ] = await Promise.all([
     supabase.from('portfolio_projects').select('*', { count: 'exact', head: true }),
     supabase.from('leads').select('*', { count: 'exact', head: true }),
@@ -99,6 +101,7 @@ export default async function DashboardPage() {
       .order('created_at', { ascending: false })
       .limit(30)
       .then((r) => (r.error ? { data: [] as Array<{ ok: boolean }> } : r)),
+    detectMessyLiveContent(supabase),
   ])
 
   const queryErrors: Array<{ source: string; err: { message?: string } | null }> = [
@@ -231,6 +234,7 @@ export default async function DashboardPage() {
       analytics={analytics}
       recentLeads={(recentLeadsRes.data || []) as DashboardRecentLead[]}
       recentBlogs={(recentBlogRes.data || []) as DashboardRecentBlog[]}
+      contentHealthIssues={contentHealthIssues}
       errors={errors}
     />
   )

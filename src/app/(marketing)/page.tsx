@@ -23,6 +23,7 @@ import {
 import type { PortfolioProject } from "@/lib/types";
 import { defaultSiteContentBundle } from "@/lib/content/defaults";
 import { mergePublishedUseCases } from "@/lib/useCasesData";
+import { normalizeSocialProfileUrl } from "@/lib/content/polish";
 import { serializeJsonLd } from "@/lib/seo/jsonLd";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import {
@@ -150,7 +151,7 @@ export default async function Home() {
     settings?.social_links?.github,
     settings?.social_links?.twitter,
     settings?.social_links?.tiktok,
-    settings?.social_links?.instagram,
+    normalizeSocialProfileUrl('instagram', settings?.social_links?.instagram) || undefined,
     settings?.social_links?.youtube,
   ].filter((link): link is string => Boolean(link));
 

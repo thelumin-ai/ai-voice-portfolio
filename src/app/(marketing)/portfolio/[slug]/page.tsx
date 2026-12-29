@@ -12,6 +12,14 @@ import { getSiteUrl, resolveConsultationLink } from '@/lib/seo/site'
 import { serializeJsonLd } from '@/lib/seo/jsonLd'
 import { sanitizeRichHtml } from '@/lib/sanitizeHtml'
 import { sanitizeHref, isSafeHttpUrl } from '@/lib/url'
+import {
+  getFallbackPortfolioCover,
+  isPlaceholderGibberish,
+  normalizeIndustryTag,
+  normalizeIntegrationName,
+  POLISHED_PORTFOLIO_UPGRADES,
+  summarizeCardDescription,
+} from '@/lib/content/polish'
 import { SafeImage } from '@/components/SafeImage'
 import { ShareUrlButton } from '@/components/ShareUrlButton'
 import UniversalVoiceAgentEmbed from '@/components/UniversalVoiceAgentEmbed'
@@ -128,15 +136,56 @@ export default async function PortfolioCaseStudyPage({
   }
 
   const canonicalSlug = buildPortfolioSlug(project)
-  const metrics = parseMetrics(project.metrics)
-  const safeHtml =
-    typeof project.case_study_body === 'string' ? sanitizeRichHtml(project.case_study_body) : ''
+  const matchedPreset = POLISHED_PORTFOLIO_UPGRADES.find((u) => u.match(project))
+  const normalizedIndustry = normalizeIndustryTag(project.industry_tag)
+  const rawTitle = (project.title || '').trim()
+  const displayTitle =
+    matchedPreset &&
+    (!rawTitle ||
+      isPlaceholderGibberish(rawTitle) ||
+      rawTitle.toLowerCase() === normalizedIndustry.toLowerCase() ||
+      /^simple receptionist$/i.test(rawTitle) ||
+      /^nurse$/i.test(rawTitle))
+      ? matchedPreset.title
+      : rawTitle
+
+  const rawShortDesc = (project.short_description || '').trim()
+  const isMessyShortDesc =
+    !rawShortDesc ||
+    isPlaceholderGibberish(rawShortDesc) ||
+    rawShortDesc.toLowerCase() === rawTitle.toLowerCase()
+  const displayShortDesc =
+    isMessyShortDesc && matchedPreset
+      ? matchedPreset.short_description
+      : rawShortDesc.length > 420 && /Key Features|Business Value/i.test(rawShortDesc)
+      ? summarizeCardDescription(rawShortDesc, 280)
+      : rawShortDesc
+
+  const rawCaseBody = typeof project.case_study_body === 'string' ? project.case_study_body.trim() : ''
+  const resolvedCaseBody =
+    rawCaseBody && !isPlaceholderGibberish(rawCaseBody)
+      ? rawCaseBody
+      : matchedPreset?.case_study_body || ''
+
+  const parsedMetrics = parseMetrics(project.metrics)
+  const metrics =
+    parsedMetrics.length > 0 ? parsedMetrics : matchedPreset?.metrics || []
+  const safeHtml = resolvedCaseBody ? sanitizeRichHtml(resolvedCaseBody) : ''
+  const displayCoverUrl =
+    project.cover_image_url &&
+    (isSafeHttpUrl(project.cover_image_url) ||
+      (project.cover_image_url.startsWith('/') && !project.cover_image_url.startsWith('//')))
+      ? project.cover_image_url.trim()
+      : matchedPreset?.cover_image_url || getFallbackPortfolioCover(normalizedIndustry)
+
   const supplementaryFiles = Array.isArray(project.media_files)
     ? project.media_files.filter((f) => f && f.url && sanitizeHref(f.url, ''))
     : []
-  const integrations = Array.isArray(project.integrations)
-    ? project.integrations.filter(Boolean)
+  const rawIntegrations = Array.isArray(project.integrations)
+    ? project.integrations.map(normalizeIntegrationName).filter(Boolean)
     : []
+  const integrations =
+    rawIntegrations.length > 0 ? rawIntegrations : matchedPreset?.integrations || []
   const related = allProjects
     .filter((p) => buildPortfolioSlug(p) !== canonicalSlug)
     .slice(0, 3)
@@ -200,19 +249,19 @@ export default async function PortfolioCaseStudyPage({
             </Link>
             <ChevronRight className="h-4 w-4 mx-1" aria-hidden="true" />
             <span className="text-black dark:text-white font-medium truncate max-w-[260px]">
-              {project.title}
+              {displayTitle}
             </span>
           </nav>
 
-          <ShareUrlButton title={project.title} path={`/portfolio/${canonicalSlug}`} />
+          <ShareUrlButton title={displayTitle} path={`/portfolio/${canonicalSlug}`} />
         </div>
 
         {/* Hero Header */}
         <header className="mb-10 space-y-5">
           <div className="flex flex-wrap items-center gap-2">
-            {project.industry_tag && (
+            {normalizedIndustry && (
               <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60">
-                {project.industry_tag}
+                {normalizedIndustry}
               </span>
             )}
             {project.project_type && (
@@ -229,11 +278,11 @@ export default async function PortfolioCaseStudyPage({
           </div>
 
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-black dark:text-white leading-tight tracking-tight">
-            {project.title}
+            {displayTitle}
           </h1>
 
           <p className="text-base sm:text-lg text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-wrap">
-            {project.short_description}
+            {displayShortDesc}
           </p>
 
           {metrics.length > 0 && (
@@ -256,11 +305,11 @@ export default async function PortfolioCaseStudyPage({
         </header>
 
         {/* Cover Banner */}
-        {project.cover_image_url && (
+        {displayCoverUrl && (
           <div className="relative aspect-[16/9] w-full rounded-3xl overflow-hidden mb-10 border border-black/10 dark:border-white/10 shadow-lg bg-zinc-900">
             <SafeImage
-              src={project.cover_image_url}
-              alt={project.title}
+              src={displayCoverUrl}
+              alt={displayTitle}
               fill
               priority
               sizes="(max-width: 1024px) 100vw, 1024px"
@@ -491,17 +540,43 @@ export default async function PortfolioCaseStudyPage({
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {related.map((item) => {
                 const itemSlug = buildPortfolioSlug(item)
+                const relPreset = POLISHED_PORTFOLIO_UPGRADES.find((u) => u.match(item))
+                const relIndustry = normalizeIndustryTag(item.industry_tag)
+                const relTitle =
+                  relPreset &&
+                  (!item.title?.trim() ||
+                    isPlaceholderGibberish(item.title) ||
+                    item.title.trim().toLowerCase() === relIndustry.toLowerCase() ||
+                    /^simple receptionist$/i.test(item.title.trim()) ||
+                    /^nurse$/i.test(item.title.trim()))
+                    ? relPreset.title
+                    : item.title
+                const relRawDesc = (item.short_description || '').trim()
+                const relDesc =
+                  relPreset &&
+                  (!relRawDesc ||
+                    isPlaceholderGibberish(relRawDesc) ||
+                    relRawDesc.toLowerCase() === (item.title || '').trim().toLowerCase())
+                    ? relPreset.short_description
+                    : summarizeCardDescription(relRawDesc, 145)
+                const relCover =
+                  item.cover_image_url &&
+                  (isSafeHttpUrl(item.cover_image_url) ||
+                    (item.cover_image_url.startsWith('/') && !item.cover_image_url.startsWith('//')))
+                    ? item.cover_image_url.trim()
+                    : relPreset?.cover_image_url || getFallbackPortfolioCover(relIndustry)
+
                 return (
                   <Link
                     key={itemSlug}
                     href={`/portfolio/${itemSlug}`}
                     className="group rounded-2xl border border-black/10 dark:border-white/10 bg-gray-50/70 dark:bg-zinc-900/50 overflow-hidden hover:border-blue-500/40 transition-all flex flex-col"
                   >
-                    {item.cover_image_url && (
+                    {relCover && (
                       <div className="relative aspect-[16/10] w-full bg-zinc-900 overflow-hidden">
                         <SafeImage
-                          src={item.cover_image_url}
-                          alt={item.title}
+                          src={relCover}
+                          alt={relTitle}
                           fill
                           sizes="(max-width: 768px) 100vw, 33vw"
                           className="object-cover group-hover:scale-105 transition-transform duration-300"
@@ -510,13 +585,13 @@ export default async function PortfolioCaseStudyPage({
                     )}
                     <div className="p-5 flex-1 flex flex-col">
                       <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400 mb-1">
-                        {item.industry_tag || 'AI Automation'}
+                        {relIndustry}
                       </span>
                       <h3 className="font-bold text-base text-black dark:text-white group-hover:text-blue-700 dark:group-hover:text-blue-400 line-clamp-2 mb-2">
-                        {item.title}
+                        {relTitle}
                       </h3>
-                      <p className="text-xs text-gray-600 dark:text-gray-400 line-clamp-2 mt-auto">
-                        {item.short_description}
+                      <p className="text-xs text-gray-600 dark:text-gray-400 line-clamp-2 overflow-hidden mt-auto">
+                        {relDesc}
                       </p>
                     </div>
                   </Link>
