@@ -29,7 +29,7 @@ export default function NotFound() {
             This route doesn&apos;t exist
           </h1>
           <p className="text-gray-600 dark:text-gray-400 text-sm sm:text-base leading-relaxed">
-            The page you are looking for may have been moved or removed. Try a live AI voice demo, explore case studies, or return home.
+            The page you are looking for may have been moved or removed. Explore systems case studies, test interactive AI demos, or return home.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <Link
@@ -42,7 +42,7 @@ export default function NotFound() {
               href="/playground"
               className="px-5 py-2.5 rounded-xl border border-black/10 dark:border-white/15 hover:bg-black/5 dark:hover:bg-white/5 text-sm font-semibold transition-colors"
             >
-              Voice Playground
+              Interactive Demos
             </Link>
             <Link
               href="/portfolio"

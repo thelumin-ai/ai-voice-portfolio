@@ -205,7 +205,7 @@ export default async function Footer({ chrome: chromeProp }: { chrome?: ChromeCo
                             rel={isExternalConsult ? "noopener noreferrer" : undefined}
                             className="inline-flex items-center justify-center rounded-md bg-black border border-black dark:bg-white/10 dark:border-white/20 px-4 py-2.5 text-sm font-medium text-white hover:bg-gray-800 dark:hover:bg-white/20 transition-all"
                         >
-                            {chrome.footer_cta_label || 'Book a Consultation'}
+                            {chrome.footer_cta_label || 'Book a Systems Audit'}
                         </Link>
                     </div>
                 </div>

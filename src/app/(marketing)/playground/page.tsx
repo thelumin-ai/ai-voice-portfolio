@@ -21,10 +21,10 @@ export async function generateMetadata() {
 
     if (seo) {
       return buildPageMetadata({
-        title: seo.title || 'AI Voice Playground',
+        title: seo.title || 'Interactive AI Agent Demos',
         description:
           seo.description ||
-          'Experience ultra-low latency AI voice agents live in your browser across Real Estate, Solar, Support, and Outbound Sales.',
+          'Test CRM-connected omnichannel AI voice agents live in your browser—engineered with HMAC webhook verification, lead qualification, database persistence, and automated follow-up.',
         canonicalPath: '/playground',
         keywords: seo.keywords,
         ogImageUrl: seo.og_image_url,
@@ -35,9 +35,9 @@ export async function generateMetadata() {
   }
 
   return buildPageMetadata({
-    title: 'AI Voice Playground',
+    title: 'Interactive AI Agent Demos',
     description:
-      'Experience ultra-low latency AI voice agents live in your browser across Real Estate, Solar, Support, and Outbound Sales.',
+      'Test CRM-connected omnichannel AI voice agents live in your browser—engineered with HMAC webhook verification, lead qualification, database persistence, and automated follow-up.',
     canonicalPath: '/playground',
   })
 }
@@ -46,34 +46,34 @@ const DEFAULT_AGENT_CONFIGS: PlaygroundAgentClientItem[] = [
   {
     id: 'real-estate',
     voiceConfig: sanitizeClientVoiceAgentConfig(VAPI_DEMO_AGENTS.realEstate, 'vapi'),
-    name: 'Real Estate Agent',
+    name: 'Real Estate RevOps Agent',
     category: 'Real Estate',
     iconName: 'Home',
-    desc: 'Qualifies buyers/sellers and books property walkthroughs.',
+    desc: 'Qualifies leads, persists structured fields to Supabase, and books CRM tours.',
   },
   {
     id: 'solar',
     voiceConfig: sanitizeClientVoiceAgentConfig(VAPI_DEMO_AGENTS.solar, 'vapi'),
-    name: 'Solar Sales Agent',
+    name: 'Solar Qualification Layer',
     category: 'Solar',
     iconName: 'Sun',
-    desc: 'Verifies homeownership and estimates utility bills.',
+    desc: 'Verifies property criteria via webhooks and triggers automated CRM follow-up.',
   },
   {
     id: 'support',
     voiceConfig: sanitizeClientVoiceAgentConfig(VAPI_DEMO_AGENTS.support, 'vapi'),
-    name: 'Customer Support',
+    name: 'E-Commerce Support Layer',
     category: 'Support',
     iconName: 'Headphones',
-    desc: 'Answers basic business and routing questions.',
+    desc: 'Queries order status APIs, logs tickets to your CRM, and escalates edge cases.',
   },
   {
     id: 'cold-caller',
     voiceConfig: sanitizeClientVoiceAgentConfig(VAPI_DEMO_AGENTS.coldCaller, 'vapi'),
-    name: 'Cold Calling AI',
-    category: 'Outbound Sales',
+    name: 'Outbound Pipeline Agent',
+    category: 'RevOps & AI',
     iconName: 'PhoneOutgoing',
-    desc: 'Outbound dialing and objection handling.',
+    desc: 'HMAC-verified outbound qualification with retry logic and live HubSpot sync.',
   },
 ]
 
@@ -114,10 +114,10 @@ export default async function PlaygroundPage() {
     '@graph': [
       {
         '@type': 'WebApplication',
-        name: `AI Voice Playground — ${brandName}`,
+        name: `Interactive AI Agent Demos — ${brandName}`,
         description:
           pages.playground_subtitle ||
-          'Interactive browser sandbox to speak directly with low-latency AI voice agents powered by Vapi, Retell AI, and ElevenLabs.',
+          'Interactive browser sandbox to test CRM-connected omnichannel AI agents engineered with webhook verification, database persistence, and automated follow-up.',
         url: `${siteUrl}/playground`,
         applicationCategory: 'BusinessApplication',
         operatingSystem: 'Web Browser',

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { SafeImage } from "@/components/SafeImage";
 import { CheckCircle2 } from "lucide-react";
-import type { AboutContent } from "@/lib/content/defaults";
+import { defaultAboutContent, type AboutContent } from "@/lib/content/defaults";
 import { polishAboutSkill } from "@/lib/content/polish";
 import { isSafeHttpUrl, sanitizeHref } from "@/lib/url";
 
@@ -31,22 +31,12 @@ export default function About({
     socialLinks,
     content,
 }: AboutProps) {
-    const name = content?.name || "Abimbola Akinsanmi";
-    const title = content?.title || "Business Automation & AI Voice Expert";
-    const bio = content?.bio || [
-        "I build AI voice systems that book 15–30+ qualified appointments per month without you hiring SDRs. I'm Abimbola Akinsanmi, a Business Automation Expert specializing in AI Voice Systems, CRM/ERP integrations, and scalable AI Automation frameworks.",
-        "My mission is to replace chaos with control, replace missed calls with human-sounding AI conversations, and replace manual work with seamless, self-operating AI systems that help companies grow faster while spending less.",
-    ];
-    const skills = (
-        content?.skills || [
-            "Conversational Voice AI Design",
-            "Self-Hosted n8n Infrastructure",
-            "CRM & ERP Integrations",
-            "Custom Visibility Dashboards",
-        ]
-    ).map(polishAboutSkill);
-    const ctaText = content?.cta_text || "Hire Me";
-    const linkedinText = content?.linkedin_text || "Connect on LinkedIn";
+    const name = content?.name || defaultAboutContent.name;
+    const title = content?.title || defaultAboutContent.title;
+    const bio = content?.bio || defaultAboutContent.bio;
+    const skills = (content?.skills || defaultAboutContent.skills).map(polishAboutSkill);
+    const ctaText = content?.cta_text || defaultAboutContent.cta_text;
+    const linkedinText = content?.linkedin_text || defaultAboutContent.linkedin_text;
     const safeConsultationLink = sanitizeHref(consultationLink, "/#consultation");
     const isExternalConsult = safeConsultationLink.startsWith("http");
     const safeLinkedinUrl = getRealProfileUrl(socialLinks?.linkedin);
@@ -76,7 +66,7 @@ export default function About({
                             <div className="aspect-[3/4] rounded-2xl overflow-hidden relative border border-black/10 dark:border-white/10 shadow-sm dark:shadow-none bg-gray-200 dark:bg-zinc-900 transition-colors duration-300 group">
                                 <SafeImage
                                     src={safeProfileImage}
-                                    alt={`${name} — AI Voice Automation Engineer`}
+                                    alt={`${name} — AI Systems Architect & RevOps Engineer`}
                                     fill
                                     sizes="(max-width: 1024px) 100vw, 50vw"
                                     className="object-cover object-top md:grayscale md:group-hover:grayscale-0 transition-all duration-700"

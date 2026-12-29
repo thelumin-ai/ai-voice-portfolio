@@ -16,17 +16,17 @@ const siteUrl = getSiteUrl();
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "AI Voice Automation Engineer | Abimbola Akinsanmi",
+    default: "AI Systems Architect | RevOps, CRM, Workflow Automation & AI Agents",
     template: "%s | Abimbola.AI",
   },
   description:
-    "High-converting AI voice agents that automatically call leads, qualify prospects, and schedule appointments.",
+    "AI Systems Architect, RevOps & Automation Engineer building CRM pipelines, self-hosted automation stacks, ERP/accounting sync, custom Shopify & web apps, and omnichannel AI agents.",
   alternates: {
     types: {
       "application/rss+xml": [
         {
           url: "/rss.xml",
-          title: "Abimbola.AI — AI Voice Engineering Blog",
+          title: "Abimbola.AI — AI Systems Architecture & Automation Blog",
         },
       ],
     },
@@ -49,24 +49,24 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_US",
     url: siteUrl,
-    siteName: "Abimbola.AI — AI Voice Automation",
-    title: "AI Voice Automation Engineer | Abimbola Akinsanmi",
+    siteName: "Abimbola.AI — AI Systems Architecture & RevOps",
+    title: "AI Systems Architect | RevOps, CRM, Workflow Automation & AI Agents",
     description:
-      "High-converting AI voice agents that automatically call leads, qualify prospects, and schedule appointments.",
+      "AI Systems Architect, RevOps & Automation Engineer building CRM pipelines, self-hosted automation stacks, ERP/accounting sync, custom Shopify & web apps, and omnichannel AI agents.",
     images: [
       {
         url: "/opengraph-image",
         width: 1200,
         height: 630,
-        alt: "AI Voice Automation Engineer — Abimbola Akinsanmi",
+        alt: "AI Systems Architect & RevOps Engineer — Abimbola Akinsanmi",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "AI Voice Automation Engineer | Abimbola Akinsanmi",
+    title: "AI Systems Architect | RevOps, CRM, Workflow Automation & AI Agents",
     description:
-      "High-converting AI voice agents that automatically call leads, qualify prospects, and schedule appointments.",
+      "AI Systems Architect, RevOps & Automation Engineer building CRM pipelines, self-hosted automation stacks, ERP/accounting sync, custom Shopify & web apps, and omnichannel AI agents.",
     images: ["/opengraph-image"],
   },
 };
@@ -83,9 +83,9 @@ export default function RootLayout({
         "@type": "WebSite",
         "@id": `${siteUrl}/#website`,
         url: siteUrl,
-        name: "Abimbola.AI — AI Voice Automation",
+        name: "Abimbola.AI — AI Systems Architecture & RevOps",
         description:
-          "High-converting AI voice agents that automatically call leads, qualify prospects, and schedule appointments.",
+          "AI Systems Architect, RevOps & Automation Engineer building CRM pipelines, self-hosted automation stacks, ERP/accounting sync, custom Shopify & web apps, and omnichannel AI agents.",
         publisher: { "@id": `${siteUrl}/#organization` },
       },
       {

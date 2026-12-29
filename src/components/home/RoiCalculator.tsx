@@ -67,7 +67,7 @@ export default function RoiCalculator({ content }: { content?: RoiCalculatorCont
               <div className="space-y-3">
                 <div className="flex flex-wrap justify-between items-center gap-2">
                   <label htmlFor="roi-calls-slider" className="text-sm font-semibold text-gray-800 dark:text-gray-200">
-                    Daily Phone Calls Handled
+                    Daily Customer Calls &amp; Inquiries
                   </label>
                   <span className="text-lg font-bold text-blue-700 dark:text-blue-400">
                     {calls} <span className="text-xs text-gray-600 dark:text-gray-400">calls/day</span>
@@ -112,7 +112,7 @@ export default function RoiCalculator({ content }: { content?: RoiCalculatorCont
                   className="w-full h-2.5 bg-gray-200 dark:bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-blue-600 dark:accent-blue-500"
                 />
                 <div className="flex justify-between text-xs text-gray-600 dark:text-gray-400">
-                  <span>5 tasks (manual HubSpot/SMS)</span>
+                  <span>5 tasks (CRM, invoicing, sync)</span>
                   <span>500 tasks</span>
                 </div>
               </div>

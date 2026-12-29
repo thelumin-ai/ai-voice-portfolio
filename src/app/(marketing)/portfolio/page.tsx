@@ -18,10 +18,10 @@ export async function generateMetadata() {
         const seo = await getPublicSeoByPath("/portfolio");
         if (seo) {
             return buildPageMetadata({
-                title: seo.title || "Portfolio — AI Voice Systems",
+                title: seo.title || "Selected Systems & Interactive Demos",
                 description:
                     seo.description ||
-                    "Explore all AI voice architectures, live WebRTC demos, and automation systems built for industry-leading companies.",
+                    "Explore CRM pipelines, ERP/accounting syncs, custom Shopify & web engineering, self-hosted stacks, and omnichannel AI demos.",
                 canonicalPath: "/portfolio",
                 keywords: seo.keywords,
                 ogImageUrl: seo.og_image_url,
@@ -32,9 +32,9 @@ export async function generateMetadata() {
     }
 
     return buildPageMetadata({
-        title: "Portfolio — AI Voice Systems",
+        title: "Selected Systems & Interactive Demos",
         description:
-            "Explore all AI voice architectures, live WebRTC demos, and automation systems built for industry-leading companies.",
+            "Explore CRM pipelines, ERP/accounting syncs, custom Shopify & web engineering, self-hosted stacks, and omnichannel AI demos.",
         canonicalPath: "/portfolio",
     });
 }
@@ -55,9 +55,9 @@ export default async function PortfolioPage() {
         "@graph": [
             {
                 "@type": "CollectionPage",
-                name: `AI Voice Automation Portfolio | ${ownerName}`,
+                name: `Selected Systems & Interactive Demos | ${ownerName}`,
                 description:
-                    "Explore AI voice architectures, live WebRTC demos, call recordings, and workflow automation systems.",
+                    "Explore CRM pipelines, ERP syncs, Shopify engineering, self-hosted Docker stacks, and omnichannel AI deployments.",
                 url: `${siteUrl}/portfolio`,
             },
             {

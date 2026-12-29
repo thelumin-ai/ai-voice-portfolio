@@ -166,14 +166,14 @@ export async function generateMetadata({
   if (!data) {
     return buildPageMetadata({
       title: 'Use Case Not Found | Abimbola.AI',
-      description: 'The requested AI voice automation use case could not be found.',
+      description: 'The requested industry automation blueprint could not be found.',
       canonicalPath: `/use-cases/${industry}`,
       noIndex: true,
     })
   }
 
   return buildPageMetadata({
-    title: `${data.name} AI Voice Agents | Abimbola.AI`,
+    title: `${data.name} Automation & AI Systems | Abimbola.AI`,
     description: data.subhead,
     canonicalPath: `/use-cases/${industry}`,
     ogImageUrl: data.cover_image_url,
@@ -211,12 +211,12 @@ export default async function IndustryPage({
 
   const industryFaqs = [
     {
-      question: `How fast can a ${data.name} AI voice agent go live?`,
-      answer: `Most ${data.name.toLowerCase()} voice agents launch into production within 2 to 4 weeks—including script design, CRM/calendar integration${
+      question: `How fast can a ${data.name} automation & AI system go live?`,
+      answer: `Most ${data.name.toLowerCase()} CRM workflows and omnichannel AI layers launch into production within 2 to 4 weeks—including data schema design, API integration${
         Array.isArray(data.integrations) && data.integrations.length > 0
           ? ` (${data.integrations.slice(0, 3).join(', ')})`
           : ''
-      }, edge-case QA, and live call monitoring.`,
+      }, webhook HMAC QA, and live monitoring.`,
     },
     {
       question: `Can the ${data.name} agent transfer callers to a live human when needed?`,
@@ -239,7 +239,7 @@ export default async function IndustryPage({
         '@type': 'Service',
         name: `${data.name} — ${data.headline}`,
         description: data.subhead,
-        serviceType: `${data.name} AI Voice Automation`,
+        serviceType: `${data.name} Systems Architecture & AI Automation`,
         url: pageUrl,
         provider: {
           '@type': 'Person',
@@ -350,13 +350,13 @@ export default async function IndustryPage({
                 className={`inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-bold shadow-lg transition-all ${palette.ctaBtn}`}
               >
                 <PhoneCall className="h-4 w-4" />
-                <span>Build My {data.name} Agent</span>
+                <span>Architect My {data.name} System</span>
               </Link>
               <Link
                 href={`/playground?agent=${encodeURIComponent(data.industry_slug)}`}
                 className="inline-flex items-center justify-center gap-2 rounded-xl border border-black/15 dark:border-white/15 bg-black/[0.03] dark:bg-white/[0.04] px-6 py-3.5 text-sm font-semibold text-gray-900 dark:text-white hover:bg-black/[0.07] dark:hover:bg-white/10 transition-colors"
               >
-                <span>Try Live Voice Demos</span>
+                <span>Test Interactive AI Demos</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>
@@ -389,7 +389,7 @@ export default async function IndustryPage({
               {hasSafeCover && (
                 <SafeImage
                   src={data.cover_image_url}
-                  alt={`${data.name} AI Voice Agent Deployment`}
+                  alt={`${data.name} Automation & AI System Blueprint`}
                   fill
                   priority
                   sizes="(max-width: 1024px) 100vw, 45vw"
@@ -628,7 +628,7 @@ export default async function IndustryPage({
                   href={`/playground?agent=${encodeURIComponent(data.industry_slug)}`}
                   className={`flex w-full items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-bold transition-all shadow-md ${palette.ctaBtn}`}
                 >
-                  <span>Test Live Voice Agents in Playground</span>
+                  <span>Test Live Execution Layer in Playground</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
                 <Link
@@ -646,7 +646,7 @@ export default async function IndustryPage({
         <section className="mt-20 pt-14 border-t border-black/10 dark:border-white/10">
           <div className="max-w-3xl mb-8">
             <h2 className="text-2xl sm:text-3xl font-bold text-gray-950 dark:text-white">
-              {data.name} Voice AI — Frequently Asked Questions
+              {data.name} Systems — Frequently Asked Questions
             </h2>
             <p className="text-sm text-gray-600 dark:text-zinc-400 mt-1">
               Common technical and deployment questions from {data.name.toLowerCase()} teams.
@@ -682,7 +682,7 @@ export default async function IndustryPage({
                   Explore Other Dedicated Use Cases
                 </h2>
                 <p className="text-sm text-gray-600 dark:text-zinc-400 mt-1">
-                  See how voice AI is architected for adjacent industries and workflows.
+                  See how CRM workflows, backend automation, and AI layers deploy across adjacent industries.
                 </p>
               </div>
               <Link
@@ -734,14 +734,14 @@ export default async function IndustryPage({
           />
           <div className="relative z-10 max-w-2xl mx-auto space-y-5">
             <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-              Ready to deploy AI voice agents for {data.name}?
+              Ready to architect end-to-end automation for {data.name}?
             </h2>
             <p className="text-zinc-300 text-base sm:text-lg">
-              Let&apos;s map your exact {data.name.toLowerCase()} call scripts, qualification logic
+              Let&apos;s map your {data.name.toLowerCase()} CRM data schema, workflow pipelines
               {Array.isArray(data.integrations) && data.integrations.length > 0
                 ? `, and ${data.integrations.slice(0, 2).join(' / ')} integrations`
-                : ', and CRM integrations'}{' '}
-              in a 1-on-1 architecture session.
+                : ', and API integrations'}{' '}
+              in a 1-on-1 systems audit.
             </p>
             <div className="pt-2">
               <Link
@@ -750,7 +750,7 @@ export default async function IndustryPage({
                 rel={isExternalConsult ? 'noopener noreferrer' : undefined}
                 className="inline-flex items-center justify-center rounded-xl bg-white px-8 py-4 text-sm font-bold text-black shadow-lg hover:bg-zinc-200 transition-all"
               >
-                Book Your {data.name} Strategy Session
+                Book Your {data.name} Systems Audit
               </Link>
             </div>
           </div>

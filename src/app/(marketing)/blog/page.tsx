@@ -47,7 +47,7 @@ export async function generateMetadata() {
                 title: seo.title || "Blog & Insights",
                 description:
                     seo.description ||
-                    "Read the latest insights, architectures, and case studies on AI Voice automation.",
+                    "Read architectures, engineering teardowns, and case studies across RevOps, workflow automation, self-hosted stacks, and AI systems.",
                 canonicalPath: '/blog',
                 keywords: seo.keywords,
                 ogImageUrl: seo.og_image_url,
@@ -60,7 +60,7 @@ export async function generateMetadata() {
     return buildPageMetadata({
         title: "Blog & Insights",
         description:
-            "Read the latest insights, architectures, and case studies on AI Voice automation.",
+            "Read architectures, engineering teardowns, and case studies across RevOps, workflow automation, self-hosted stacks, and AI systems.",
         canonicalPath: '/blog',
     });
 }

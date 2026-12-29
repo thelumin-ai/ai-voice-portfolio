@@ -45,7 +45,7 @@ export function buildPageMetadata(options: BuildPageMetadataOptions): Metadata {
       title: resolvedOgTitle,
       description: cleanDescription,
       url: options.canonicalPath,
-      siteName: 'Abimbola.AI — AI Voice Automation',
+      siteName: 'Abimbola.AI — AI Systems Architecture & RevOps',
       ...(isArticle && options.publishedTime ? { publishedTime: options.publishedTime } : {}),
       ...(isArticle && options.modifiedTime ? { modifiedTime: options.modifiedTime } : {}),
       ...(isArticle && options.authors && options.authors.length > 0

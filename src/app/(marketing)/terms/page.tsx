@@ -15,7 +15,7 @@ export async function generateMetadata() {
         title: seo.title || 'Terms of Service',
         description:
           seo.description ||
-          'Terms governing the use of our interactive browser voice AI demos, cost estimators, and consultation requests.',
+          'Terms governing the use of our systems portfolio, interactive AI agent demos, scope estimators, and audit requests.',
         canonicalPath: '/terms',
         keywords: seo.keywords,
         ogImageUrl: seo.og_image_url,
@@ -28,7 +28,7 @@ export async function generateMetadata() {
   return buildPageMetadata({
     title: 'Terms of Service',
     description:
-      'Terms governing the use of our interactive browser voice AI demos, cost estimators, and consultation requests.',
+      'Terms governing the use of our systems portfolio, interactive AI agent demos, scope estimators, and audit requests.',
     canonicalPath: '/terms',
   })
 }
@@ -75,8 +75,8 @@ export default async function TermsPage() {
             <section>
               <h2>1. Acceptance of Terms</h2>
               <p>
-                By accessing or using {brandName}, its interactive AI voice playground, project
-                estimator, ROI calculator, or consultation inquiry forms, you agree to be bound by
+                By accessing or using {brandName}, its interactive AI demo playground, scope
+                estimator, ROI calculator, or systems audit inquiry forms, you agree to be bound by
                 these Terms of Service and our{' '}
                 <Link href="/privacy" className="text-blue-700 dark:text-blue-400 underline">
                   Privacy Policy

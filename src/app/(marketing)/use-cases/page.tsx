@@ -21,10 +21,10 @@ export async function generateMetadata() {
     const seo = await getPublicSeoByPath('/use-cases')
     if (seo) {
       return buildPageMetadata({
-        title: seo.title || 'AI Voice Agent Use Cases & Industry Deployments',
+        title: seo.title || 'Industry System Blueprints & Automation Use Cases',
         description:
           seo.description ||
-          'Explore dedicated AI voice agent architectures across Real Estate, Solar, Home Services, Consulting, Finance, Support, Sales, IVR 2.0, and CRM Sync.',
+          'Explore RevOps, CRM sync, workflow automation, and omnichannel AI architectures across Real Estate, Solar, Home Services, Consulting, Finance, Support, Sales, and ERP.',
         canonicalPath: '/use-cases',
         keywords: seo.keywords,
         ogImageUrl: seo.og_image_url,
@@ -35,9 +35,9 @@ export async function generateMetadata() {
   }
 
   return buildPageMetadata({
-    title: 'AI Voice Agent Use Cases & Industry Deployments',
+    title: 'Industry System Blueprints & Automation Use Cases',
     description:
-      'Explore dedicated AI voice agent architectures across Real Estate, Solar, Home Services, Consulting, Finance, Support, Sales, IVR 2.0, and CRM Sync.',
+      'Explore RevOps, CRM sync, workflow automation, and omnichannel AI architectures across Real Estate, Solar, Home Services, Consulting, Finance, Support, Sales, and ERP.',
     canonicalPath: '/use-cases',
   })
 }
@@ -57,9 +57,9 @@ export default async function UseCasesIndexPage() {
     '@graph': [
       {
         '@type': 'CollectionPage',
-        name: 'AI Voice Agent Use Cases & Industry Deployments',
+        name: 'Industry System Blueprints & Automation Use Cases',
         description:
-          'Dedicated AI voice agent architectures, qualification logic, and CRM integrations by industry.',
+          'Dedicated RevOps, workflow automation, CRM integration, and omnichannel AI architectures by industry.',
         url: `${siteUrl}/use-cases`,
       },
       {

@@ -19,8 +19,11 @@ interface SolutionItem
 
 const SERVICE_SLUG_HINTS: Array<{ match: RegExp; href: string }> = [
     { match: /language|multilingual|bilingual|global|spanish/i, href: "/use-cases/multi-language" },
-    { match: /crm|erp|integrat|webhook|hubspot|salesforce/i, href: "/use-cases/crm-integration" },
-    { match: /dashboard|analytic|sentiment|telemetry|qa/i, href: "/use-cases/custom-dashboards" },
+    { match: /shopify|e-?commerce|store|fitment|docker|self-?hosted|dokploy|vps/i, href: "/portfolio" },
+    { match: /omnichannel|voice|chat|sms|retell|elevenlabs|vapi/i, href: "/playground" },
+    { match: /crm|revops|hubspot|salesforce|zoho|pipedrive|gohighlevel/i, href: "/use-cases/crm-integration" },
+    { match: /erp|quickbooks|xero|invoic|accounting|finance|insur|mortgage/i, href: "/use-cases/finance" },
+    { match: /dashboard|analytic|custom web|next\.?js|mvp|tooling/i, href: "/use-cases/custom-dashboards" },
     { match: /ivr|routing|reception|phone menu|switchboard/i, href: "/use-cases/ivr" },
     { match: /schedul|calendar|appointment|booking/i, href: "/use-cases/scheduling" },
     { match: /sales|outbound|qualif|sdr|lead gen/i, href: "/use-cases/sales" },
@@ -28,7 +31,6 @@ const SERVICE_SLUG_HINTS: Array<{ match: RegExp; href: string }> = [
     { match: /solar|energy/i, href: "/use-cases/solar" },
     { match: /home service|hvac|plumb|dispatch/i, href: "/use-cases/home-services" },
     { match: /consult|agency|legal|intake/i, href: "/use-cases/consulting" },
-    { match: /finance|insur|mortgage|compliance/i, href: "/use-cases/finance" },
     { match: /customer support|inbound|helpdesk|ticket|support/i, href: "/use-cases/customer-support" },
 ];
 

@@ -1,5 +1,5 @@
 import React from "react";
-import type { ProblemContent } from "@/lib/content/defaults";
+import { defaultProblemContent, type ProblemContent } from "@/lib/content/defaults";
 
 interface ProblemProps {
     content?: ProblemContent;
@@ -26,14 +26,10 @@ function renderSafeHighlightedText(raw: string): React.ReactNode[] {
 }
 
 export default function Problem({ content }: ProblemProps) {
-    const headline = content?.headline || "Most Businesses Lose Leads Because They Respond Too Late";
-    const description =
-        content?.description ||
-        "The likelihood of qualifying a lead drops <strong>400%</strong> if they aren't called within the first 5 minutes. Human sales teams sleep, take breaks, and get overwhelmed.";
-    const solutionTitle = content?.solution_title || "The Solution: AI Voice & Chat Automations";
-    const solutionText =
-        content?.solution_text ||
-        "Deploy systems that never sleep. Our AI agents respond to leads in seconds across voice and text, sound completely human, handle objections, and book qualified meetings directly to your calendar, 24/7/365.";
+    const headline = content?.headline || defaultProblemContent.headline;
+    const description = content?.description || defaultProblemContent.description;
+    const solutionTitle = content?.solution_title || defaultProblemContent.solution_title;
+    const solutionText = content?.solution_text || defaultProblemContent.solution_text;
 
     return (
         <section className="py-24 bg-gray-50 dark:bg-zinc-950 relative border-t border-black/5 dark:border-white/5 transition-colors duration-300">

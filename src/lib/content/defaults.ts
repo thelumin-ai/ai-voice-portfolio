@@ -220,161 +220,162 @@ export const CONTENT_SETTING_KEYS = [
 ] as const
 
 export const defaultHeroContent: HeroContent = {
-  badge: 'Next-Gen AI & Voice Automation',
-  headline: 'AI Voice Agents & Chatbots That Call, Qualify, and Convert Leads Automatically',
+  badge: 'AI Systems Architect · RevOps & Automation Engineering',
+  headline: 'End-to-End Revenue, CRM & AI Systems Built to Scale Operations',
   subtext:
-    'I design intelligent voice systems and omni-channel automations that instantly engage leads, qualify prospects, and scale your business automatically.',
-  cta_primary: 'Try a Live AI Agent',
-  cta_secondary: 'Book a Consultation',
+    'I architect CRM pipelines, self-hosted automation infrastructure, ERP/accounting integrations, custom Shopify & web tools, and omnichannel AI agents that turn fragmented software into one reliable operating system.',
+  cta_primary: 'Book a Systems Audit',
+  cta_secondary: 'Explore Systems & Demos',
   proof_metrics: [
-    { icon: 'Clock', value: '< 500ms', label: 'Turn Latency' },
-    { icon: 'Radio', value: '3 Engines', label: 'Vapi · Retell · ElevenLabs' },
-    { icon: 'CalendarCheck', value: '24/7', label: 'Booking & CRM Sync' },
-    { icon: 'ShieldCheck', value: '14 Days', label: 'Typical Go-Live' },
+    { icon: 'Database', value: 'CRM & RevOps', label: 'HubSpot · Salesforce · Zoho' },
+    { icon: 'Workflow', value: 'ERP & Sync', label: 'n8n · QuickBooks · Xero' },
+    { icon: 'Layers', value: 'Self-Hosted', label: 'Docker · Supabase · Next.js' },
+    { icon: 'Radio', value: 'AI Layer', label: 'Retell · ElevenLabs · Twilio' },
   ],
 }
 
 export const defaultAboutContent: AboutContent = {
   name: 'Abimbola Akinsanmi',
-  title: 'Business Automation & AI Voice Expert',
+  title: 'AI Systems Architect & RevOps Engineer',
   bio: [
-    "I build AI voice systems that book 15–30+ qualified appointments per month without you hiring SDRs. I'm Abimbola Akinsanmi, a Business Automation Expert specializing in AI Voice Systems, CRM/ERP integrations, and scalable AI Automation frameworks.",
-    'My mission is to replace chaos with control, replace missed calls with human-sounding AI conversations, and replace manual work with seamless, self-operating AI systems that help companies grow faster while spending less.',
+    "I'm Abimbola Akinsanmi, an AI Systems Architect, RevOps & Automation Engineer helping businesses turn disconnected CRMs, accounting software, storefronts, and communication channels into one cohesive operating system.",
+    'Instead of fragile point-to-point hacks, I build clean CRM data schemas, self-hosted n8n & Docker infrastructure, QuickBooks/Xero ERP syncs, custom Shopify & Next.js tooling, and CRM-connected AI agents you fully own.',
   ],
   skills: [
-    'Conversational Voice AI Design',
-    'Self-Hosted n8n Infrastructure',
-    'CRM & ERP Integrations',
-    'Custom Visibility Dashboards',
+    'CRM Implementation & RevOps (HubSpot, Salesforce, Zoho)',
+    'Self-Hosted Infrastructure (Docker, Dokploy, n8n, Supabase)',
+    'Workflow Automation & ERP Sync (QuickBooks, Xero, PostgreSQL)',
+    'Shopify 2.0, Custom Web Apps & Omnichannel AI Agents',
   ],
-  cta_text: 'Hire Me',
+  cta_text: 'Book a Systems Audit',
   linkedin_text: 'Connect on LinkedIn',
 }
 
 export const defaultProblemContent: ProblemContent = {
-  headline: 'Most Businesses Lose Leads Because They Respond Too Late',
+  headline: 'Disconnected Tools & Point-to-Point Hacks Break Under Growth',
   description:
-    "The likelihood of qualifying a lead drops <strong>400%</strong> if they aren't called within the first 5 minutes. Human sales teams sleep, take breaks, and get overwhelmed.",
-  solution_title: 'The Solution: AI Voice & Chat Automations',
+    'Fragile no-code zaps, duplicate CRM records, and manual spreadsheet handoffs silently leak <strong>revenue and engineering hours</strong> every week as your operations scale.',
+  solution_title: 'Systems Over Point-to-Point Hacks',
   solution_text:
-    'Deploy systems that never sleep. Our AI agents respond to leads in seconds across voice and text, sound completely human, handle objections, and book qualified meetings directly to your calendar, 24/7/365.',
+    'I architect unified operating systems—built on clean CRM data schemas, staging databases, webhook HMAC security, error-retry logic, modular APIs, self-hosted stacks, and omnichannel AI agents engineered to run reliably at scale.',
 }
 
 export const defaultSectionsContent: HomepageSectionsContent = {
   solutions: {
-    title_prefix: 'Enterprise-Grade',
-    title_highlight: 'AI Automations',
+    title_prefix: 'Core Systems &',
+    title_highlight: 'Engineering Pillars',
     subtitle:
-      'We build robust, scalable AI voice systems that seamlessly integrate with your existing infrastructure to drive measurable ROI.',
+      'End-to-end RevOps, workflow automation, ERP sync, custom web engineering, self-hosted stacks, and omnichannel AI built to scale cleanly.',
   },
   use_cases: {
-    title_prefix: 'Industry-Specific',
-    title_highlight: 'Deployments',
+    title_prefix: 'Industry',
+    title_highlight: 'System Blueprints',
     subtitle:
-      'See how different sectors utilize our AI voice agents to automate calls and dominate their markets.',
+      'See how different sectors combine CRM workflows, backend automation, and omnichannel AI agents to scale operations.',
   },
   portfolio: {
-    title_prefix: "Systems I've",
-    title_highlight: 'Built',
-    subtitle: 'Real-world AI voice architectures driving measurable revenue for my clients.',
+    title_prefix: 'Selected Systems &',
+    title_highlight: 'Interactive Demos',
+    subtitle:
+      'Production CRM pipelines, ERP/accounting syncs, Shopify builds, self-hosted stacks, and CRM-connected AI agents.',
   },
   testimonials: {
     title_prefix: 'Client',
     title_highlight: 'Success Stories',
     subtitle:
-      "Don't just take my word for it. Hear from the businesses that have transformed their operations with my AI voice systems.",
+      "Don't just take my word for it. Hear from operations and revenue teams that scaled with unified CRM, automation, and AI systems.",
   },
   how_it_works: {
-    title_prefix: 'How We Build',
-    title_highlight: 'Your System',
+    title_prefix: 'Systems Over',
+    title_highlight: 'Point-to-Point Hacks',
     subtitle:
-      'A battle-tested process to deploy enterprise AI voice automation in under 14 days.',
+      'An engineering-first blueprint built on clean CRM schemas, staging databases, webhook HMAC security, and full self-hosted ownership.',
   },
   tech_stack: {
-    title_prefix: 'Powered by the',
-    title_highlight: 'Best Tools on Earth',
+    title_prefix: 'Powered by a',
+    title_highlight: 'Full-Stack Ecosystem',
     subtitle:
-      'We wire together industry-leading platforms to create robust, low-latency, and highly intelligent systems.',
+      'Uniting CRM, ERP, e-commerce, self-hosted infrastructure, and omnichannel AI into one fault-tolerant stack.',
   },
   latest_insights: {
     title_prefix: 'Latest',
     title_highlight: 'Engineering Insights',
     subtitle:
-      'Deep dives into voice AI latency optimization, SIP telephony, and production workflow architectures.',
+      'Deep dives into RevOps data schemas, n8n & ERP sync pipelines, self-hosted infrastructure, and omnichannel AI architectures.',
   },
 }
 
 export const defaultEstimatorContent: EstimatorContent = {
-  title_prefix: 'Get Your',
-  title_highlight: 'Project Estimate',
+  title_prefix: 'Scope Your',
+  title_highlight: 'Systems Architecture',
   subtitle:
-    'Answer 3 quick questions to get a transparent implementation ballpark for your AI voice architecture.',
+    'Answer 3 quick questions to get a transparent implementation ballpark for your CRM, automation, web, or AI stack.',
   use_cases: [
     {
-      id: 'inbound',
-      label: 'Inbound AI Receptionist',
-      icon: 'PhoneCall',
-      desc: 'Answer calls 24/7, book appointments, handle FAQs',
-      base: 1500,
-    },
-    {
-      id: 'outbound',
-      label: 'Outbound Lead Calling',
-      icon: 'Mic',
-      desc: 'Auto-call leads in <5s, qualify, and set meetings',
-      base: 2400,
-    },
-    {
-      id: 'support',
-      label: 'Customer Support AI',
-      icon: 'Bot',
-      desc: 'Resolve Tier-1 tickets, escalate complex issues',
-      base: 1800,
+      id: 'crm_revops',
+      label: 'CRM Implementation & RevOps',
+      icon: 'Database',
+      desc: 'HubSpot, Salesforce, Zoho & GoHighLevel pipelines & routing',
+      base: 2200,
     },
     {
       id: 'automation',
-      label: 'Workflow Automation',
+      label: 'Workflow & ERP / Finance Sync',
       icon: 'GitBranch',
-      desc: 'CRM sync, n8n/Make flows, custom API pipelines',
+      desc: 'n8n/Make pipelines, QuickBooks/Xero & Supabase/Postgres sync',
       base: 2000,
+    },
+    {
+      id: 'shopify_web',
+      label: 'Shopify & Custom Web Apps',
+      icon: 'ShoppingCart',
+      desc: 'Shopify 2.0 extensions, fitment engines & Next.js apps',
+      base: 2500,
+    },
+    {
+      id: 'omnichannel_ai',
+      label: 'Omnichannel AI Agents',
+      icon: 'Bot',
+      desc: 'Voice, chat & SMS agents synced directly to your CRM',
+      base: 1800,
     },
   ],
   features: [
     {
-      id: 'crm',
-      label: 'CRM Integration',
-      desc: 'Bi-directional sync with HubSpot, Salesforce, or GoHighLevel',
-      cost: 450,
+      id: 'selfHosted',
+      label: 'Self-Hosted Docker Stack',
+      desc: 'Private Ubuntu VPS with n8n, Baserow, Listmonk & Cal.com',
+      cost: 650,
     },
     {
-      id: 'calendar',
-      label: 'Calendar Booking',
-      desc: 'Real-time Calendly / Google Calendar slot booking',
-      cost: 300,
+      id: 'erpSync',
+      label: 'ERP & Accounting Sync',
+      desc: 'Two-way invoicing and ledger sync with QuickBooks or Xero',
+      cost: 550,
     },
     {
-      id: 'sms',
-      label: 'SMS & Email Follow-up',
-      desc: 'Automated post-call confirmations and nurture sequences',
-      cost: 250,
+      id: 'webhookSecurity',
+      label: 'Webhook HMAC & Retries',
+      desc: 'Signed webhooks, staging DBs, dead-letter queues & alerts',
+      cost: 400,
     },
     {
-      id: 'multilang',
-      label: 'Multi-Language',
-      desc: 'Support in Spanish, French, or additional languages',
+      id: 'voiceSmsLayer',
+      label: 'Voice, Chat & SMS Layer',
+      desc: 'Retell AI, ElevenLabs, Twilio & WhatsApp CRM execution',
       cost: 600,
     },
     {
       id: 'dashboard',
-      label: 'Analytics Dashboard',
-      desc: 'Live call metrics, transcripts, and conversion tracking',
+      label: 'Custom Ops Dashboard',
+      desc: 'Next.js portal for live pipeline KPIs, logs & reporting',
       cost: 750,
     },
     {
-      id: 'hotTransfer',
-      label: 'Live Warm Transfer',
-      desc: 'SIP warm-transfer qualified callers to your team with context',
-      cost: 350,
+      id: 'crmMigration',
+      label: 'CRM Migration & Schema',
+      desc: 'Clean data modeling, deduplication & zero-downtime import',
+      cost: 500,
     },
   ],
   timelines: [
@@ -388,7 +389,7 @@ export const defaultEstimatorContent: EstimatorContent = {
   submit_label: 'Get My Proposal →',
   success_heading: "You're all set!",
   success_subtext:
-    "I'll review your requirements and send a detailed proposal to your inbox within 24 hours.",
+    "I'll review your requirements and send a detailed architecture proposal to your inbox within 24 hours.",
 }
 
 export const defaultRoiContent: RoiCalculatorContent = {
@@ -396,7 +397,7 @@ export const defaultRoiContent: RoiCalculatorContent = {
   title_prefix: 'Stop Overpaying for',
   title_highlight: 'Manual Operations',
   subtitle:
-    'See exactly how much you can save by replacing manual receptionists, data entry, and follow-ups with high-converting AI Voice Agents and automated CRM workflows.',
+    'See how much labor and SaaS overhead you save by unifying CRM ops, accounting syncs, self-hosted workflows, and omnichannel AI agents.',
   default_calls: 250,
   default_tasks: 100,
   default_wage: 25,
@@ -407,64 +408,64 @@ export const defaultRoiContent: RoiCalculatorContent = {
   voice_cost_per_min: 0.18,
   workflow_cost_per_run: 0.02,
   overhead_note: 'Includes 25% human hiring overhead (taxes, software).',
-  ai_cost_note: 'Calculated at $0.18/voice-minute & $0.02/make-n8n run.',
-  cta_label: 'Automate My Operations & Save',
-  cta_footnote: '100% customized voice agent & CRM systems tailored for your business.',
+  ai_cost_note: 'Calculated at $0.18/AI-voice minute & $0.02/n8n run.',
+  cta_label: 'Book a Systems Audit & Save',
+  cta_footnote: 'Custom CRM, workflow automation, self-hosted stack & AI systems tailored to your business.',
 }
 
 export const defaultFaqContent: FaqContent = {
   title_prefix: 'Frequently Asked',
   title_highlight: 'Questions',
   subtitle:
-    'Straight engineering answers on latency, integrations, security, and rollout timelines.',
+    'Straight engineering answers on CRM schemas, self-hosted infrastructure, integrations, security, and timelines.',
   items: [
     {
-      question: 'How realistic and fast are your AI voice agents?',
+      question: 'What systems do you architect beyond AI voice agents?',
       answer:
-        'Production deployments run on sub-500ms turn-taking pipelines using Vapi, Retell AI, or ElevenLabs Conversational AI with Deepgram streaming ASR and natural voice synthesis. Agents handle barge-in interruptions, filler pacing, and warm handoffs seamlessly.',
+        'Voice and messaging AI is just one front-end execution layer. I design full revenue and operations stacks: CRM implementation & RevOps, fault-tolerant n8n/Make pipelines, QuickBooks/Xero accounting automation, Shopify 2.0 Theme App Extensions, custom Next.js/Python web apps, and private self-hosted Docker stacks.',
     },
     {
-      question: 'Which CRMs, calendars, and phone systems can you integrate?',
+      question: 'Which CRMs, ERPs, databases, and platforms do you integrate?',
       answer:
-        'Every system connects natively via webhooks and APIs to GoHighLevel, HubSpot, Salesforce, Follow Up Boss, Google Calendar, Calendly, Cal.com, Shopify, and custom ERP/PostgreSQL backends—plus Twilio, Telnyx, or existing SIP trunks.',
+        'Every architecture connects cleanly via modular APIs and webhooks to HubSpot, Salesforce, Zoho CRM, Pipedrive, GoHighLevel, QuickBooks, Xero, Shopify, Supabase, PostgreSQL, Airtable, Cal.com, and Twilio—plus Retell AI, Vapi, ElevenLabs, and WhatsApp API.',
     },
     {
-      question: 'How long does it take to launch a production voice AI system?',
+      question: 'Why choose a self-hosted stack over standard SaaS subscriptions?',
       answer:
-        'A focused inbound receptionist or speed-to-lead outbound agent typically launches in 10 to 14 days, including conversation design, tool-calling integration, call stress-testing, and live call monitoring.',
+        'Running open-source stacks (n8n, Baserow, Listmonk, Cal.com) via Docker and Dokploy on your own Ubuntu VPS eliminates per-seat and per-task SaaS bloat, removes rate-limit ceilings, and gives your organization 100% ownership of customer and financial data.',
     },
     {
-      question: 'Can the AI transfer a live caller to my team mid-conversation?',
+      question: 'How do you prevent automations from breaking silently?',
       answer:
-        'Yes. Warm SIP transfers pass a concise caller summary and qualification score to your rep before bridging the line, with automatic fallback routing or voicemail capture if no human is available.',
+        'Instead of fragile point-to-point zaps, every pipeline uses normalized CRM data schemas, Supabase/PostgreSQL staging tables, HMAC webhook signature verification, idempotency keys, automated error-retry logic, and dead-letter alerting.',
     },
     {
-      question: 'How are call data, recordings, and compliance handled?',
+      question: 'How long does a typical systems engagement take?',
       answer:
-        'Calls run over encrypted TLS/SRTP transport with configurable call-recording disclosures, PII redaction options, zero-retention LLM endpoints where required, and architecture patterns suitable for HIPAA-ready and SOC2-aligned environments.',
+        'Core CRM/RevOps architectures, ERP sync pipelines, or self-hosted VPS stacks typically ship in 2 to 4 weeks. Larger custom Shopify 2.0 apps, Next.js portals, or multi-layer omnichannel AI deployments are delivered in transparent weekly milestones.',
     },
     {
-      question: 'What does an AI voice automation engagement typically cost?',
+      question: 'How are engagements scoped and priced?',
       answer:
-        'One-time architecture and deployment projects typically range from $1,500 to $5,000+ depending on call flows, CRM integrations, and multi-language requirements. Ongoing carrier/LLM usage is billed directly through your own provider accounts with zero hidden markup.',
+        'Projects are scoped by architectural pillar—typically starting from $1,800 to $5,000+ for production builds with clean handoff documentation. All infrastructure, cloud, and API accounts stay directly under your ownership with zero hidden vendor markup.',
     },
   ],
 }
 
 export const defaultConsultationContent: ConsultationContent = {
-  headline: 'Stop Missing Revenue Opportunities',
+  headline: 'Turn Fragmented Software Into One Operating System',
   subtext:
-    'Book a discovery call to map out exactly how AI voice agents and smart chatbots can instantly follow up, qualify leads, and pack your calendar.',
-  submit_label: 'Request Strategy Session',
-  success_title: 'Message Sent!',
+    'Book a systems audit to map your CRM & RevOps architecture, ERP/accounting sync, Shopify or custom web build, self-hosted stack, or omnichannel AI layer.',
+  submit_label: 'Book a Systems Audit',
+  success_title: 'Audit Request Sent!',
   success_message:
-    "Thanks for reaching out. I'll get back to you within 24 hours to schedule our strategy session.",
+    "Thanks for reaching out. I'll review your stack and reply within 24 hours to schedule our systems audit.",
   message_placeholder:
-    'Tell me about your current bottlenecks, call volume, or CRM stack...',
+    'Which track fits best? CRM Implementation & RevOps (HubSpot / Salesforce / Zoho), Workflow Automation & ERP / Accounting Sync, Shopify & Custom Web / App Dev, Self-Hosted Infrastructure & Docker Stacks, or Omnichannel AI Agents (Voice, Chat & SMS)...',
 }
 
 export const defaultChromeContent: ChromeContent = {
-  navbar_cta_label: 'Book Consultation',
+  navbar_cta_label: 'Book a Systems Audit',
   nav_links: [
     { href: '/', label: 'Home' },
     { href: '/playground', label: 'Playground' },
@@ -475,77 +476,77 @@ export const defaultChromeContent: ChromeContent = {
     { href: '/blog', label: 'Blog' },
   ],
   footer_tagline:
-    'Designing intelligent voice systems that instantly call leads, qualify prospects, and schedule appointments automatically.',
+    'AI Systems Architecture, RevOps & Workflow Engineering — uniting CRM pipelines, ERP sync, custom apps, and omnichannel AI.',
   footer_solutions_heading: 'Solutions',
   footer_solutions_links: [
-    { href: '/use-cases/customer-support', label: 'Inbound Calling' },
-    { href: '/use-cases/sales', label: 'Outbound Systems' },
-    { href: '/use-cases/real-estate', label: 'Lead Qualification' },
-    { href: '/use-cases/scheduling', label: 'Appointment Booking' },
+    { href: '/#solutions', label: 'CRM & RevOps Systems' },
+    { href: '/use-cases/crm-integration', label: 'Workflow & ERP Sync' },
+    { href: '/portfolio', label: 'Shopify & Custom Apps' },
+    { href: '/playground', label: 'Omnichannel AI Agents' },
   ],
   footer_explore_heading: 'Explore',
   footer_explore_links: [
     { href: '/portfolio', label: 'Portfolio' },
-    { href: '/playground', label: 'Voice Playground' },
+    { href: '/playground', label: 'Interactive Demos' },
     { href: '/use-cases', label: 'Use Cases' },
     { href: '/blog', label: 'Blog & Insights' },
     { href: '/#about', label: 'About' },
   ],
   footer_cta_heading: 'Start Here',
-  footer_cta_subtext: 'Ready to automate your calls?',
-  footer_cta_label: 'Book a Consultation',
-  chatbot_title: 'AI Automation Assistant',
-  chatbot_subtitle: 'Voice & Workflow Engineering',
+  footer_cta_subtext: 'Ready to unify your operations?',
+  footer_cta_label: 'Book a Systems Audit',
+  chatbot_title: 'Systems Architecture Assistant',
+  chatbot_subtitle: 'RevOps, Automation & AI Engineering',
   chatbot_welcome_message:
-    "Hi there! I'm your AI Automation Assistant.\n\nAsk me anything about AI Voice Agents (ElevenLabs, Vapi, Retell), n8n/Make.com workflows, CRM integrations, timelines, or pricing—or try live agents in /playground.",
+    "Hi there! I'm Abimbola's Systems Assistant.\n\nAsk me about CRM & RevOps (HubSpot, Salesforce, Zoho), n8n & QuickBooks/Xero sync, Shopify & Next.js apps, self-hosted Docker stacks, or omnichannel AI agents—or test live CRM-connected demos in /playground.",
   chatbot_quick_replies: [
-    { text: 'How do voice agents sync with n8n & Make?', type: 'tech' },
-    { text: 'Can you integrate with GoHighLevel or HubSpot?', type: 'crm' },
-    { text: 'Compare ElevenLabs, Vapi & Retell for my use case', type: 'voice' },
-    { text: 'Book an automation audit', type: 'lead' },
+    { text: 'How do you architect CRM & ERP syncs?', type: 'crm' },
+    { text: 'Tell me about self-hosted Docker & n8n stacks', type: 'tech' },
+    { text: 'How do AI agents sync live with CRMs?', type: 'voice' },
+    { text: 'Book a systems audit', type: 'lead' },
   ],
 }
 
 export const defaultSubPagesContent: SubPagesContent = {
   blog_title_prefix: 'Insights &',
-  blog_title_highlight: 'Case Studies',
+  blog_title_highlight: 'Architecture Notes',
   blog_subtitle:
-    'Architectures, engineering teardowns, and production lessons from AI voice deployments.',
+    'System architectures, engineering teardowns, and production lessons across RevOps, automation, and AI.',
   blog_author_bio:
-    'AI Voice Automation Engineer specializing in low-latency Vapi, Retell AI, and ElevenLabs voice systems, SIP telephony, and end-to-end CRM integrations.',
-  blog_cta_heading: 'Want to deploy a voice AI system like this?',
+    'AI Systems Architect, RevOps & Automation Engineer specializing in CRM pipelines, self-hosted n8n/Docker infrastructure, ERP/accounting integrations, Shopify & Next.js apps, and omnichannel AI agents.',
+  blog_cta_heading: 'Want a resilient system architected like this?',
   blog_cta_subtext:
-    'Test live AI phone agents in your browser or book a free architecture call to scope your exact workflow, call latency, and CRM integration.',
-  blog_cta_button: 'Book a Free Strategy Call',
-  blog_sidebar_title: 'Live Voice Sandbox',
+    'Book a systems audit to map your CRM schema, ERP sync, self-hosted stack, or omnichannel AI execution layer.',
+  blog_cta_button: 'Book a Systems Audit',
+  blog_sidebar_title: 'Interactive AI Demos',
   blog_sidebar_text:
-    'Hear real-time AI voice latency and tool calling in your browser.',
-  portfolio_title_prefix: 'All',
-  portfolio_title_highlight: 'Projects',
+    'Test CRM-connected omnichannel AI agents and real-time tool calling in your browser.',
+  portfolio_title_prefix: 'Selected Systems &',
+  portfolio_title_highlight: 'Interactive Demos',
   portfolio_subtitle:
-    'Open any card for a live preview or jump straight to the dedicated case study.',
-  portfolio_cta_heading: 'Need a similar system built for your team?',
+    'Open any card for an architecture preview, interactive demo, or full technical case study.',
+  portfolio_cta_heading: 'Need a similar system architected for your team?',
   portfolio_cta_subtext:
-    'We architect, train, and deploy production voice agents integrated directly into your telephony and CRM in 1–3 weeks.',
-  portfolio_cta_button: 'Book Strategy Call',
-  playground_title_prefix: 'Talk to an',
-  playground_title_highlight: 'AI Voice Agent',
+    'We engineer CRM pipelines, ERP/accounting syncs, custom Shopify & web apps, self-hosted stacks, and omnichannel AI agents.',
+  portfolio_cta_button: 'Book a Systems Audit',
+  playground_title_prefix: 'Interactive',
+  playground_title_highlight: 'AI Agent Demos',
   playground_subtitle:
-    'Experience ultra-low latency voice AI across ElevenLabs, Vapi, and Retell directly in your browser. Select an agent below to start talking.',
+    'Test omnichannel AI agents live in your browser—engineered as a CRM-connected execution layer with HMAC webhook verification, lead qualification, database persistence, and automated follow-up.',
   playground_latency_label: '~400ms',
-  playground_security_label: 'TLS / HIPAA-Ready Architecture',
-  playground_cta_heading: 'Want this agent connected to your CRM & phone lines?',
+  playground_security_label: 'HMAC Webhooks & TLS Sync',
+  playground_cta_heading: 'Want this AI layer wired into your CRM & ops stack?',
   playground_cta_subtext:
-    'Custom scripts, instant lead callbacks, and live calendar booking in 1–3 weeks.',
-  playground_cta_button: 'Book Strategy Call',
-  playground_popup_title: 'Impressed by the Demo?',
+    'HMAC webhook verification, Supabase persistence, CRM lead routing, and automated follow-up in 2–4 weeks.',
+  playground_cta_button: 'Book a Systems Audit',
+  playground_popup_title: 'Ready to Connect This to Your Stack?',
   playground_popup_text:
-    "Let's integrate an AI voice agent like this directly into your phone lines and CRM.",
-  playground_popup_button: 'Book Consultation',
-  use_cases_title_prefix: 'Dedicated',
-  use_cases_title_highlight: 'AI Voice Use Cases',
+    "Let's wire an omnichannel AI execution layer directly into your CRM, n8n pipelines, and database.",
+  playground_popup_button: 'Book a Systems Audit',
+  use_cases_title_prefix: 'Industry',
+  use_cases_title_highlight: 'System Blueprints',
   use_cases_subtitle:
-    'Every industry and phone workflow has its own caller psychology, qualification logic, and CRM stack. Select a use case below to explore its full architecture, real call scenarios, and sample conversation transcript.',
+    'Every sector has its own CRM schema, qualification logic, and operational stack. Select an industry below to explore its end-to-end automation architecture, API integrations, and omnichannel AI execution layer.',
 }
 
 export const defaultLegalContent: LegalContent = {
@@ -692,67 +693,58 @@ export const defaultSiteContentBundle: SiteContentBundle = {
 
 export const DEFAULT_SERVICES_SEED = [
   {
-    title: 'Inbound Customer Support AI',
+    title: 'CRM Implementation & RevOps',
     description:
-      'Deploy 24/7 voice agents that handle Tier-1 support, check order statuses via API, and intelligently route complex issues to human agents.',
-    icon_name: 'Headphones',
-    link: '/use-cases/customer-support',
+      'Pipeline architecture, lead routing, lifecycle automation, CRM migrations, and reporting across HubSpot, Salesforce, Zoho, Pipedrive, and GoHighLevel.',
+    icon_name: 'Database',
+    link: '/use-cases/crm-integration',
     status: 'published',
     display_order: 0,
   },
   {
-    title: 'Outbound Sales & Qualification',
+    title: 'Workflow Automation & ERP/Finance Sync',
     description:
-      'High-volume AI dialers that call leads within 5 seconds of form submission, qualify them against your criteria, and book appointments.',
-    icon_name: 'PhoneOutgoing',
-    link: '/use-cases/sales',
+      'Fault-tolerant data pipelines, automated invoicing, webhook security, and two-way sync between ops and QuickBooks, Xero, Supabase, PostgreSQL, and Airtable using n8n and Make.',
+    icon_name: 'Workflow',
+    link: '/use-cases/finance',
     status: 'published',
     display_order: 1,
   },
   {
-    title: 'Interactive Voice Response (IVR) 2.0',
+    title: 'E-Commerce & Shopify Engineering',
     description:
-      'Replace frustrating phone menus with conversational AI that understands natural language and solves problems instantly.',
-    icon_name: 'MessageSquare',
-    link: '/use-cases/ivr',
+      'Custom Shopify 2.0 Theme App Extensions, real-time inventory synchronization, vehicle/product fitment search, and full-funnel store growth and marketing systems.',
+    icon_name: 'ShoppingCart',
+    link: '/portfolio',
     status: 'published',
     display_order: 2,
   },
   {
-    title: 'Automated Appointment Scheduling',
+    title: 'Self-Hosted Infrastructure & Private Stacks',
     description:
-      'AI agents that call prospects, find a time that works for everyone, and book directly into your Google Calendar or Calendly.',
-    icon_name: 'Calendar',
-    link: '/use-cases/scheduling',
+      'Deploying open-source operational stacks (n8n, Baserow, Listmonk, Cal.com) via Docker and Dokploy on private Ubuntu VPS servers to cut SaaS spend and keep full data ownership.',
+    icon_name: 'ShieldCheck',
+    link: '/portfolio',
     status: 'published',
     display_order: 3,
   },
   {
-    title: 'CRM & ERP Integrations',
+    title: 'Omnichannel AI Agents (Voice, Chat & SMS)',
     description:
-      'Seamlessly connect AI voice agents to your existing CRM, ERP, or helpdesk systems for real-time data sync and workflow automation.',
-    icon_name: 'Database',
-    link: '/use-cases/crm-integration',
+      'Inbound and outbound AI voice agents and messaging bots (Retell AI, Vapi, ElevenLabs, Twilio, WhatsApp API) engineered as a front-end layer synced directly to your CRM.',
+    icon_name: 'Bot',
+    link: '/playground',
     status: 'published',
     display_order: 4,
   },
   {
-    title: 'Multi-Language Support',
+    title: 'Custom Web Apps & AI Tooling',
     description:
-      'Communicate with your global audience effortlessly. Our agents fluidly switch between over 30 languages in real-time.',
-    icon_name: 'Globe',
-    link: '/use-cases/multi-language',
-    status: 'published',
-    display_order: 5,
-  },
-  {
-    title: 'Custom AI Dashboards',
-    description:
-      'Get real-time visibility into your agent performance, view call transcripts, and analyze sentiment with custom analytics dashboards.',
-    icon_name: 'BarChart',
+      'Production MVPs, internal dashboards, and custom software built with Next.js, Node.js, and Python for real-time workflows, transcription, and API orchestration.',
+    icon_name: 'Code2',
     link: '/use-cases/custom-dashboards',
     status: 'published',
-    display_order: 6,
+    display_order: 5,
   },
 ] as const
 
@@ -761,7 +753,7 @@ export const DEFAULT_TESTIMONIALS_SEED = [
     client_name: 'Sarah Jenkins',
     company: 'Elevation Real Estate',
     content:
-      "Before Abimbola's AI voice agent, our reps spent 6 hours a day dialing unqualified leads. Now, the AI calls every new lead within 5 seconds, qualifies them, and books them straight to our Calendly. We've seen a 300% increase in connected calls.",
+      "Abimbola rebuilt our CRM schema, connected instant lead routing in HubSpot, and layered an omnichannel AI follow-up agent on top. Every inquiry is qualified and logged cleanly—giving us a 3x jump in booked showings.",
     rating: 5,
     image_url:
       'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?q=80&w=200&auto=format&fit=crop',
@@ -770,9 +762,9 @@ export const DEFAULT_TESTIMONIALS_SEED = [
   },
   {
     client_name: 'Michael Chen',
-    company: 'SunPower Solutions',
+    company: 'ChargeGrid Mobility',
     content:
-      "We deployed the outbound pre-qualification agent for our solar campaigns. It handles 500+ calls daily without breaking a sweat, handling objections like 'not interested' with crisp rebuttals. It feels like we hired an army of SDRs.",
+      "His self-hosted n8n and Airtable middleware connected our live EV usage telemetry straight into automated Xero invoicing. We eliminated 20+ hours of weekly spreadsheet reconciliation with zero billing errors.",
     rating: 5,
     image_url:
       'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?q=80&w=200&auto=format&fit=crop',
@@ -781,9 +773,9 @@ export const DEFAULT_TESTIMONIALS_SEED = [
   },
   {
     client_name: 'David Rodriguez',
-    company: 'Apex Home Services',
+    company: 'Apex Auto & Parts',
     content:
-      "Missed calls used to mean lost revenue for our plumbing business. The inbound 24/7 AI agent Abimbola built now answers every single call, gets the customer's issue, and dispatches the right tech. It paid for itself in week one.",
+      "The custom Shopify 2.0 Theme App Extension and n8n-to-Supabase inventory sync transformed our storefront. Customers get instant vehicle fitment search while catalog stock updates in real time.",
     rating: 5,
     image_url:
       'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?q=80&w=200&auto=format&fit=crop',
@@ -794,7 +786,7 @@ export const DEFAULT_TESTIMONIALS_SEED = [
     client_name: 'Emily Watson',
     company: 'TechFlow SaaS',
     content:
-      "Our tier-1 support was overwhelmed. The AI voice router now handles all 'where is my order' and 'reset password' queries automatically, passing only complex issues to our human agents. Incredible latency and natural voice.",
+      "Migrating to a self-hosted Docker stack (n8n, Baserow, Listmonk, and Cal.com) cut our recurring SaaS bills by over 60% while giving our ops team complete ownership of webhooks, retries, and customer data.",
     rating: 5,
     image_url:
       'https://images.unsplash.com/photo-1580489944761-15a19d654956?q=80&w=200&auto=format&fit=crop',
@@ -805,7 +797,7 @@ export const DEFAULT_TESTIMONIALS_SEED = [
     client_name: 'James Carter',
     company: 'Carter Legal Group',
     content:
-      'The intake automation system is flawless. The AI conducts a natural discovery call with potential clients, extracting key legal details before scheduling a consultation with our attorneys.',
+      'From clean Salesforce intake schemas to our CRM-connected AI voice and SMS layer, every consultation request is verified, persisted to our database, and routed to the right attorney automatically.',
     rating: 5,
     image_url:
       'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?q=80&w=200&auto=format&fit=crop',
@@ -816,7 +808,7 @@ export const DEFAULT_TESTIMONIALS_SEED = [
     client_name: 'Anita Patel',
     company: 'Global Logistics Inc',
     content:
-      'We needed a scalable way to confirm delivery schedules. The AI agent makes hundreds of outbound confirmation calls daily and updates our ERP in real-time. A masterpiece of automation.',
+      'Abimbola engineered fault-tolerant QuickBooks and ERP syncs paired with a Next.js operations portal. HMAC-verified webhooks and retry queues mean nothing falls through the cracks anymore.',
     rating: 5,
     image_url:
       'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop',
@@ -827,41 +819,41 @@ export const DEFAULT_TESTIMONIALS_SEED = [
 
 export const DEFAULT_PROCESS_STEPS_SEED = [
   {
-    title: 'Consultation & Strategy',
+    title: 'Systems Audit & Data Schema Design',
     description:
-      'We analyze your current sales process, identify bottlenecks, and map out where AI voice agents will have the biggest ROI.',
-    icon_url: 'MessageSquare',
+      'We audit your CRM, ERP, storefront, and ops bottlenecks—then architect clean relational schemas and field mappings before building a single workflow.',
+    icon_url: 'Database',
     status: 'published',
     display_order: 0,
   },
   {
-    title: 'Conversation Design',
+    title: 'Staging Databases & Modular APIs',
     description:
-      'Crafting the perfect script, objection handling protocols, and dynamic variable routing so the AI sounds human and persuasive.',
-    icon_url: 'Headphones',
+      'Establishing Supabase or PostgreSQL staging layers and modular API contracts so vendor changes or traffic spikes never corrupt production records.',
+    icon_url: 'Layers',
     status: 'published',
     display_order: 1,
   },
   {
-    title: 'Voice Agent Development',
+    title: 'Fault-Tolerant Pipelines & HMAC Security',
     description:
-      'Building the core intelligence using LLMs, text-to-speech engines, and connecting it to our ultra-low latency WebRTC infrastructure.',
-    icon_url: 'Cpu',
+      'Engineering n8n/Make workflows, QuickBooks/Xero accounting syncs, and custom Shopify/Next.js apps with HMAC webhook validation and error-retry logic.',
+    icon_url: 'ShieldCheck',
     status: 'published',
     display_order: 2,
   },
   {
-    title: 'Testing & Optimization',
+    title: 'Omnichannel AI Execution Layer',
     description:
-      'Rigorous stress testing with hundreds of simulated calls to ensure flawless performance and zero hallucinations.',
-    icon_url: 'Zap',
+      'Integrating Retell AI, Vapi, ElevenLabs, Twilio, and WhatsApp directly on top of your CRM so every call or message triggers structured follow-up.',
+    icon_url: 'Bot',
     status: 'published',
     display_order: 3,
   },
   {
-    title: 'Deployment & Automation',
+    title: 'Self-Hosted Rollout & Full Ownership',
     description:
-      'Connecting the agent to your CRM, calendar, and phone lines. The system goes live and starts handling calls automatically.',
+      'Deploying Docker/Dokploy stacks or cloud apps with alerting, runbooks, and full infrastructure ownership—never locked into fragile no-code templates.',
     icon_url: 'Rocket',
     status: 'published',
     display_order: 4,
@@ -869,29 +861,29 @@ export const DEFAULT_PROCESS_STEPS_SEED = [
 ] as const
 
 export const DEFAULT_TECH_STACK_SEED = [
-  // Voice & Chat Infrastructure
-  { name: 'Vapi.ai', category: 'Voice & Chat Infrastructure', icon_url: '', status: 'published', display_order: 0 },
-  { name: 'Retell AI', category: 'Voice & Chat Infrastructure', icon_url: '', status: 'published', display_order: 1 },
-  { name: 'ElevenLabs', category: 'Voice & Chat Infrastructure', icon_url: '', status: 'published', display_order: 2 },
-  { name: 'Twilio', category: 'Voice & Chat Infrastructure', icon_url: '', status: 'published', display_order: 3 },
-  { name: 'LiveKit', category: 'Voice & Chat Infrastructure', icon_url: '', status: 'published', display_order: 4 },
-  // Automation Engines
-  { name: 'Make.com', category: 'Automation Engines', icon_url: '', status: 'published', display_order: 5 },
-  { name: 'n8n', category: 'Automation Engines', icon_url: '', status: 'published', display_order: 6 },
-  { name: 'Zapier', category: 'Automation Engines', icon_url: '', status: 'published', display_order: 7 },
-  { name: 'Custom Webhooks', category: 'Automation Engines', icon_url: '', status: 'published', display_order: 8 },
-  // Voice & Text Generation
-  { name: 'ElevenLabs', category: 'Voice & Text Generation', icon_url: '', status: 'published', display_order: 9 },
-  { name: 'GPT-5 / GPT-4.1', category: 'Voice & Text Generation', icon_url: '', status: 'published', display_order: 10 },
-  { name: 'Deepgram', category: 'Voice & Text Generation', icon_url: '', status: 'published', display_order: 11 },
-  { name: 'Claude Sonnet', category: 'Voice & Text Generation', icon_url: '', status: 'published', display_order: 12 },
-  // Core Intelligence
-  { name: 'OpenAI Assistants', category: 'Core Intelligence', icon_url: '', status: 'published', display_order: 13 },
-  { name: 'RAG Workflows', category: 'Core Intelligence', icon_url: '', status: 'published', display_order: 14 },
-  { name: 'LangChain', category: 'Core Intelligence', icon_url: '', status: 'published', display_order: 15 },
-  // CRM & Integrations
-  { name: 'GoHighLevel', category: 'CRM & Integrations', icon_url: '', status: 'published', display_order: 16 },
-  { name: 'HubSpot', category: 'CRM & Integrations', icon_url: '', status: 'published', display_order: 17 },
-  { name: 'Google Calendar', category: 'CRM & Integrations', icon_url: '', status: 'published', display_order: 18 },
-  { name: 'Slack', category: 'CRM & Integrations', icon_url: '', status: 'published', display_order: 19 },
+  // CRM & RevOps Platforms
+  { name: 'HubSpot', category: 'CRM & RevOps Platforms', icon_url: '', status: 'published', display_order: 0 },
+  { name: 'Salesforce', category: 'CRM & RevOps Platforms', icon_url: '', status: 'published', display_order: 1 },
+  { name: 'Zoho CRM', category: 'CRM & RevOps Platforms', icon_url: '', status: 'published', display_order: 2 },
+  { name: 'GoHighLevel', category: 'CRM & RevOps Platforms', icon_url: '', status: 'published', display_order: 3 },
+  // Workflow & ERP / Finance Sync
+  { name: 'n8n', category: 'Workflow & ERP Sync', icon_url: '', status: 'published', display_order: 4 },
+  { name: 'Make.com', category: 'Workflow & ERP Sync', icon_url: '', status: 'published', display_order: 5 },
+  { name: 'QuickBooks', category: 'Workflow & ERP Sync', icon_url: '', status: 'published', display_order: 6 },
+  { name: 'Xero', category: 'Workflow & ERP Sync', icon_url: '', status: 'published', display_order: 7 },
+  // E-Commerce, Data & Web Engineering
+  { name: 'Shopify', category: 'E-Commerce, Data & Web', icon_url: '', status: 'published', display_order: 8 },
+  { name: 'Supabase', category: 'E-Commerce, Data & Web', icon_url: '', status: 'published', display_order: 9 },
+  { name: 'Next.js', category: 'E-Commerce, Data & Web', icon_url: '', status: 'published', display_order: 10 },
+  { name: 'PostgreSQL', category: 'E-Commerce, Data & Web', icon_url: '', status: 'published', display_order: 11 },
+  // Self-Hosted Infrastructure
+  { name: 'Docker', category: 'Self-Hosted Infrastructure', icon_url: '', status: 'published', display_order: 12 },
+  { name: 'Dokploy', category: 'Self-Hosted Infrastructure', icon_url: '', status: 'published', display_order: 13 },
+  { name: 'Baserow', category: 'Self-Hosted Infrastructure', icon_url: '', status: 'published', display_order: 14 },
+  { name: 'Cal.com', category: 'Self-Hosted Infrastructure', icon_url: '', status: 'published', display_order: 15 },
+  // Omnichannel AI Agents
+  { name: 'Retell AI', category: 'Omnichannel AI Agents', icon_url: '', status: 'published', display_order: 16 },
+  { name: 'ElevenLabs', category: 'Omnichannel AI Agents', icon_url: '', status: 'published', display_order: 17 },
+  { name: 'Twilio', category: 'Omnichannel AI Agents', icon_url: '', status: 'published', display_order: 18 },
+  { name: 'Vapi.ai', category: 'Omnichannel AI Agents', icon_url: '', status: 'published', display_order: 19 },
 ] as const

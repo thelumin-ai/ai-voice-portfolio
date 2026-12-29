@@ -150,7 +150,7 @@ export function PlaygroundClient({
             htmlFor="mobile-agent-select"
             className="block text-xs font-semibold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-2"
           >
-            Active Voice Agent ({normalizedAgents.length} available)
+            Active Execution Agent ({normalizedAgents.length} available)
           </label>
           <select
             id="mobile-agent-select"
@@ -248,7 +248,7 @@ export function PlaygroundClient({
             {/* System Metrics Card */}
             <div className="bg-white dark:bg-black border border-black/10 dark:border-white/10 rounded-2xl p-5 sm:p-6 transition-colors duration-300 shadow-sm dark:shadow-none">
               <h2 className="text-gray-600 dark:text-gray-400 font-semibold mb-4 uppercase tracking-wider text-xs transition-colors duration-300">
-                System Metrics
+                Execution Layer Metrics
               </h2>
               <div className="space-y-3.5">
                 <div className="flex justify-between items-center text-sm gap-2">

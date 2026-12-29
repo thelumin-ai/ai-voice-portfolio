@@ -44,37 +44,54 @@ const UniversalVoiceAgentEmbed = dynamic(
 
 const defaultPortfolioItems: PortfolioProject[] = [
     {
-        slug: "real-estate-appointment-setter",
-        title: "Real Estate Appointment Setter",
-        industry_tag: "Real Estate",
-        short_description: "An inbound/outbound hybrid agent that calls Facebook lead form submissions within 5 seconds, asks 4 qualification questions, and books directly to Calendly.",
-        metrics: [{ value: "34%", label: "Conversion Rate" }, { value: "< 5s", label: "Response Time" }],
+        slug: "ecommerce-inventory-sync-fitment-engine",
+        title: "E-Commerce Inventory Sync & Fitment Engine",
+        industry_tag: "E-Commerce",
+        short_description: "Automated n8n-to-Supabase catalog synchronization paired with a custom Shopify 2.0 Theme App Extension for real-time vehicle and product fitment search.",
+        case_study_body: "<h3>Architecture Overview</h3><p>Replaced manual CSV catalog uploads with a fault-tolerant n8n-to-Supabase synchronization pipeline feeding a custom Shopify 2.0 Theme App Extension. Shoppers filter parts by year, make, and model with sub-second accuracy while inventory stays synchronized automatically.</p>",
+        metrics: [{ value: "Real-Time", label: "Catalog Sync" }, { value: "Shopify 2.0", label: "Theme Extension" }],
+        integrations: ["Shopify", "n8n", "Supabase", "PostgreSQL", "Next.js"],
+        cover_image_url: "https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?q=80&w=1200&auto=format&fit=crop",
         color: "from-blue-500/20 to-indigo-500/20",
         borderClass: "border-black/10 dark:border-blue-500/30",
-        project_type: "webrtc",
-        media_url: VAPI_DEMO_AGENTS.realEstate,
     },
     {
-        slug: "customer-support-router-for-e-commerce",
-        title: "Customer Support Router for E-commerce",
-        industry_tag: "E-Commerce",
-        short_description: "A 24/7 inbound agent that handles 'Where is my order?' queries by checking Shopify via API, and intelligently routes complex issues to human agents.",
-        metrics: [{ value: "60%", label: "Ticket Deflection" }, { value: "24/7", label: "Availability" }],
+        slug: "ev-infrastructure-automated-invoicing-pipeline",
+        title: "EV Infrastructure to Automated Invoicing Pipeline",
+        industry_tag: "ERP & Finance",
+        short_description: "Self-hosted n8n and Airtable middleware connecting live EV charger usage telemetry directly into automated accounting and billing workflows.",
+        case_study_body: "<h3>Architecture Overview</h3><p>Engineered self-hosted n8n and Airtable staging middleware that ingests EV charger telemetry, reconciles tariff tiers, verifies webhook signatures, and generates reconciled QuickBooks and Xero invoices automatically with zero manual spreadsheet handoffs.</p>",
+        metrics: [{ value: "100%", label: "Auto-Invoiced" }, { value: "Zero", label: "Manual Entry" }],
+        integrations: ["n8n", "Airtable", "QuickBooks", "Xero", "PostgreSQL"],
+        cover_image_url: "https://images.unsplash.com/photo-1593941707882-a5bba14938c7?q=80&w=1200&auto=format&fit=crop",
         color: "from-purple-500/20 to-pink-500/20",
         borderClass: "border-black/10 dark:border-purple-500/30",
-        project_type: "webrtc",
-        media_url: VAPI_DEMO_AGENTS.support,
     },
     {
-        slug: "solar-pre-qualification-outbound-ai",
-        title: "Solar Pre-Qualification Outbound AI",
-        industry_tag: "Solar Energy",
-        short_description: "A high-volume outbound dialer designed to verify homeownership, calculate rough shade estimates, and schedule virtual consultations.",
-        metrics: [{ value: "400+", label: "Calls/Day" }, { value: "12%", label: "Meeting Set Rate" }],
+        slug: "private-self-hosted-operations-stack",
+        title: "Private Self-Hosted Operations Stack",
+        industry_tag: "Infrastructure",
+        short_description: "Multi-container Docker deployment (n8n, Baserow, Listmonk, Cal.com) on an Ubuntu VPS replacing multiple recurring SaaS subscriptions with a unified internal backend.",
+        case_study_body: "<h3>Architecture Overview</h3><p>Provisioned a hardened Ubuntu VPS managed via Docker and Dokploy hosting n8n, Baserow, Listmonk, and Cal.com behind automated TLS and off-site backups—cutting recurring per-seat SaaS costs while keeping full data ownership.</p>",
+        metrics: [{ value: "65%", label: "SaaS Spend Cut" }, { value: "100%", label: "Data Ownership" }],
+        integrations: ["Docker", "Dokploy", "n8n", "Baserow", "Listmonk", "Cal.com"],
+        cover_image_url: "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?q=80&w=1200&auto=format&fit=crop",
+        color: "from-emerald-500/20 to-teal-500/20",
+        borderClass: "border-black/10 dark:border-emerald-500/30",
+    },
+    {
+        slug: "omnichannel-ai-lead-qualification-system",
+        title: "Omnichannel AI Lead Qualification System",
+        industry_tag: "RevOps & AI",
+        short_description: "Outbound AI voice, SMS, and post-call automation pipeline (Retell AI / ElevenLabs, Twilio, n8n, Supabase) with HMAC webhook verification, retry logic, and live CRM sync.",
+        case_study_body: "<h3>Architecture Overview</h3><p>Designed an omnichannel execution layer combining AI voice and SMS with HMAC-signed webhooks, Supabase staging tables, automated retry queues, and two-way HubSpot/CRM synchronization so every qualified lead moves straight to booked revenue.</p>",
+        metrics: [{ value: "< 5s", label: "Response Speed" }, { value: "HMAC", label: "Verified Sync" }],
+        integrations: ["Retell AI", "ElevenLabs", "Twilio", "n8n", "Supabase", "HubSpot"],
+        cover_image_url: "https://images.unsplash.com/photo-1551434678-e076c223a692?q=80&w=1200&auto=format&fit=crop",
         color: "from-orange-500/20 to-red-500/20",
         borderClass: "border-black/10 dark:border-orange-500/30",
         project_type: "webrtc",
-        media_url: VAPI_DEMO_AGENTS.solar,
+        media_url: VAPI_DEMO_AGENTS.realEstate,
     },
 ];
 
@@ -315,7 +332,7 @@ export default function Portfolio({
                         {showAll
                             ? `${filteredItems.length} of ${allItems.length} ${allItems.length === 1 ? "project" : "projects"} — ${
                                   heading?.subtitle?.trim() ||
-                                  "open any card for a live preview or jump straight to the dedicated case study."
+                                  "open any card for an architecture preview, interactive demo, or full case study."
                               }`
                             : sectionHeading.subtitle}
                     </p>
@@ -325,7 +342,7 @@ export default function Portfolio({
                                 href="/portfolio"
                                 className="inline-flex items-center text-sm font-semibold text-blue-700 dark:text-blue-400 hover:underline"
                             >
-                                View All Projects →
+                                View All Systems &amp; Demos →
                             </Link>
                         </div>
                     )}
@@ -362,7 +379,7 @@ export default function Portfolio({
                             {(
                                 [
                                     { id: "all", label: "All Formats" },
-                                    { id: "voice", label: "Voice AI" },
+                                    { id: "voice", label: "Interactive AI" },
                                     { id: "audio", label: "Audio Calls" },
                                     { id: "video", label: "Video Demos" },
                                 ] as const
@@ -497,7 +514,7 @@ export default function Portfolio({
                                                     projectId={selectedProject.id}
                                                 />
                                                 <p className="text-center text-xs text-gray-600 dark:text-gray-400 mt-5 font-medium">
-                                                    Live interactive AI voice demo. Ensure your microphone is enabled.
+                                                    Live CRM-connected AI execution layer demo. Ensure your microphone is enabled.
                                                 </p>
                                             </div>
                                         );
@@ -743,7 +760,7 @@ export default function Portfolio({
                                     }}
                                     className="w-full sm:w-auto text-center px-8 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-all hover:shadow-lg hover:shadow-blue-600/20 active:scale-95"
                                 >
-                                    Book a Free Consultation
+                                    Book a Systems Audit
                                 </Link>
                             </div>
                         </>
@@ -790,7 +807,7 @@ function PortfolioCard({
                             />
                         ) : (
                             <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-blue-900/40 via-indigo-900/30 to-zinc-900/50 text-zinc-200 text-xs font-bold uppercase tracking-widest p-4 text-center">
-                                AI Voice System
+                                Systems Architecture
                             </div>
                         )}
                         <div className="absolute top-3 left-3">
@@ -821,7 +838,7 @@ function PortfolioCard({
                     {/* 3. Description preview */}
                     <div className="mb-4 min-h-[4.25rem] overflow-hidden">
                         <p className="text-gray-700 dark:text-gray-300 text-xs md:text-sm line-clamp-3 leading-relaxed">
-                            {previewDesc || "Interactive AI voice architecture and CRM automation deployment."}
+                            {previewDesc || "Production CRM, workflow automation, and omnichannel AI architecture."}
                         </p>
                     </div>
 

@@ -402,7 +402,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                                     href="/playground"
                                     className="inline-flex items-center gap-2 px-6 py-3 rounded-xl border border-white/20 text-white hover:bg-white/10 font-semibold text-sm transition-colors"
                                 >
-                                    <span>Try Voice Playground</span>
+                                    <span>Explore Interactive Demos</span>
                                     <ArrowRight className="w-4 h-4" aria-hidden="true" />
                                 </Link>
                             </div>
@@ -424,7 +424,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                                     href="/playground"
                                     className="inline-flex w-full items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors"
                                 >
-                                    <span>Open Voice Playground</span>
+                                    <span>Open Interactive Demos</span>
                                     <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                                 </Link>
                             </div>

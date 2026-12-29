@@ -104,7 +104,7 @@ export async function generateMetadata({
   if (!project) {
     return buildPageMetadata({
       title: 'Case Study Not Found',
-      description: 'The requested AI voice portfolio case study could not be found.',
+      description: 'The requested systems architecture case study could not be found.',
       canonicalPath: `/portfolio/${slug}`,
       noIndex: true,
     })
@@ -527,7 +527,7 @@ export default async function PortfolioCaseStudyPage({
           <section className="pt-10 border-t border-black/10 dark:border-white/10">
             <div className="flex items-center justify-between gap-4 mb-6">
               <h2 className="text-xl sm:text-2xl font-bold text-black dark:text-white">
-                More AI Voice Deployments
+                More Systems &amp; Case Studies
               </h2>
               <Link
                 href="/portfolio"

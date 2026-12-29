@@ -386,9 +386,9 @@ export async function POST(req: Request) {
 
     if (mode === 'angles') {
       systemPrompt = [
-        `You are the Managing Editor for Abimbola Akinsanmi's AI Voice Automation Engineering blog (today's date: ${todayIso}).`,
-        'Your job is to turn recent AI/Voice news stories and topics into 3 sharp, non-generic, high-converting blog post pitches.',
-        'Avoid clickbait fluff and generic titles like "Why Industries Should Embrace AI Now". Focus on concrete business impact, latency/architecture trade-offs, ROI, or actionable playbooks.',
+        `You are the Managing Editor for Abimbola Akinsanmi's AI Systems Architecture, RevOps & Automation Engineering blog (today's date: ${todayIso}).`,
+        'Your job is to turn recent AI, RevOps, CRM, automation, and software engineering news stories into 3 sharp, non-generic, high-converting blog post pitches.',
+        'Avoid clickbait fluff and generic titles like "Why Industries Should Embrace AI Now". Focus on concrete systems architecture trade-offs, clean data schemas, self-hosted economics, ERP/CRM reliability, or actionable engineering playbooks.',
         'Output ONLY a valid raw JSON object with this exact schema (no markdown code fences):',
         '{ "angles": [ { "title": "string", "hook": "1-2 sentence sharp hook", "angle": "e.g. News Breakdown / Contrarian Take / Playbook", "seoKeyword": "string", "outline": ["Section 1 heading + key point", "Section 2...", "Section 3...", "Section 4..."] } ] }',
       ].join('\n')
@@ -404,11 +404,11 @@ export async function POST(req: Request) {
     } else {
       const ctaInstruction =
         brief.ctaTarget === 'playground'
-          ? 'Include a natural closing CTA inviting readers to test live voice agents at `/playground`.'
+          ? 'Include a natural closing CTA inviting readers to test live CRM-connected AI agent demos at `/playground`.'
           : brief.ctaTarget === 'use-cases'
-          ? 'Include a natural closing CTA pointing readers to dedicated industry architectures at `/use-cases`.'
+          ? 'Include a natural closing CTA pointing readers to dedicated industry system blueprints at `/use-cases`.'
           : brief.ctaTarget === 'consultation'
-          ? 'Include a natural closing CTA inviting readers to book a 1-on-1 voice architecture session at `/#consultation`.'
+          ? 'Include a natural closing CTA inviting readers to book a 1-on-1 systems audit at `/#consultation`.'
           : ''
 
       const citationInstruction =
@@ -417,8 +417,8 @@ export async function POST(req: Request) {
           : ''
 
       systemPrompt = [
-        `You are an elite AI Voice Automation Engineer & Technical Copywriter writing for Abimbola.AI (today's date: ${todayIso}).`,
-        'Write deeply practical, authoritative Markdown articles grounded in real recent events, engineering trade-offs (latency, WebRTC/SIP, CRM webhooks, qualification scripts, conversion math), and specific examples.',
+        `You are an elite AI Systems Architect, RevOps & Automation Engineer writing for Abimbola.AI (today's date: ${todayIso}).`,
+        'Write deeply practical, authoritative Markdown articles grounded in real recent events, engineering trade-offs (CRM data schemas, staging databases, webhook HMAC security, error-retry logic, self-hosted Docker/n8n stacks, ERP/accounting sync, Shopify/Next.js apps, and omnichannel AI agents), and specific examples.',
         'STRICT ANTI-CLICHÉ RULES: NEVER write generic AI filler phrases such as "In conclusion", "In today\'s fast-paced digital world", "isn\'t just an option—it\'s an imperative", "delve into", "revolutionize", "game-changer", or empty platitudes.',
         'Use crisp H2 (`##`) and H3 (`###`) headings, bullet lists, concrete scenarios, and short punchy paragraphs.',
         citationInstruction,

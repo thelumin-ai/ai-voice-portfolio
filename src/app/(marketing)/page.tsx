@@ -40,10 +40,10 @@ export async function generateMetadata() {
 
     if (homeSeo) {
       return buildPageMetadata({
-        title: homeSeo.title || "AI Voice Automation Engineer | Abimbola Akinsanmi",
+        title: homeSeo.title || "AI Systems Architect | RevOps, CRM, Workflow Automation & AI Agents",
         description:
           homeSeo.description ||
-          "High-converting AI voice agents that automatically call leads, qualify prospects, and schedule appointments.",
+          "AI Systems Architect, RevOps & Automation Engineer building CRM pipelines, self-hosted automation stacks, ERP/accounting sync, custom Shopify & web apps, and omnichannel AI agents.",
         canonicalPath: '/',
         keywords: homeSeo.keywords,
         ogImageUrl: homeSeo.og_image_url,
@@ -54,9 +54,9 @@ export async function generateMetadata() {
   }
 
   return buildPageMetadata({
-    title: "AI Voice Automation Engineer | Abimbola Akinsanmi",
+    title: "AI Systems Architect | RevOps, CRM, Workflow Automation & AI Agents",
     description:
-      "High-converting AI voice agents that automatically call leads, qualify prospects, and schedule appointments.",
+      "AI Systems Architect, RevOps & Automation Engineer building CRM pipelines, self-hosted automation stacks, ERP/accounting sync, custom Shopify & web apps, and omnichannel AI agents.",
     canonicalPath: '/',
   });
 }
@@ -162,18 +162,18 @@ export default async function Home() {
         '@type': 'Person',
         '@id': `${siteUrl}/#person`,
         name: personName,
-        jobTitle: contentSettings.about?.title || 'AI Voice & Workflow Automation Engineer',
+        jobTitle: contentSettings.about?.title || 'AI Systems Architect, RevOps & Automation Engineer',
         url: siteUrl,
         ...(sameAsLinks.length > 0 ? { sameAs: sameAsLinks } : {}),
       },
       {
         '@type': 'ProfessionalService',
         '@id': `${siteUrl}/#service`,
-        name: `${personName} — AI Voice Automation`,
+        name: `${personName} — AI Systems Architecture & RevOps`,
         description:
           contentSettings.hero?.subtext ||
-          'High-converting AI voice agents that automatically call leads, qualify prospects, and schedule appointments.',
-        serviceType: 'AI Voice Agents & Workflow Automation',
+          'CRM pipelines, self-hosted automation infrastructure, ERP/accounting integrations, custom Shopify & web tools, and omnichannel AI agents.',
+        serviceType: 'AI Systems Architecture, RevOps & Workflow Engineering',
         url: siteUrl,
         provider: { '@id': `${siteUrl}/#person` },
       },

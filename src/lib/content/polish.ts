@@ -368,6 +368,18 @@ export function polishTestimonialContent(raw?: string | null): string {
 
 export function getFallbackPortfolioCover(industryTag?: string | null): string {
   const norm = normalizeIndustryTag(industryTag).toLowerCase()
+  if (norm.includes('e-commerce') || norm.includes('ecommerce') || norm.includes('shopify')) {
+    return 'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?q=80&w=1200&auto=format&fit=crop'
+  }
+  if (norm.includes('erp') || norm.includes('finance') || norm.includes('invoic')) {
+    return 'https://images.unsplash.com/photo-1593941707882-a5bba14938c7?q=80&w=1200&auto=format&fit=crop'
+  }
+  if (norm.includes('infra') || norm.includes('docker') || norm.includes('self-hosted')) {
+    return 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?q=80&w=1200&auto=format&fit=crop'
+  }
+  if (norm.includes('revops')) {
+    return 'https://images.unsplash.com/photo-1551434678-e076c223a692?q=80&w=1200&auto=format&fit=crop'
+  }
   if (norm.includes('real estate')) {
     return 'https://images.unsplash.com/photo-1560518883-ce09059eeffa?q=80&w=1200&auto=format&fit=crop'
   }

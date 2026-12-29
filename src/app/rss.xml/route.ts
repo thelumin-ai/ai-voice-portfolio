@@ -51,9 +51,9 @@ export async function GET() {
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/">
   <channel>
-    <title>Abimbola.AI — AI Voice Engineering &amp; Case Studies</title>
+    <title>Abimbola.AI — AI Systems Architecture &amp; Automation</title>
     <link>${escapeXml(`${siteUrl}/blog`)}</link>
-    <description>Production architectures, voice latency deep dives, and AI workflow automation case studies by Abimbola Akinsanmi.</description>
+    <description>Production RevOps schemas, self-hosted n8n stacks, ERP/accounting syncs, custom web engineering, and omnichannel AI architectures by Abimbola Akinsanmi.</description>
     <language>en-us</language>
     <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
     <atom:link href="${escapeXml(`${siteUrl}/rss.xml`)}" rel="self" type="application/rss+xml" />

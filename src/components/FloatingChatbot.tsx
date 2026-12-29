@@ -170,7 +170,7 @@ export default function FloatingChatbot({
       setLeadStep("message");
       setIsTyping(false);
       appendBotMessage(
-        "Almost done! Briefly describe the automation or voice agent bottleneck you want to solve:"
+        "Almost done! Briefly describe the CRM, ERP/accounting, Shopify/web, self-hosted stack, or AI agent workflow you want to architect:"
       );
       return;
     }
@@ -241,18 +241,19 @@ export default function FloatingChatbot({
 
     const wantsToBook =
       (awaitingBookingConfirm && ["yes", "yeah", "yep", "sure", "ok", "okay"].includes(query)) ||
-      /\b(book a|book an|schedule a|schedule an|request a consultation|book consultation|book audit|hire abimbola|hire you|contact you)\b/i.test(
+      /\b(book a|book an|schedule a|schedule an|request a consultation|book consultation|book audit|systems audit|hire abimbola|hire you|contact you)\b/i.test(
         query
       ) ||
       query === "book" ||
-      query === "book an automation audit";
+      query === "book an automation audit" ||
+      query === "book a systems audit";
 
     if (wantsToBook) {
       setAwaitingBookingConfirm(false);
       setLeadStep("name");
       setIsTyping(false);
       appendBotMessage(
-        "Awesome choice! Let's book a custom strategy session for your business. First, what is your name?"
+        "Awesome choice! Let's book a systems audit for your operations. First, what is your name?"
       );
       return;
     }
@@ -271,7 +272,7 @@ export default function FloatingChatbot({
         const replyText =
           typeof data?.response === "string" && data.response.trim()
             ? data.response.trim()
-            : "Ask me about ElevenLabs, Vapi, Retell AI, n8n workflows, or type 'book' to request a consultation.";
+            : "Ask me about CRM/RevOps, n8n & QuickBooks/Xero sync, Shopify/Next.js builds, self-hosted Docker stacks, AI agents, or type 'book' for a systems audit.";
         botResponse = replyText;
         if (replyText.toLowerCase().includes("book")) {
           setAwaitingBookingConfirm(true);
@@ -286,7 +287,7 @@ export default function FloatingChatbot({
     } catch {
       setAwaitingBookingConfirm(true);
       botResponse =
-        "We hit a temporary network hiccup. Would you like me to book a quick consultation so we can map out your voice automation blueprint? (Type 'yes' or visit /playground to test live agents!)";
+        "We hit a temporary network hiccup. Would you like me to book a quick systems audit so we can map out your CRM and automation architecture? (Type 'yes' or visit /playground to test live demos!)";
     }
 
     setIsTyping(false);
@@ -432,7 +433,7 @@ export default function FloatingChatbot({
                     ? "Describe your project..."
                     : leadStep === "submitting"
                     ? "Sending..."
-                    : "Ask about voice AI, pricing, or timelines..."
+                    : "Ask about CRM, n8n, Shopify, AI agents, or pricing..."
                 }
                 className="flex-1 min-w-0 px-3.5 py-2.5 bg-white dark:bg-zinc-950 border border-black/15 dark:border-zinc-800 rounded-xl text-gray-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 placeholder:text-gray-500 dark:placeholder:text-gray-400 disabled:opacity-50"
               />

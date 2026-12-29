@@ -19,8 +19,8 @@ import {
 import { trackEvent } from "@/lib/analytics";
 
 const steps = [
-    { id: 1, title: "Use Case", desc: "What do you need the AI to do?" },
-    { id: 2, title: "Features", desc: "Select key capabilities" },
+    { id: 1, title: "System Scope", desc: "What are we architecting?" },
+    { id: 2, title: "Modules", desc: "Select key capabilities" },
     { id: 3, title: "Timeline", desc: "How soon do you need it?" },
     { id: 4, title: "Your Quote", desc: "Get your estimate" },
 ];
@@ -68,7 +68,7 @@ export default function Estimator({ content }: { content?: EstimatorContent }) {
     };
 
     const prefillConsultationFromEstimate = () => {
-        const useCaseLabel = useCases.find((u) => u.id === selectedUseCase)?.label || "AI Voice System";
+        const useCaseLabel = useCases.find((u) => u.id === selectedUseCase)?.label || "AI Systems Architecture";
         const featureLabels = selectedFeatures
             .map((fId) => features.find((f) => f.id === fId)?.label)
             .filter(Boolean)
@@ -235,10 +235,10 @@ export default function Estimator({ content }: { content?: EstimatorContent }) {
                     {step === 1 && (
                         <div className="p-6 sm:p-8 md:p-12 transition-opacity duration-200">
                             <h3 className="text-2xl font-bold text-black dark:text-white mb-2">
-                                What do you need the AI to do?
+                                What system are you building?
                             </h3>
                             <p className="text-gray-600 dark:text-gray-400 mb-8">
-                                Choose the primary use case for your AI voice or automation system.
+                                Choose the primary pillar for your RevOps, workflow automation, web, or AI engagement.
                             </p>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 {useCases.map((uc) => {
@@ -615,7 +615,7 @@ export default function Estimator({ content }: { content?: EstimatorContent }) {
                                     className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-md transition-colors"
                                 >
                                     <Calendar className="w-4 h-4" aria-hidden="true" />
-                                    <span>Book a Strategy Call Now</span>
+                                    <span>Book a Systems Audit Now</span>
                                 </Link>
                                 <button
                                     type="button"

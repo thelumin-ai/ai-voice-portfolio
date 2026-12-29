@@ -8,7 +8,7 @@ import {
 } from "@/lib/content/defaults";
 import type { ProcessStepRecord } from "@/lib/types";
 
-const DEFAULT_ICONS = ["MessageSquare", "Headphones", "Cpu", "Zap", "Rocket"];
+const DEFAULT_ICONS = ["Database", "Layers", "ShieldCheck", "Bot", "Rocket"];
 
 const defaultSteps: ProcessStepRecord[] = DEFAULT_PROCESS_STEPS_SEED.map((s) => ({
     title: s.title,

@@ -17,7 +17,7 @@ export async function generateMetadata() {
         title: seo.title || "Privacy Policy",
         description:
           seo.description ||
-          "Privacy Policy and data practices for our AI Voice Automation portfolio, consulting, and voice agents.",
+          "Privacy Policy and data practices for our AI Systems Architecture, RevOps, workflow automation, and interactive demo services.",
         canonicalPath: "/privacy",
         keywords: seo.keywords,
         ogImageUrl: seo.og_image_url,
@@ -30,7 +30,7 @@ export async function generateMetadata() {
   return buildPageMetadata({
     title: "Privacy Policy",
     description:
-      "Privacy Policy and data practices for our AI Voice Automation portfolio, consulting, and voice agents.",
+      "Privacy Policy and data practices for our AI Systems Architecture, RevOps, workflow automation, and interactive demo services.",
     canonicalPath: "/privacy",
   });
 }
@@ -39,7 +39,7 @@ export default async function PrivacyPage() {
   const { settings, about, legal } = await getPublicSiteAndContent();
   const contactEmail = settings?.contact_email?.trim() || "contact@abimbola.ai";
   const ownerName = about?.name?.trim() || "Abimbola Akinsanmi";
-  const ownerTitle = about?.title?.trim() || "AI Voice Automation Engineer";
+  const ownerTitle = about?.title?.trim() || "AI Systems Architect & RevOps Engineer";
   const pageTitle = legal.privacy_title?.trim() || "Privacy Policy";
   const badgeText = legal.privacy_badge?.trim() || "";
   const lastUpdated = legal.privacy_last_updated?.trim() || "December 2026";
@@ -53,7 +53,7 @@ export default async function PrivacyPage() {
         "@type": "WebPage",
         name: `${pageTitle} | ${ownerName}`,
         description:
-          `Privacy Policy and data handling practices for ${ownerName}'s AI Voice Automation portfolio and live voice demos.`,
+          `Privacy Policy and data handling practices for ${ownerName}'s AI Systems Architecture & RevOps portfolio and interactive demos.`,
         url: `${siteUrl}/privacy`,
       },
       {
@@ -145,7 +145,7 @@ export default async function PrivacyPage() {
               </div>
               <h3 className="font-bold text-base text-black dark:text-white mb-2">How We Use It</h3>
               <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
-                To process scheduling, build and optimize AI voice agents, and deliver custom technical integrations.
+                To process scheduling, architect RevOps and automation systems, and deliver custom technical integrations.
               </p>
             </div>
 
@@ -164,19 +164,19 @@ export default async function PrivacyPage() {
         {/* Detailed Policy */}
         <section className="prose prose-lg dark:prose-invert prose-blue max-w-none prose-headings:font-bold prose-headings:text-black dark:prose-headings:text-white prose-a:text-blue-700 dark:prose-a:text-blue-400 hover:prose-a:text-blue-600 transition-colors">
           <p>
-            Welcome to the AI Voice Automation Portfolio of <strong>{ownerName}</strong> (&ldquo;we&rdquo;, &ldquo;us&rdquo;, or &ldquo;our&rdquo;). We are committed to protecting your privacy and ensuring transparency in how we handle data.
+            Welcome to the AI Systems Architecture &amp; RevOps Portfolio of <strong>{ownerName}</strong> (&ldquo;we&rdquo;, &ldquo;us&rdquo;, or &ldquo;our&rdquo;). We are committed to protecting your privacy and ensuring transparency in how we handle data.
           </p>
           <p>
-            This Privacy Policy details how we collect, utilize, and protect your information when you visit our website, schedule consulting sessions, or test our live AI voice agent demos and playground solutions.
+            This Privacy Policy details how we collect, utilize, and protect your information when you visit our website, schedule systems audits, or test our interactive AI agent demos and playground solutions.
           </p>
 
           <h2>1. Information We Collect</h2>
           <p>
-            We only collect information that is strictly necessary to provide our voice automation services, respond to inquiries, or deliver system demonstrations. This includes:
+            We only collect information that is strictly necessary to provide our systems architecture and automation services, respond to inquiries, or deliver live demonstrations. This includes:
           </p>
           <ul>
             <li>
-              <strong>Consultation Details:</strong> When you book a call through Calendly or other booking systems, we collect your name, email address, company details, phone number (if provided), and any details about your voice automation project requirements.
+              <strong>Consultation Details:</strong> When you book a systems audit through our forms or Calendly, we collect your name, email address, company details, phone number (if provided), and details about your CRM, ERP, web, or automation project requirements.
             </li>
             <li>
               <strong>Voice Playground Data:</strong> If you use our interactive voice testing consoles or demos, we process temporary voice audio streams, telephone connections, and real-time conversation transcripts via our telephony partners.
@@ -192,7 +192,7 @@ export default async function PrivacyPage() {
           </p>
           <ol>
             <li>To schedule, confirm, and conduct consulting and technical implementation sessions.</li>
-            <li>To demonstrate and improve the conversational capability, accuracy, and performance of our custom AI voice agents.</li>
+            <li>To demonstrate and improve the reliability, accuracy, and performance of our CRM, workflow automation, and AI systems.</li>
             <li>To manage client agreements and process payments via our freelancing platform partners (e.g. Upwork, Fiverr) where applicable.</li>
             <li>To secure our web application against malicious activity and ensure site stability.</li>
           </ol>

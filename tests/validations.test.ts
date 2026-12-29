@@ -320,7 +320,7 @@ test('settingsSchema accepts internal consultation_provider alongside external p
 })
 
 test('canonical website defaults for services, process steps, tech stack, and testimonials pass Zod validation', () => {
-  assert.equal(DEFAULT_SERVICES_SEED.length, 7)
+  assert.equal(DEFAULT_SERVICES_SEED.length, 6)
   for (const item of DEFAULT_SERVICES_SEED) {
     assert.equal(serviceSchema.safeParse(item).success, true, `invalid service default: ${item.title}`)
   }

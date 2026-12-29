@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Mic } from "lucide-react";
+import { Calendar, Mic } from "lucide-react";
 import { DynamicLucideIcon } from "@/components/DynamicLucideIcon";
 import { defaultHeroContent, type HeroContent } from "@/lib/content/defaults";
 import { sanitizeHref } from "@/lib/url";
@@ -29,6 +29,15 @@ export default function Hero({
         : defaultHeroContent.proof_metrics;
     const safeConsultationLink = sanitizeHref(consultationLink, "/#consultation");
     const isExternalConsult = safeConsultationLink.startsWith("http");
+    const primaryTargetsConsult = /audit|book|consult|strategy|call/i.test(ctaPrimary);
+    const primaryHref = primaryTargetsConsult ? safeConsultationLink : "/playground";
+    const primaryExternal = primaryTargetsConsult && isExternalConsult;
+    const secondaryHref = primaryTargetsConsult
+        ? /playground|voice|agent/i.test(ctaSecondary)
+            ? "/playground"
+            : "/#portfolio"
+        : safeConsultationLink;
+    const secondaryExternal = !primaryTargetsConsult && isExternalConsult;
 
     return (
         <section className="relative overflow-hidden bg-gradient-to-b from-blue-50/70 via-white to-white dark:from-zinc-950 dark:via-black dark:to-black text-gray-950 dark:text-white pt-16 pb-20 lg:pt-24 lg:pb-28 transition-colors duration-300">
@@ -61,16 +70,22 @@ export default function Hero({
 
                     <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
                         <Link
-                            href="/playground"
+                            href={primaryHref}
+                            target={primaryExternal ? "_blank" : undefined}
+                            rel={primaryExternal ? "noopener noreferrer" : undefined}
                             className="w-full sm:w-auto inline-flex items-center justify-center rounded-lg bg-blue-600 dark:bg-white px-8 py-3.5 text-sm font-semibold text-white dark:text-black shadow-md hover:bg-blue-700 dark:hover:bg-gray-100 transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 group"
                         >
-                            <Mic className="mr-2 h-4 w-4 text-white dark:text-black group-hover:scale-110 transition-transform" aria-hidden="true" />
+                            {primaryTargetsConsult ? (
+                                <Calendar className="mr-2 h-4 w-4 text-white dark:text-black group-hover:scale-110 transition-transform" aria-hidden="true" />
+                            ) : (
+                                <Mic className="mr-2 h-4 w-4 text-white dark:text-black group-hover:scale-110 transition-transform" aria-hidden="true" />
+                            )}
                             {ctaPrimary}
                         </Link>
                         <Link
-                            href={safeConsultationLink}
-                            target={isExternalConsult ? "_blank" : undefined}
-                            rel={isExternalConsult ? "noopener noreferrer" : undefined}
+                            href={secondaryHref}
+                            target={secondaryExternal ? "_blank" : undefined}
+                            rel={secondaryExternal ? "noopener noreferrer" : undefined}
                             className="w-full sm:w-auto inline-flex items-center justify-center rounded-lg bg-blue-600/10 dark:bg-blue-600/15 px-8 py-3.5 text-sm font-semibold text-blue-700 dark:text-blue-400 ring-1 ring-inset ring-blue-600/25 dark:ring-blue-500/30 hover:bg-blue-600/15 dark:hover:bg-blue-600/25 transition-all"
                         >
                             {ctaSecondary}

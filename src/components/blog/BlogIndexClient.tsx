@@ -53,7 +53,7 @@ export function BlogIndexClient({ posts }: { posts: BlogIndexItem[] }) {
                 setQuery(e.target.value)
                 setPage(1)
               }}
-              placeholder="Search articles, architectures, Vapi, Retell..."
+              placeholder="Search articles, CRM, n8n, Shopify, AI agents..."
               aria-label="Search blog articles"
               className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-black/10 dark:border-white/10 text-sm text-black dark:text-white placeholder:text-gray-500 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />

@@ -62,7 +62,7 @@ export default function ErrorBoundary({
               href="/playground"
               className="px-5 py-2.5 rounded-xl border border-black/10 dark:border-white/15 hover:bg-black/5 dark:hover:bg-white/5 text-sm font-semibold transition-colors"
             >
-              Voice Playground
+              Interactive Demos
             </Link>
           </div>
         </div>

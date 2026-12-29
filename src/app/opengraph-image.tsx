@@ -1,6 +1,6 @@
 import { ImageResponse } from 'next/og'
 
-export const alt = 'Abimbola.AI — AI Voice Automation & Workflow Engineering'
+export const alt = 'Abimbola.AI — AI Systems Architecture, RevOps & Workflow Engineering'
 export const size = {
   width: 1200,
   height: 630,
@@ -71,7 +71,7 @@ export default function OpenGraphImage() {
               color: '#93c5fd',
             }}
           >
-            Live WebRTC Voice Demos
+            Systems · RevOps · AI Agents
           </div>
         </div>
 
@@ -85,10 +85,10 @@ export default function OpenGraphImage() {
               letterSpacing: '-0.03em',
             }}
           >
-            AI Voice Agents That Call, Qualify &amp; Book Leads 24/7
+            End-to-End Revenue, CRM &amp; AI Systems Built to Scale
           </div>
           <div style={{ fontSize: '26px', color: '#cbd5e1', lineHeight: 1.4 }}>
-            Enterprise Vapi, Retell AI &amp; ElevenLabs voice architectures with sub-500ms latency and native CRM sync.
+            CRM pipelines, self-hosted n8n stacks, ERP/accounting sync, custom Shopify apps, and omnichannel AI agents.
           </div>
         </div>
 
@@ -104,16 +104,16 @@ export default function OpenGraphImage() {
         >
           <div style={{ display: 'flex', gap: '48px' }}>
             <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <span style={{ fontSize: '28px', fontWeight: 800, color: '#60a5fa' }}>&lt; 500ms</span>
-              <span style={{ fontSize: '15px', color: '#94a3b8' }}>Voice Turn Latency</span>
+              <span style={{ fontSize: '28px', fontWeight: 800, color: '#60a5fa' }}>CRM &amp; ERP</span>
+              <span style={{ fontSize: '15px', color: '#94a3b8' }}>HubSpot · Salesforce · Xero</span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <span style={{ fontSize: '28px', fontWeight: 800, color: '#34d399' }}>24/7</span>
-              <span style={{ fontSize: '15px', color: '#94a3b8' }}>Lead Qualification</span>
+              <span style={{ fontSize: '28px', fontWeight: 800, color: '#34d399' }}>Self-Hosted</span>
+              <span style={{ fontSize: '15px', color: '#94a3b8' }}>Docker · n8n · Supabase</span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <span style={{ fontSize: '28px', fontWeight: 800, color: '#c084fc' }}>Vapi · Retell · 11Labs</span>
-              <span style={{ fontSize: '15px', color: '#94a3b8' }}>Production Voice Stack</span>
+              <span style={{ fontSize: '28px', fontWeight: 800, color: '#c084fc' }}>Omnichannel AI</span>
+              <span style={{ fontSize: '15px', color: '#94a3b8' }}>Retell · ElevenLabs · Twilio</span>
             </div>
           </div>
 
