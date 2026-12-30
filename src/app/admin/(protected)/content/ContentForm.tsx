@@ -375,17 +375,69 @@ export default function ContentForm({ initialContent }: ContentFormProps) {
               <span className="adm-hint">Above-the-fold headline, CTAs &amp; proof bar</span>
             </div>
 
-            <div className="space-y-1.5">
-              <label htmlFor="hero-badge" className="adm-label">
-                Badge Text
-              </label>
-              <input
-                id="hero-badge"
-                value={hero.badge}
-                onChange={(e) => setDraft({ ...draft, hero: { ...hero, badge: e.target.value } })}
-                className="adm-input"
-                placeholder={defaultHeroContent.badge}
-              />
+            <div className="rounded-xl border border-adm-border bg-adm-surface-2/40 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <label htmlFor="hero-show-badge" className="text-sm font-semibold text-adm-text cursor-pointer">
+                      Hero Badge Pill
+                    </label>
+                    <span
+                      className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                        hero.show_badge
+                          ? 'bg-adm-success-bg border-adm-success-border text-adm-success-text'
+                          : 'bg-adm-surface border-adm-border text-adm-muted'
+                      }`}
+                    >
+                      {hero.show_badge ? 'Visible' : 'Hidden'}
+                    </span>
+                  </div>
+                  <p className="adm-hint">
+                    Show or hide the status pill above the main hero headline.
+                  </p>
+                </div>
+                <button
+                  id="hero-show-badge"
+                  type="button"
+                  role="switch"
+                  aria-checked={Boolean(hero.show_badge)}
+                  onClick={() =>
+                    setDraft({
+                      ...draft,
+                      hero: { ...hero, show_badge: !hero.show_badge },
+                    })
+                  }
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
+                    hero.show_badge
+                      ? 'bg-adm-accent border-adm-accent'
+                      : 'bg-adm-surface border-adm-border'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
+                      hero.show_badge ? 'translate-x-5' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="hero-badge" className="adm-label">
+                  Badge Text
+                </label>
+                <input
+                  id="hero-badge"
+                  value={hero.badge}
+                  onChange={(e) => setDraft({ ...draft, hero: { ...hero, badge: e.target.value } })}
+                  className="adm-input"
+                  placeholder={defaultHeroContent.badge}
+                />
+                {!hero.show_badge && (
+                  <p className="adm-hint">
+                    Currently hidden on the homepage. Your text stays saved here—flip the switch above anytime to show it again.
+                  </p>
+                )}
+              </div>
             </div>
 
             <div className="space-y-1.5">

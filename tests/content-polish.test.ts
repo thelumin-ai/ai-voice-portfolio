@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   deduplicateRepeatedTitle,
   getFallbackBlogCover,
+  isLegacyVoiceOnlyProcessSteps,
   isPlaceholderGibberish,
   normalizeIndustryTag,
   normalizeIntegrationName,
@@ -116,4 +117,37 @@ test('deduplicateRepeatedTitle, summarizeCardDescription, tag/URL normalizers, a
     getFallbackBlogCover('algorithmic-advantage-ai-algorithm-real-estate-strategy').startsWith('https://images.unsplash.com/'),
     true
   )
+})
+
+test('isLegacyVoiceOnlyProcessSteps detects old voice-only seed steps while preserving custom steps', () => {
+  const legacySteps = [
+    {
+      title: 'Consultation & Strategy',
+      description: 'We analyze your current sales process, identify bottlenecks, and map out where AI voice agents will have the biggest ROI.',
+    },
+    {
+      title: 'Conversation Design',
+      description: 'Crafting the perfect script, objection handling protocols, and dynamic variable routing so the AI sounds human and persuasive.',
+    },
+    {
+      title: 'Voice Agent Development',
+      description: 'Building the core intelligence using LLMs, text-to-speech engines, and connecting it to our ultra-low latency WebRTC infrastructure.',
+    },
+    {
+      title: 'Testing & Optimization',
+      description: 'Rigorous stress testing with hundreds of simulated calls to ensure flawless performance and zero hallucinations.',
+    },
+    {
+      title: 'Deployment & Automation',
+      description: 'Connecting the agent to your CRM, calendar, and phone lines. The system goes live and starts handling calls automatically.',
+    },
+  ]
+  assert.equal(isLegacyVoiceOnlyProcessSteps(legacySteps), true)
+
+  const customSteps = [
+    { title: 'Discovery & Systems Audit', description: 'We map your CRM, ERP, and ops workflows.' },
+    { title: 'Architecture & Data Schema Design', description: 'Clean schemas and staging DBs.' },
+    { title: 'Core Engineering & Integrations', description: 'n8n, QuickBooks, Shopify, and AI layers.' },
+  ]
+  assert.equal(isLegacyVoiceOnlyProcessSteps(customSteps), false)
 })

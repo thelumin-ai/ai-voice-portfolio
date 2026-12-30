@@ -19,11 +19,14 @@ import {
 test('mergeHeroContent preserves legacy hero records without proof_metrics and accepts custom metrics', () => {
   const legacy = mergeHeroContent({ headline: 'Custom Headline' })
   assert.equal(legacy.headline, 'Custom Headline')
+  assert.equal(legacy.show_badge, false)
   assert.equal(legacy.proof_metrics.length, defaultHeroContent.proof_metrics.length)
 
   const custom = mergeHeroContent({
+    show_badge: true,
     proof_metrics: [{ icon: 'Zap', value: '99.9%', label: 'Uptime' }],
   })
+  assert.equal(custom.show_badge, true)
   assert.equal(custom.proof_metrics.length, 1)
   assert.equal(custom.proof_metrics[0].value, '99.9%')
 })

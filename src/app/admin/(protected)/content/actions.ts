@@ -46,6 +46,7 @@ const heroProofMetricSchema = z.object({
 
 const heroContentSchema = z.object({
   badge: z.string().trim().max(120),
+  show_badge: z.boolean().default(false),
   headline: z.string().trim().min(1, 'Headline is required').max(300),
   subtext: z.string().trim().max(1000),
   cta_primary: z.string().trim().max(80),

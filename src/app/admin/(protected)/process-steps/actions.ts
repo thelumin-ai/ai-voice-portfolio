@@ -11,6 +11,7 @@ import {
 } from '@/lib/server/adminMutations'
 import { CACHE_TAGS, invalidatePublicTags } from '@/lib/data/cacheTags'
 import { DEFAULT_PROCESS_STEPS_SEED } from '@/lib/content/defaults'
+import { isLegacyVoiceOnlyProcessStep } from '@/lib/content/polish'
 import { revalidatePath } from 'next/cache'
 
 export async function getProcessSteps() {
@@ -241,6 +242,52 @@ export async function seedDefaultProcessSteps() {
   revalidatePath('/admin/process-steps')
   revalidatePath('/')
   return { success: true, added: missingDefaults.length }
+}
+
+export async function upgradeLegacyProcessSteps() {
+  const auth = await requireAdmin()
+  if (auth.error || !auth.supabase) {
+    return { error: 'Unauthorized' }
+  }
+
+  const { data: existingRows, error: fetchError } = await auth.supabase
+    .from('process_steps')
+    .select('id, title, description, display_order')
+    .order('display_order', { ascending: true })
+
+  if (fetchError) {
+    return { error: 'Failed to read existing process steps' }
+  }
+
+  const legacyRows = (existingRows || []).filter((r) => isLegacyVoiceOnlyProcessStep(r))
+  if (legacyRows.length === 0) {
+    return { success: true, added: 0 }
+  }
+
+  let updated = 0
+  for (let i = 0; i < legacyRows.length && i < DEFAULT_PROCESS_STEPS_SEED.length; i++) {
+    const row = legacyRows[i]
+    const nextStep = DEFAULT_PROCESS_STEPS_SEED[i]
+    const { error } = await auth.supabase
+      .from('process_steps')
+      .update({
+        title: nextStep.title,
+        description: nextStep.description,
+        icon_url: nextStep.icon_url,
+        status: nextStep.status,
+      })
+      .eq('id', row.id)
+
+    if (!error) {
+      updated += 1
+    }
+  }
+
+  invalidatePublicTags(CACHE_TAGS.processSteps)
+  revalidatePath('/admin/process-steps')
+  revalidatePath('/admin/dashboard')
+  revalidatePath('/')
+  return { success: true, added: updated }
 }
 
 export async function setProcessStepStatus(

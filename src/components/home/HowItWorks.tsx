@@ -6,9 +6,10 @@ import {
     defaultSectionsContent,
     type SectionHeadingContent,
 } from "@/lib/content/defaults";
+import { isLegacyVoiceOnlyProcessSteps } from "@/lib/content/polish";
 import type { ProcessStepRecord } from "@/lib/types";
 
-const DEFAULT_ICONS = ["Database", "Layers", "ShieldCheck", "Bot", "Rocket"];
+const DEFAULT_ICONS = ["Database", "Layers", "Workflow", "ShieldCheck", "Rocket"];
 
 const defaultSteps: ProcessStepRecord[] = DEFAULT_PROCESS_STEPS_SEED.map((s) => ({
     title: s.title,
@@ -32,8 +33,11 @@ export default function HowItWorks({
     heading?: SectionHeadingContent;
 }) {
     const sectionHeading = { ...defaultSectionsContent.how_it_works, ...(heading || {}) };
-    const processSteps =
-        Array.isArray(initialSteps) && initialSteps.length > 0 ? initialSteps : defaultSteps;
+    const useUpdatedDefaults =
+        !Array.isArray(initialSteps) ||
+        initialSteps.length === 0 ||
+        isLegacyVoiceOnlyProcessSteps(initialSteps);
+    const processSteps = useUpdatedDefaults ? defaultSteps : initialSteps;
 
     return (
         <section

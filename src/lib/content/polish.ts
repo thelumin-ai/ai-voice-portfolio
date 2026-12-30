@@ -366,6 +366,42 @@ export function polishTestimonialContent(raw?: string | null): string {
   return (raw || '').replace(/\bun-qualified\b/gi, 'unqualified')
 }
 
+const LEGACY_VOICE_STEP_TITLES = new Set([
+  'consultation & strategy',
+  'conversation design',
+  'voice agent development',
+  'testing & optimization',
+  'deployment & automation',
+])
+
+/**
+ * Detects untouched legacy AI-voice-only process step seed rows so the public
+ * site and Admin cleanup can seamlessly upgrade them to the broader systems
+ * delivery process without ever touching genuine custom user-authored steps.
+ */
+export function isLegacyVoiceOnlyProcessStep(step: {
+  title?: string | null
+  description?: string | null
+}): boolean {
+  const title = (step.title || '').trim().toLowerCase()
+  const desc = (step.description || '').trim().toLowerCase()
+  if (!LEGACY_VOICE_STEP_TITLES.has(title)) return false
+  return (
+    desc.includes('ai voice agents') ||
+    desc.includes('text-to-speech') ||
+    desc.includes('simulated calls') ||
+    desc.includes('phone lines') ||
+    desc.includes('perfect script')
+  )
+}
+
+export function isLegacyVoiceOnlyProcessSteps(
+  steps?: Array<{ title?: string | null; description?: string | null }> | null
+): boolean {
+  if (!Array.isArray(steps) || steps.length === 0) return false
+  return steps.filter(isLegacyVoiceOnlyProcessStep).length >= 3
+}
+
 export function getFallbackPortfolioCover(industryTag?: string | null): string {
   const norm = normalizeIndustryTag(industryTag).toLowerCase()
   if (norm.includes('e-commerce') || norm.includes('ecommerce') || norm.includes('shopify')) {

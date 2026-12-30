@@ -6,6 +6,7 @@ export interface HeroProofMetric {
 
 export interface HeroContent {
   badge: string
+  show_badge: boolean
   headline: string
   subtext: string
   cta_primary: string
@@ -221,6 +222,7 @@ export const CONTENT_SETTING_KEYS = [
 
 export const defaultHeroContent: HeroContent = {
   badge: 'AI Systems Architect · RevOps & Automation Engineering',
+  show_badge: false,
   headline: 'End-to-End Revenue, CRM & AI Systems Built to Scale Operations',
   subtext:
     'I architect CRM pipelines, self-hosted automation infrastructure, ERP/accounting integrations, custom Shopify & web tools, and omnichannel AI agents that turn fragmented software into one reliable operating system.',
@@ -286,10 +288,10 @@ export const defaultSectionsContent: HomepageSectionsContent = {
       "Don't just take my word for it. Hear from operations and revenue teams that scaled with unified CRM, automation, and AI systems.",
   },
   how_it_works: {
-    title_prefix: 'Systems Over',
-    title_highlight: 'Point-to-Point Hacks',
+    title_prefix: 'How Our',
+    title_highlight: 'Process Works',
     subtitle:
-      'An engineering-first blueprint built on clean CRM schemas, staging databases, webhook HMAC security, and full self-hosted ownership.',
+      'A structured 5-step engineering process—from systems audit and schema design to integration, reliability testing, and full-ownership handoff.',
   },
   tech_stack: {
     title_prefix: 'Powered by a',
@@ -572,6 +574,7 @@ export function mergeHeroContent(raw?: unknown): HeroContent {
   return {
     ...defaultHeroContent,
     ...partial,
+    show_badge: typeof partial.show_badge === 'boolean' ? partial.show_badge : false,
     proof_metrics: metrics,
   }
 }
@@ -819,41 +822,41 @@ export const DEFAULT_TESTIMONIALS_SEED = [
 
 export const DEFAULT_PROCESS_STEPS_SEED = [
   {
-    title: 'Systems Audit & Data Schema Design',
+    title: 'Discovery & Systems Audit',
     description:
-      'We audit your CRM, ERP, storefront, and ops bottlenecks—then architect clean relational schemas and field mappings before building a single workflow.',
+      'We map your current CRM, accounting, storefront, and operational workflows to pinpoint manual bottlenecks, data silos, and the highest-ROI systems to build first.',
     icon_url: 'Database',
     status: 'published',
     display_order: 0,
   },
   {
-    title: 'Staging Databases & Modular APIs',
+    title: 'Architecture & Data Schema Design',
     description:
-      'Establishing Supabase or PostgreSQL staging layers and modular API contracts so vendor changes or traffic spikes never corrupt production records.',
+      'Before building a single automation, we design clean CRM data schemas, staging databases, and modular API contracts so your operations scale without fragile workarounds.',
     icon_url: 'Layers',
     status: 'published',
     display_order: 1,
   },
   {
-    title: 'Fault-Tolerant Pipelines & HMAC Security',
+    title: 'Core Engineering & Integrations',
     description:
-      'Engineering n8n/Make workflows, QuickBooks/Xero accounting syncs, and custom Shopify/Next.js apps with HMAC webhook validation and error-retry logic.',
-    icon_url: 'ShieldCheck',
+      'We engineer fault-tolerant n8n/Make pipelines, QuickBooks/Xero ERP syncs, custom Shopify or Next.js apps, and CRM-connected AI agents with HMAC security and retry logic.',
+    icon_url: 'Workflow',
     status: 'published',
     display_order: 2,
   },
   {
-    title: 'Omnichannel AI Execution Layer',
+    title: 'End-to-End QA & Reliability Testing',
     description:
-      'Integrating Retell AI, Vapi, ElevenLabs, Twilio, and WhatsApp directly on top of your CRM so every call or message triggers structured follow-up.',
-    icon_url: 'Bot',
+      'Every webhook, sync rule, edge case, and AI workflow is stress-tested in staging against realistic data payloads so nothing breaks silently once live.',
+    icon_url: 'ShieldCheck',
     status: 'published',
     display_order: 3,
   },
   {
-    title: 'Self-Hosted Rollout & Full Ownership',
+    title: 'Deployment, Handoff & Full Ownership',
     description:
-      'Deploying Docker/Dokploy stacks or cloud apps with alerting, runbooks, and full infrastructure ownership—never locked into fragile no-code templates.',
+      'We deploy to your cloud or self-hosted Docker stack with alerting, clear runbooks, and team walkthroughs—leaving you with 100% ownership of your systems and data.',
     icon_url: 'Rocket',
     status: 'published',
     display_order: 4,

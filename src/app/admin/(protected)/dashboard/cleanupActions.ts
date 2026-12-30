@@ -4,9 +4,12 @@ import { revalidatePath } from 'next/cache'
 import { requireAdmin } from '@/lib/auth/admin'
 import { CACHE_TAGS, invalidatePublicTags } from '@/lib/data/cacheTags'
 import { RICH_USE_CASES_BY_SLUG } from '@/lib/useCasesData'
+import { DEFAULT_PROCESS_STEPS_SEED } from '@/lib/content/defaults'
 import {
   deduplicateRepeatedTitle,
   getFallbackBlogCover,
+  isLegacyVoiceOnlyProcessStep,
+  isLegacyVoiceOnlyProcessSteps,
   isPlaceholderGibberish,
   normalizeIndustryTag,
   normalizeIntegrationName,
@@ -128,7 +131,7 @@ export async function detectMessyLiveContent(
   const issues: ContentHealthIssue[] = []
 
   try {
-    const [useCasesRes, portfolioRes, playgroundRes, blogsRes, testimonialsRes, settingsRes] =
+    const [useCasesRes, portfolioRes, playgroundRes, blogsRes, testimonialsRes, settingsRes, processStepsRes] =
       await Promise.all([
         supabase
           .from('use_cases')
@@ -145,6 +148,10 @@ export async function detectMessyLiveContent(
           .from('site_settings')
           .select('setting_key, setting_value')
           .in('setting_key', ['about_content', 'social_links']),
+        supabase
+          .from('process_steps')
+          .select('id, title, description, display_order')
+          .order('display_order', { ascending: true }),
       ])
 
     const messyUseCases = (useCasesRes.data || []).filter((r) =>
@@ -236,6 +243,14 @@ export async function detectMessyLiveContent(
         ]
           .filter(Boolean)
           .join(' • '),
+      })
+    }
+
+    if (isLegacyVoiceOnlyProcessSteps(processStepsRes.data || [])) {
+      issues.push({
+        id: 'process-steps',
+        area: 'Process Steps',
+        summary: 'Legacy AI-voice-only process steps can be upgraded to the 5-step systems delivery process',
       })
     }
   } catch (err) {
@@ -465,12 +480,40 @@ export async function polishAllMessyContent(): Promise<{
       }
     }
 
+    // 7. Upgrade legacy AI-voice-only process steps to the general 5-step systems process
+    const { data: processStepsRows } = await supabase
+      .from('process_steps')
+      .select('id, title, description, display_order')
+      .order('display_order', { ascending: true })
+
+    if (isLegacyVoiceOnlyProcessSteps(processStepsRows || [])) {
+      const legacyRows = (processStepsRows || []).filter((r) => isLegacyVoiceOnlyProcessStep(r))
+      for (let i = 0; i < legacyRows.length && i < DEFAULT_PROCESS_STEPS_SEED.length; i++) {
+        const row = legacyRows[i]
+        const nextStep = DEFAULT_PROCESS_STEPS_SEED[i]
+        const { error } = await supabase
+          .from('process_steps')
+          .update({
+            title: nextStep.title,
+            description: nextStep.description,
+            icon_url: nextStep.icon_url,
+            status: nextStep.status,
+          })
+          .eq('id', row.id)
+        if (!error) {
+          updatedCount += 1
+        }
+      }
+      details.push('Upgraded legacy voice-only process steps to the 5-step systems delivery workflow')
+    }
+
     invalidatePublicTags(
       CACHE_TAGS.useCases,
       CACHE_TAGS.portfolio,
       CACHE_TAGS.playground,
       CACHE_TAGS.blog,
       CACHE_TAGS.testimonials,
+      CACHE_TAGS.processSteps,
       CACHE_TAGS.content,
       CACHE_TAGS.siteSettings
     )
@@ -486,6 +529,7 @@ export async function polishAllMessyContent(): Promise<{
     revalidatePath('/admin/portfolio')
     revalidatePath('/admin/blog')
     revalidatePath('/admin/playground')
+    revalidatePath('/admin/process-steps')
 
     return { success: true, updatedCount, details }
   } catch (err) {

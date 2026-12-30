@@ -13,9 +13,10 @@ export default function Hero({
     consultationLink = "/#consultation",
     content,
 }: HeroProps) {
+    const showBadge = content?.show_badge === true;
     const hasCustomBadge = typeof content?.badge === "string";
     const rawBadge = hasCustomBadge ? content.badge : defaultHeroContent.badge;
-    const badge = rawBadge.replace(/\.{3,}$/, "").trim();
+    const badge = showBadge ? rawBadge.replace(/\.{3,}$/, "").trim() : "";
     const headline =
         content?.headline ||
         defaultHeroContent.headline;
