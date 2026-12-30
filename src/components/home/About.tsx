@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { SafeImage } from "@/components/SafeImage";
-import { CheckCircle2 } from "lucide-react";
+import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { defaultAboutContent, type AboutContent } from "@/lib/content/defaults";
 import { polishAboutSkill } from "@/lib/content/polish";
 import { isSafeHttpUrl, sanitizeHref } from "@/lib/url";
@@ -115,6 +115,14 @@ export default function About({
                                 className="inline-flex items-center justify-center rounded-lg bg-black dark:bg-white px-8 py-4 text-sm font-semibold text-white dark:text-black shadow-sm hover:bg-gray-800 dark:hover:bg-gray-200 transition-all"
                             >
                                 {ctaText}
+                            </Link>
+
+                            <Link
+                                href="/about"
+                                className="inline-flex items-center justify-center gap-2 rounded-lg border border-black/15 dark:border-white/20 bg-transparent px-7 py-4 text-sm font-semibold text-black dark:text-white hover:bg-black/5 dark:hover:bg-white/5 transition-all"
+                            >
+                                Full Story &amp; Stack
+                                <ArrowRight className="h-4 w-4" aria-hidden="true" />
                             </Link>
 
                             {safeLinkedinUrl && (

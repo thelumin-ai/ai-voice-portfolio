@@ -272,6 +272,7 @@ export async function updateSiteSettings(
   invalidatePublicTags(CACHE_TAGS.siteSettings, CACHE_TAGS.content)
   revalidatePath('/', 'layout')
   revalidatePath('/')
+  revalidatePath('/about')
   revalidatePath('/blog')
   revalidatePath('/portfolio')
   revalidatePath('/playground')

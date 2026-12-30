@@ -416,6 +416,7 @@ export async function updateHeroContent(content: HeroContent) {
 
 export async function updateAboutContent(content: AboutContent) {
   return saveContentKey('about_content', 'content.update_about', aboutContentSchema, content, [
+    '/about',
     '/privacy',
     '/terms',
   ])
@@ -462,6 +463,7 @@ export async function updateConsultationContent(content: ConsultationContent) {
 
 export async function updateChromeContent(content: ChromeContent) {
   return saveContentKey('chrome_content', 'content.update_chrome', chromeContentSchema, content, [
+    '/about',
     '/blog',
     '/portfolio',
     '/playground',

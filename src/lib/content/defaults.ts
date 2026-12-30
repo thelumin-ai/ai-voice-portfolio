@@ -470,6 +470,7 @@ export const defaultChromeContent: ChromeContent = {
   navbar_cta_label: 'Book a Systems Audit',
   nav_links: [
     { href: '/', label: 'Home' },
+    { href: '/about', label: 'About' },
     { href: '/playground', label: 'Playground' },
     { href: '/use-cases', label: 'Use Cases' },
     { href: '/portfolio', label: 'Portfolio' },
@@ -492,7 +493,7 @@ export const defaultChromeContent: ChromeContent = {
     { href: '/playground', label: 'Interactive Demos' },
     { href: '/use-cases', label: 'Use Cases' },
     { href: '/blog', label: 'Blog & Insights' },
-    { href: '/#about', label: 'About' },
+    { href: '/about', label: 'About' },
   ],
   footer_cta_heading: 'Start Here',
   footer_cta_subtext: 'Ready to unify your operations?',
