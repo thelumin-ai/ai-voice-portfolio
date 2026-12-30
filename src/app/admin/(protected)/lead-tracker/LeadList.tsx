@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useDeferredValue, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   ArrowRight,
@@ -156,6 +156,7 @@ export function LeadList({
 
   // Filters & Sorting
   const [searchQuery, setSearchQuery] = useState('')
+  const deferredSearchQuery = useDeferredValue(searchQuery)
   const [statusFilter, setStatusFilter] = useState<'all' | 'new' | 'contacted' | 'closed'>(
     initialStatusFilter
   )
@@ -350,7 +351,7 @@ export function LeadList({
   }
 
   const filteredLeads = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase()
+    const query = deferredSearchQuery.trim().toLowerCase()
     const list = leads.filter((lead) => {
       const normalizedStatus = (lead.status || 'new').toLowerCase()
       if (statusFilter !== 'all' && normalizedStatus !== statusFilter) return false
@@ -371,7 +372,7 @@ export function LeadList({
       )
     }
     return list
-  }, [leads, searchQuery, statusFilter, sourceFilter, sortBy])
+  }, [leads, deferredSearchQuery, statusFilter, sourceFilter, sortBy])
 
   if (leads.length === 0) {
     if (hasFetchError) {

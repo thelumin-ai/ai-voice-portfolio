@@ -146,7 +146,7 @@ export function ChromeTab({ value, onChange, onRequestReset }: ChromeTabProps) {
 
         <LinkListEditor
           title="Top Navigation Links"
-          hint="Use relative paths (/playground, /#solutions) or full https:// URLs."
+          hint="Use relative paths (/solutions, /about, /playground) or full https:// URLs."
           items={value.nav_links}
           minItems={1}
           onChange={(next) => onChange({ ...value, nav_links: next })}

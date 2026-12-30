@@ -6,8 +6,6 @@ import Image from 'next/image'
 import { useForm, useWatch, type FieldErrors } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
 import {
   Bold,
   Bot,
@@ -31,7 +29,6 @@ import {
 import { blogPostSchema, BlogPostFormValues } from '@/lib/validations/blog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { AdminCoverStylePicker } from '@/components/admin/AdminCoverStylePicker'
 import { AdminImageUpload } from '@/components/admin/AdminImageUpload'
 import { AdminConfirmDialog } from '@/components/admin/AdminStates'
 import { AdminStickyFormBar } from '@/components/admin/AdminStickyFormBar'
@@ -59,6 +56,32 @@ const BlogAiStudio = dynamic(
         <Loader2 className="w-4 h-4 animate-spin text-adm-accent" />
         Loading AI Editorial Studio...
       </div>
+    ),
+  }
+)
+
+const BlogMarkdownPreview = dynamic(
+  () => import('./BlogMarkdownPreview').then((m) => m.BlogMarkdownPreview),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex items-center gap-2 text-xs text-adm-muted py-4">
+        <Loader2 className="w-3.5 h-3.5 animate-spin text-adm-accent" />
+        Loading Markdown preview...
+      </div>
+    ),
+  }
+)
+
+const AdminCoverStylePicker = dynamic(
+  () =>
+    import('@/components/admin/AdminCoverStylePicker').then(
+      (m) => m.AdminCoverStylePicker
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-24 rounded-lg border border-adm-border bg-adm-surface-2/40 animate-pulse" />
     ),
   }
 )
@@ -728,11 +751,10 @@ export function BlogForm({ initialData }: BlogFormProps) {
                       preferences.mode === 'dark' ? 'prose-invert' : ''
                     }`}
                   >
-                    {contentVal.trim() ? (
-                      <ReactMarkdown remarkPlugins={[remarkGfm]}>{contentVal}</ReactMarkdown>
-                    ) : (
-                      <p className="text-adm-muted italic">Live Markdown preview appears here...</p>
-                    )}
+                    <BlogMarkdownPreview
+                      content={contentVal}
+                      emptyMessage="Live Markdown preview appears here..."
+                    />
                   </div>
                 </div>
               ) : (
@@ -741,13 +763,10 @@ export function BlogForm({ initialData }: BlogFormProps) {
                     preferences.mode === 'dark' ? 'prose-invert' : ''
                   }`}
                 >
-                  {contentVal.trim() ? (
-                    <ReactMarkdown remarkPlugins={[remarkGfm]}>{contentVal}</ReactMarkdown>
-                  ) : (
-                    <p className="text-adm-muted italic">
-                      Nothing to preview yet. Switch to Write or generate a draft with AI Writer.
-                    </p>
-                  )}
+                  <BlogMarkdownPreview
+                    content={contentVal}
+                    emptyMessage="Nothing to preview yet. Switch to Write or generate a draft with AI Writer."
+                  />
                 </div>
               )}
             </div>

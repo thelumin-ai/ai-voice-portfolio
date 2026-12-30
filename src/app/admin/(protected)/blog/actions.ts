@@ -326,7 +326,7 @@ export async function duplicateBlogPost(id: string) {
         excerpt: src.excerpt || '',
         content: src.content || '',
         cover_image_url: src.cover_image_url || '',
-        author: src.author || 'Admin',
+        author: src.author || 'Abimbola Akinsanmi',
         status: 'draft',
         published_at: null,
       },

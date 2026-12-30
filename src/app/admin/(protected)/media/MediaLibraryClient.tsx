@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useDeferredValue, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   Check,
@@ -46,6 +46,7 @@ export function MediaLibraryClient({ initialAssets }: { initialAssets: MediaAsse
   const toast = useAdminToast()
   const [assets, setAssets] = useState(initialAssets)
   const [search, setSearch] = useState('')
+  const deferredSearch = useDeferredValue(search)
   const [folderFilter, setFolderFilter] = useState('all')
   const [onlyUnused, setOnlyUnused] = useState(false)
   const [copiedPath, setCopiedPath] = useState<string | null>(null)
@@ -59,7 +60,7 @@ export function MediaLibraryClient({ initialAssets }: { initialAssets: MediaAsse
   }, [assets])
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase()
+    const q = deferredSearch.trim().toLowerCase()
     return assets.filter((asset) => {
       if (folderFilter !== 'all' && asset.folder !== folderFilter) return false
       if (onlyUnused && asset.inUse) return false
@@ -70,7 +71,7 @@ export function MediaLibraryClient({ initialAssets }: { initialAssets: MediaAsse
         asset.usedBy.some((u) => u.toLowerCase().includes(q))
       )
     })
-  }, [assets, search, folderFilter, onlyUnused])
+  }, [assets, deferredSearch, folderFilter, onlyUnused])
 
   const totalBytes = assets.reduce((sum, a) => sum + (a.size || 0), 0)
   const unusedCount = assets.filter((a) => !a.inUse).length

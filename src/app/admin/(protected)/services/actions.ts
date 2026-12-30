@@ -109,6 +109,7 @@ export async function createService(data: ServiceFormValues) {
   invalidatePublicTags(CACHE_TAGS.services)
   revalidatePath('/admin/services')
   revalidatePath('/')
+  revalidatePath('/solutions')
   return { success: true }
 }
 
@@ -168,6 +169,7 @@ export async function updateService(id: string, data: ServiceFormValues) {
   invalidatePublicTags(CACHE_TAGS.services)
   revalidatePath('/admin/services')
   revalidatePath('/')
+  revalidatePath('/solutions')
   return { success: true }
 }
 
@@ -195,6 +197,7 @@ export async function deleteService(id: string) {
   invalidatePublicTags(CACHE_TAGS.services)
   revalidatePath('/admin/services')
   revalidatePath('/')
+  revalidatePath('/solutions')
   return { success: true }
 }
 
@@ -202,7 +205,7 @@ export async function updateServiceOrder(items: { id: string; display_order: num
   return reorderAdminTableItems({
     table: 'services',
     items,
-    revalidatePaths: ['/admin/services', '/'],
+    revalidatePaths: ['/admin/services', '/', '/solutions'],
     tags: [CACHE_TAGS.services],
   })
 }
@@ -260,6 +263,7 @@ export async function seedDefaultServices() {
   invalidatePublicTags(CACHE_TAGS.services)
   revalidatePath('/admin/services')
   revalidatePath('/')
+  revalidatePath('/solutions')
   return { success: true, added: missingDefaults.length }
 }
 
@@ -268,7 +272,7 @@ export async function setServiceStatus(id: string, status: 'published' | 'draft'
     table: 'services',
     id,
     status,
-    revalidatePaths: ['/admin/services', '/'],
+    revalidatePaths: ['/admin/services', '/', '/solutions'],
     tags: [CACHE_TAGS.services],
   })
 }
@@ -310,5 +314,6 @@ export async function duplicateService(id: string) {
   invalidatePublicTags(CACHE_TAGS.services)
   revalidatePath('/admin/services')
   revalidatePath('/')
+  revalidatePath('/solutions')
   return { success: true, data: created }
 }

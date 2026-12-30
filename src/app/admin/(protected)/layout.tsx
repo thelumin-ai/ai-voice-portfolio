@@ -1,7 +1,5 @@
-import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
-import { hasAdminJwtRole, isAdminUser } from '@/lib/auth/admin'
-import { createServerSupabaseAdminClient } from '@/lib/server/secrets'
+import { getAdminNewLeadsCount, requireAdmin } from '@/lib/auth/admin'
 import { getPublicSiteSettings } from '@/lib/data/public'
 import type { AdminBranding } from '@/lib/types'
 import { AdminShell } from './AdminShell'
@@ -13,19 +11,13 @@ export default async function AdminLayout({
 }: {
   children: React.ReactNode
 }) {
-  const supabase = await createClient()
+  const auth = await requireAdmin()
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  if (!isAdminUser(user)) {
+  if (auth.error || !auth.user) {
     redirect('/admin/login')
   }
 
-  const hasJwtAdminRole = hasAdminJwtRole(user)
   const hasServiceRole = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim())
-  const adminDb = hasServiceRole ? createServerSupabaseAdminClient() : supabase
 
   let branding: AdminBranding = {
     brandName: 'Admin Panel',
@@ -38,10 +30,7 @@ export default async function AdminLayout({
   try {
     const [{ data: settings }, leadsCountRes] = await Promise.all([
       getPublicSiteSettings(),
-      adminDb
-        .from('leads')
-        .select('id', { count: 'exact', head: true })
-        .eq('status', 'new'),
+      getAdminNewLeadsCount(),
     ])
     if (settings) {
       branding = {
@@ -50,7 +39,7 @@ export default async function AdminLayout({
         logoUrl: settings.admin_logo_url?.trim() || '',
       }
     }
-    if (typeof leadsCountRes.count === 'number') {
+    if (!leadsCountRes.error) {
       newLeadsCount = leadsCountRes.count
     }
   } catch {
@@ -59,10 +48,10 @@ export default async function AdminLayout({
 
   return (
     <AdminShell
-      userEmail={user?.email || ''}
+      userEmail={auth.user.email || ''}
       branding={branding}
       newLeadsCount={newLeadsCount}
-      missingJwtAdminRole={!hasJwtAdminRole}
+      missingJwtAdminRole={!auth.hasJwtAdminRole}
       hasServiceRole={hasServiceRole}
     >
       {children}

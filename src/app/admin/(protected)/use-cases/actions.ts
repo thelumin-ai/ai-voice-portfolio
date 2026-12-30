@@ -117,13 +117,30 @@ export async function getUseCases() {
     return { error: 'Unauthorized' }
   }
 
-  const { data, error } = await auth.supabase
+  // Lightweight list query — omits large `extended_content` JSONB blob until editing a single row
+  const firstRes = await auth.supabase
     .from('use_cases')
-    .select('*')
+    .select(
+      'id, industry_slug, name, headline, subhead, problem, features, flow, results, cover_image_url, icon_name, voice_agent_url, status, display_order'
+    )
     .order('display_order', { ascending: true })
 
-  if (error) return { error: 'Failed to fetch use cases' }
-  return { data }
+  let rows: Array<Record<string, unknown>> | null = firstRes.data as Array<Record<string, unknown>> | null
+  let fetchError = firstRes.error
+
+  if (fetchError && isMissingColumnError(fetchError.message, 'voice_agent_url')) {
+    const fallbackRes = await auth.supabase
+      .from('use_cases')
+      .select(
+        'id, industry_slug, name, headline, subhead, problem, features, flow, results, cover_image_url, icon_name, status, display_order'
+      )
+      .order('display_order', { ascending: true })
+    rows = fallbackRes.data as Array<Record<string, unknown>> | null
+    fetchError = fallbackRes.error
+  }
+
+  if (fetchError) return { error: 'Failed to fetch use cases' }
+  return { data: (rows || []) as unknown as Array<UseCaseRecord & { id: string }> }
 }
 
 export async function getUseCase(id: string) {

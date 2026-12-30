@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useMemo, useState, useTransition } from 'react'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
@@ -55,22 +56,60 @@ import {
   updateSectionsContent,
   updateSubPagesContent,
 } from './actions'
-import { SectionsTab } from './tabs/SectionsTab'
-import { EstimatorTab } from './tabs/EstimatorTab'
-import { RoiTab } from './tabs/RoiTab'
-import { FaqTab } from './tabs/FaqTab'
-import { ConsultationTab } from './tabs/ConsultationTab'
-import { ChromeTab } from './tabs/ChromeTab'
-import { PagesTab } from './tabs/PagesTab'
-import { LegalTab } from './tabs/LegalTab'
+function TabLoadingSkeleton() {
+  return (
+    <div className="adm-surface adm-card-pad space-y-4 animate-pulse" aria-busy="true">
+      <div className="h-5 w-48 rounded bg-adm-surface-2" />
+      <div className="h-4 w-72 max-w-full rounded bg-adm-surface-2/70" />
+      <div className="space-y-3 pt-2">
+        <div className="h-11 rounded-lg bg-adm-surface-2/60" />
+        <div className="h-24 rounded-lg bg-adm-surface-2/60" />
+        <div className="h-11 rounded-lg bg-adm-surface-2/60" />
+      </div>
+    </div>
+  )
+}
+
+const SectionsTab = dynamic(
+  () => import('./tabs/SectionsTab').then((m) => m.SectionsTab),
+  { loading: TabLoadingSkeleton }
+)
+const EstimatorTab = dynamic(
+  () => import('./tabs/EstimatorTab').then((m) => m.EstimatorTab),
+  { loading: TabLoadingSkeleton }
+)
+const RoiTab = dynamic(
+  () => import('./tabs/RoiTab').then((m) => m.RoiTab),
+  { loading: TabLoadingSkeleton }
+)
+const FaqTab = dynamic(
+  () => import('./tabs/FaqTab').then((m) => m.FaqTab),
+  { loading: TabLoadingSkeleton }
+)
+const ConsultationTab = dynamic(
+  () => import('./tabs/ConsultationTab').then((m) => m.ConsultationTab),
+  { loading: TabLoadingSkeleton }
+)
+const ChromeTab = dynamic(
+  () => import('./tabs/ChromeTab').then((m) => m.ChromeTab),
+  { loading: TabLoadingSkeleton }
+)
+const PagesTab = dynamic(
+  () => import('./tabs/PagesTab').then((m) => m.PagesTab),
+  { loading: TabLoadingSkeleton }
+)
+const LegalTab = dynamic(
+  () => import('./tabs/LegalTab').then((m) => m.LegalTab),
+  { loading: TabLoadingSkeleton }
+)
 
 const tabs = [
   { id: 'hero', label: 'Hero & Metrics', hint: 'Headline, CTAs & proof bar', liveHref: '/', icon: Type },
   { id: 'problem', label: 'Problem', hint: 'Pain point & value prop', liveHref: '/', icon: AlertTriangle },
-  { id: 'sections', label: 'Section Headings', hint: '7 list section headers', liveHref: '/#solutions', icon: Heading },
+  { id: 'sections', label: 'Section Headings', hint: '7 list section headers', liveHref: '/solutions', icon: Heading },
   { id: 'estimator', label: 'Estimator', hint: 'Quote steps & prices', liveHref: '/#estimator', icon: DollarSign },
   { id: 'roi', label: 'ROI Calculator', hint: 'Sliders & cost model', liveHref: '/#roi-calculator', icon: Calculator },
-  { id: 'about', label: 'About', hint: 'Profile, bio & skills', liveHref: '/#about', icon: User },
+  { id: 'about', label: 'About', hint: 'Profile, bio & skills', liveHref: '/about', icon: User },
   { id: 'faq', label: 'FAQ', hint: 'Q&A + Google schema', liveHref: '/#faq', icon: HelpCircle },
   { id: 'consultation', label: 'Consultation', hint: 'Bottom form & CTA copy', liveHref: '/#consultation', icon: Calendar },
   { id: 'chrome', label: 'Nav, Footer & Chat', hint: 'Global site chrome', liveHref: '/', icon: LayoutTemplate },
@@ -95,21 +134,93 @@ export default function ContentForm({ initialContent }: ContentFormProps) {
   const [saved, setSaved] = useState<SiteContentBundle>(initialContent)
   const [newSkill, setNewSkill] = useState('')
 
+  // Memoize per-section dirty state independently with referential short-circuiting so
+  // typing in one tab never re-serializes unrelated tabs (such as 100KB legal docs).
+  const isHeroDirty = useMemo(
+    () => draft.hero !== saved.hero && JSON.stringify(draft.hero) !== JSON.stringify(saved.hero),
+    [draft.hero, saved.hero]
+  )
+  const isProblemDirty = useMemo(
+    () =>
+      draft.problem !== saved.problem &&
+      JSON.stringify(draft.problem) !== JSON.stringify(saved.problem),
+    [draft.problem, saved.problem]
+  )
+  const isSectionsDirty = useMemo(
+    () =>
+      draft.sections !== saved.sections &&
+      JSON.stringify(draft.sections) !== JSON.stringify(saved.sections),
+    [draft.sections, saved.sections]
+  )
+  const isEstimatorDirty = useMemo(
+    () =>
+      draft.estimator !== saved.estimator &&
+      JSON.stringify(draft.estimator) !== JSON.stringify(saved.estimator),
+    [draft.estimator, saved.estimator]
+  )
+  const isRoiDirty = useMemo(
+    () => draft.roi !== saved.roi && JSON.stringify(draft.roi) !== JSON.stringify(saved.roi),
+    [draft.roi, saved.roi]
+  )
+  const isAboutDirty = useMemo(
+    () =>
+      draft.about !== saved.about && JSON.stringify(draft.about) !== JSON.stringify(saved.about),
+    [draft.about, saved.about]
+  )
+  const isFaqDirty = useMemo(
+    () => draft.faq !== saved.faq && JSON.stringify(draft.faq) !== JSON.stringify(saved.faq),
+    [draft.faq, saved.faq]
+  )
+  const isConsultationDirty = useMemo(
+    () =>
+      draft.consultation !== saved.consultation &&
+      JSON.stringify(draft.consultation) !== JSON.stringify(saved.consultation),
+    [draft.consultation, saved.consultation]
+  )
+  const isChromeDirty = useMemo(
+    () =>
+      draft.chrome !== saved.chrome &&
+      JSON.stringify(draft.chrome) !== JSON.stringify(saved.chrome),
+    [draft.chrome, saved.chrome]
+  )
+  const isPagesDirty = useMemo(
+    () =>
+      draft.pages !== saved.pages && JSON.stringify(draft.pages) !== JSON.stringify(saved.pages),
+    [draft.pages, saved.pages]
+  )
+  const isLegalDirty = useMemo(
+    () =>
+      draft.legal !== saved.legal && JSON.stringify(draft.legal) !== JSON.stringify(saved.legal),
+    [draft.legal, saved.legal]
+  )
+
   const dirtyMap: Record<TabId, boolean> = useMemo(
     () => ({
-      hero: JSON.stringify(draft.hero) !== JSON.stringify(saved.hero),
-      problem: JSON.stringify(draft.problem) !== JSON.stringify(saved.problem),
-      sections: JSON.stringify(draft.sections) !== JSON.stringify(saved.sections),
-      estimator: JSON.stringify(draft.estimator) !== JSON.stringify(saved.estimator),
-      roi: JSON.stringify(draft.roi) !== JSON.stringify(saved.roi),
-      about: JSON.stringify(draft.about) !== JSON.stringify(saved.about),
-      faq: JSON.stringify(draft.faq) !== JSON.stringify(saved.faq),
-      consultation: JSON.stringify(draft.consultation) !== JSON.stringify(saved.consultation),
-      chrome: JSON.stringify(draft.chrome) !== JSON.stringify(saved.chrome),
-      pages: JSON.stringify(draft.pages) !== JSON.stringify(saved.pages),
-      legal: JSON.stringify(draft.legal) !== JSON.stringify(saved.legal),
+      hero: isHeroDirty,
+      problem: isProblemDirty,
+      sections: isSectionsDirty,
+      estimator: isEstimatorDirty,
+      roi: isRoiDirty,
+      about: isAboutDirty,
+      faq: isFaqDirty,
+      consultation: isConsultationDirty,
+      chrome: isChromeDirty,
+      pages: isPagesDirty,
+      legal: isLegalDirty,
     }),
-    [draft, saved]
+    [
+      isHeroDirty,
+      isProblemDirty,
+      isSectionsDirty,
+      isEstimatorDirty,
+      isRoiDirty,
+      isAboutDirty,
+      isFaqDirty,
+      isConsultationDirty,
+      isChromeDirty,
+      isPagesDirty,
+      isLegalDirty,
+    ]
   )
 
   const saveSingleSection = useCallback(
@@ -483,7 +594,9 @@ export default function ContentForm({ initialContent }: ContentFormProps) {
                   className="adm-input"
                   placeholder={defaultHeroContent.cta_primary}
                 />
-                <p className="adm-hint">Links to /playground</p>
+                <p className="adm-hint">
+                  Routes to your active booking link when the label mentions book/audit/call, otherwise /playground.
+                </p>
               </div>
               <div className="space-y-1.5">
                 <label htmlFor="hero-cta-secondary" className="adm-label">
@@ -498,7 +611,9 @@ export default function ContentForm({ initialContent }: ContentFormProps) {
                   className="adm-input"
                   placeholder={defaultHeroContent.cta_secondary}
                 />
-                <p className="adm-hint">Links to your active consultation provider</p>
+                <p className="adm-hint">
+                  Routes to /playground when primary CTA is booking, otherwise your consultation link.
+                </p>
               </div>
             </div>
 

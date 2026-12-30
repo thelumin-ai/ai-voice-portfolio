@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useDeferredValue, useRef, useState } from 'react'
 import {
   DndContext,
   closestCenter,
@@ -45,6 +45,7 @@ import { SortableItem, PortfolioItem } from './SortableItem'
 import {
   deletePortfolioProject,
   duplicatePortfolioProject,
+  getPortfolioProject,
   reorderPortfolioProjects,
   setPortfolioProjectStatus,
 } from './actions'
@@ -61,14 +62,55 @@ export function SortableList({
   const [prevInitial, setPrevInitial] = useState<PortfolioItem[]>(initialItems)
   const [isUpdating, setIsUpdating] = useState(false)
   const [previewItem, setPreviewItem] = useState<PortfolioItem | null>(null)
+  const [isLoadingPreviewBody, setIsLoadingPreviewBody] = useState(false)
+  const previewBodyCacheRef = useRef<Map<string, string>>(new Map())
+  const activePreviewIdRef = useRef<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<PortfolioItem | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null)
   const [viewMode, setViewMode] = useState<'visual' | 'list'>('visual')
   const [searchQuery, setSearchQuery] = useState('')
+  const deferredSearchQuery = useDeferredValue(searchQuery)
   const [statusFilter, setStatusFilter] = useState<StatusFilterValue>('all')
   const toast = useAdminToast()
   const preferences = useAdminPreferencesSnapshot()
+
+  const handleOpenPreview = async (item: PortfolioItem) => {
+    activePreviewIdRef.current = item.id
+    if (typeof item.case_study_body === 'string') {
+      setIsLoadingPreviewBody(false)
+      setPreviewItem(item)
+      return
+    }
+    const cached = previewBodyCacheRef.current.get(item.id)
+    if (cached !== undefined) {
+      setIsLoadingPreviewBody(false)
+      setPreviewItem({ ...item, case_study_body: cached })
+      return
+    }
+    setPreviewItem(item)
+    setIsLoadingPreviewBody(true)
+    try {
+      const full = await getPortfolioProject(item.id)
+      const body = full?.case_study_body || ''
+      previewBodyCacheRef.current.set(item.id, body)
+      if (activePreviewIdRef.current === item.id) {
+        setPreviewItem((curr) =>
+          curr && curr.id === item.id ? { ...curr, case_study_body: body } : curr
+        )
+      }
+    } finally {
+      if (activePreviewIdRef.current === item.id) {
+        setIsLoadingPreviewBody(false)
+      }
+    }
+  }
+
+  const handleClosePreview = () => {
+    activePreviewIdRef.current = null
+    setIsLoadingPreviewBody(false)
+    setPreviewItem(null)
+  }
 
   if (prevInitial !== initialItems) {
     setPrevInitial(initialItems)
@@ -82,7 +124,7 @@ export function SortableList({
     })
   )
 
-  const normalizedQuery = searchQuery.trim().toLowerCase()
+  const normalizedQuery = deferredSearchQuery.trim().toLowerCase()
   const isFiltered = normalizedQuery.length > 0 || statusFilter !== 'all'
   const filteredItems = items.filter((item) => {
     const normalizedStatus = (item.status || 'draft').toLowerCase()
@@ -339,7 +381,7 @@ export function SortableList({
                     />
                     <button
                       type="button"
-                      onClick={() => setPreviewItem(item)}
+                      onClick={() => handleOpenPreview(item)}
                       className="inline-flex items-center gap-1 rounded-full bg-black/70 backdrop-blur-md border border-white/20 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-black/90 transition-colors"
                     >
                       <Eye className="w-3 h-3" />
@@ -435,7 +477,7 @@ export function SortableList({
                   id={item.id}
                   item={item}
                   reorderDisabled={isFiltered}
-                  onPreview={(itemToPreview) => setPreviewItem(itemToPreview)}
+                  onPreview={handleOpenPreview}
                 />
               ))}
             </SortableContext>
@@ -447,7 +489,7 @@ export function SortableList({
       <Dialog
         open={Boolean(previewItem)}
         onOpenChange={(nextOpen) => {
-          if (!nextOpen) setPreviewItem(null)
+          if (!nextOpen) handleClosePreview()
         }}
       >
         {previewItem && (
@@ -472,7 +514,7 @@ export function SortableList({
               </div>
               <button
                 type="button"
-                onClick={() => setPreviewItem(null)}
+                onClick={handleClosePreview}
                 className="p-1.5 rounded-lg text-adm-muted hover:text-adm-text hover:bg-adm-surface-2 transition-colors shrink-0"
                 aria-label="Close preview"
               >
@@ -543,20 +585,35 @@ export function SortableList({
                 </div>
               </div>
 
-              {previewItem.case_study_body && previewItem.case_study_body.trim() && (
+              {isLoadingPreviewBody ? (
                 <div className="space-y-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-adm-muted">
-                    Case Study Body
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-adm-muted flex items-center gap-1.5">
+                    <Loader2 className="w-3 h-3 animate-spin text-adm-accent" />
+                    Loading Case Study Body...
                   </h3>
-                  <div
-                    className={`p-4 rounded-xl bg-adm-surface-2/60 border border-adm-border prose prose-sm max-w-none text-adm-text ${
-                      preferences.mode === 'dark' ? 'prose-invert' : ''
-                    }`}
-                    dangerouslySetInnerHTML={{
-                      __html: sanitizeRichHtml(previewItem.case_study_body),
-                    }}
-                  />
+                  <div className="p-4 rounded-xl bg-adm-surface-2/60 border border-adm-border space-y-2 animate-pulse">
+                    <div className="h-3.5 w-3/4 rounded bg-adm-surface-2" />
+                    <div className="h-3.5 w-full rounded bg-adm-surface-2" />
+                    <div className="h-3.5 w-2/3 rounded bg-adm-surface-2" />
+                  </div>
                 </div>
+              ) : (
+                previewItem.case_study_body &&
+                previewItem.case_study_body.trim() && (
+                  <div className="space-y-2">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-adm-muted">
+                      Case Study Body
+                    </h3>
+                    <div
+                      className={`p-4 rounded-xl bg-adm-surface-2/60 border border-adm-border prose prose-sm max-w-none text-adm-text ${
+                        preferences.mode === 'dark' ? 'prose-invert' : ''
+                      }`}
+                      dangerouslySetInnerHTML={{
+                        __html: sanitizeRichHtml(previewItem.case_study_body),
+                      }}
+                    />
+                  </div>
+                )
               )}
 
               {previewItem.metrics &&
@@ -611,7 +668,7 @@ export function SortableList({
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => setPreviewItem(null)}
+                onClick={handleClosePreview}
               >
                 Close Preview
               </Button>

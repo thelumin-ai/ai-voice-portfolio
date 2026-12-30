@@ -273,6 +273,7 @@ export async function updateSiteSettings(
   revalidatePath('/', 'layout')
   revalidatePath('/')
   revalidatePath('/about')
+  revalidatePath('/solutions')
   revalidatePath('/blog')
   revalidatePath('/portfolio')
   revalidatePath('/playground')

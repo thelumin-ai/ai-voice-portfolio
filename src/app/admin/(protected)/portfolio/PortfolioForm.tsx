@@ -10,7 +10,6 @@ import { Bot, ExternalLink, Loader2, Plus, Sparkles, Star, Trash2, UploadCloud, 
 import { portfolioSchema, PortfolioFormValues } from '@/lib/validations/portfolio'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { AdminCoverStylePicker } from '@/components/admin/AdminCoverStylePicker'
 import { AdminImageUpload } from '@/components/admin/AdminImageUpload'
 import { AdminStickyFormBar } from '@/components/admin/AdminStickyFormBar'
 import { useAdminToast } from '@/components/admin/AdminToast'
@@ -32,6 +31,19 @@ const TipTapEditor = dynamic(
     ssr: false,
     loading: () => (
       <div className="min-h-[240px] border border-adm-border rounded-xl bg-adm-surface-2/40 animate-pulse" />
+    ),
+  }
+)
+
+const AdminCoverStylePicker = dynamic(
+  () =>
+    import('@/components/admin/AdminCoverStylePicker').then(
+      (mod) => mod.AdminCoverStylePicker
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-24 rounded-lg border border-adm-border bg-adm-surface-2/40 animate-pulse" />
     ),
   }
 )

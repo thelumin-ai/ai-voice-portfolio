@@ -431,7 +431,8 @@ export async function updateSectionsContent(content: HomepageSectionsContent) {
     'sections_content',
     'content.update_sections',
     sectionsContentSchema,
-    content
+    content,
+    ['/solutions']
   )
 }
 
@@ -464,6 +465,7 @@ export async function updateConsultationContent(content: ConsultationContent) {
 export async function updateChromeContent(content: ChromeContent) {
   return saveContentKey('chrome_content', 'content.update_chrome', chromeContentSchema, content, [
     '/about',
+    '/solutions',
     '/blog',
     '/portfolio',
     '/playground',

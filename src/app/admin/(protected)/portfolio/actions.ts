@@ -71,18 +71,36 @@ export async function getAdminPortfolioProjects(): Promise<{
     return { data: [], error: 'Unauthorized' }
   }
 
-  const { data, error } = await auth.supabase
+  // Lightweight list query: omits `case_study_body` rich HTML and write-only `api_key`.
+  // Full case study HTML is loaded lazily when previewing or editing a single project.
+  const firstRes = await auth.supabase
     .from('portfolio_projects')
-    .select('*')
+    .select(
+      'id, slug, title, industry_tag, short_description, metrics, integrations, media_files, project_type, media_url, cover_image_url, voice_platform, status, is_featured, display_order, created_at'
+    )
     .order('display_order', { ascending: true })
 
-  if (error) {
-    console.error('Error fetching portfolio projects:', error)
+  let rows: Array<Record<string, unknown>> | null = firstRes.data as Array<Record<string, unknown>> | null
+  let fetchError = firstRes.error
+
+  if (fetchError && /column .*slug.* does not exist/i.test(fetchError.message || '')) {
+    const fallbackRes = await auth.supabase
+      .from('portfolio_projects')
+      .select(
+        'id, title, industry_tag, short_description, metrics, integrations, media_files, project_type, media_url, cover_image_url, voice_platform, status, is_featured, display_order, created_at'
+      )
+      .order('display_order', { ascending: true })
+    rows = fallbackRes.data as Array<Record<string, unknown>> | null
+    fetchError = fallbackRes.error
+  }
+
+  if (fetchError) {
+    console.error('Error fetching portfolio projects:', fetchError)
     return { data: [], error: 'Failed to fetch portfolio projects' }
   }
 
   return {
-    data: ((data || []) as Array<Record<string, unknown>>).map(redactAdminPortfolioRow),
+    data: (rows || []).map(redactAdminPortfolioRow),
   }
 }
 

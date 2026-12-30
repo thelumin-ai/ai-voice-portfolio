@@ -58,3 +58,25 @@ export const requireAdmin = cache(async () => {
     error: null,
   }
 })
+
+/**
+ * Per-request cached unread-leads counter shared between AdminLayout (sidebar badge)
+ * and DashboardPage so both don't hit the `leads` table twice in the same render.
+ */
+export const getAdminNewLeadsCount = cache(async (): Promise<{ count: number; error: string | null }> => {
+  const auth = await requireAdmin()
+  if (auth.error || !auth.supabase) {
+    return { count: 0, error: auth.error || 'Unauthorized' }
+  }
+
+  const { count, error } = await auth.supabase
+    .from('leads')
+    .select('id', { count: 'exact', head: true })
+    .eq('status', 'new')
+
+  if (error) {
+    return { count: 0, error: error.message }
+  }
+
+  return { count: count ?? 0, error: null }
+})

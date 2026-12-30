@@ -167,6 +167,51 @@ export async function listMediaFiles(): Promise<{
       })
     }
 
+    // Index storage bucket paths referenced across every DB corpus in O(total text length)
+    // instead of scanning every long blog/portfolio blob once per storage file.
+    const bucketPathIndex = new Map<string, Set<string>>()
+    const nonBucketReferences: Array<{ label: string; corpus: string }> = []
+    const bucketUrlPattern = new RegExp(`/${BUCKET}/([^\\s"'<>\\\\)?#]+)`, 'g')
+
+    const indexPath = (rawPath: string, label: string) => {
+      const clean = rawPath.replace(/^\/+/, '')
+      if (!clean) return
+      let set = bucketPathIndex.get(clean)
+      if (!set) {
+        set = new Set()
+        bucketPathIndex.set(clean, set)
+      }
+      set.add(label)
+      try {
+        const decoded = decodeURIComponent(clean)
+        if (decoded !== clean) {
+          let decodedSet = bucketPathIndex.get(decoded)
+          if (!decodedSet) {
+            decodedSet = new Set()
+            bucketPathIndex.set(decoded, decodedSet)
+          }
+          decodedSet.add(label)
+        }
+      } catch {
+        // ignore malformed percent encoding
+      }
+    }
+
+    for (const ref of references) {
+      if (!ref.corpus) continue
+      let matchedBucketUrl = false
+      bucketUrlPattern.lastIndex = 0
+      let match: RegExpExecArray | null
+      while ((match = bucketUrlPattern.exec(ref.corpus)) !== null) {
+        matchedBucketUrl = true
+        if (match[1]) indexPath(match[1], ref.label)
+      }
+      // Retain short non-bucket corpora (e.g. relative paths) for fallback check
+      if (!matchedBucketUrl && ref.corpus.trim().length > 0 && ref.corpus.length < 2048) {
+        nonBucketReferences.push(ref)
+      }
+    }
+
     const assets: MediaAssetItem[] = rawFiles.map((file) => {
       const {
         data: { publicUrl },
@@ -176,16 +221,21 @@ export async function listMediaFiles(): Promise<{
         .map((seg) => encodeURIComponent(seg))
         .join('/')
 
-      const usedBy: string[] = []
-      for (const ref of references) {
+      const usedBySet = new Set<string>()
+      bucketPathIndex.get(file.path)?.forEach((lbl) => usedBySet.add(lbl))
+      if (encodedPath !== file.path) {
+        bucketPathIndex.get(encodedPath)?.forEach((lbl) => usedBySet.add(lbl))
+      }
+      for (const ref of nonBucketReferences) {
         if (
           ref.corpus.includes(file.path) ||
           ref.corpus.includes(encodedPath) ||
           (publicUrl && ref.corpus.includes(publicUrl))
         ) {
-          usedBy.push(ref.label)
+          usedBySet.add(ref.label)
         }
       }
+      const usedBy = Array.from(usedBySet)
 
       return {
         ...file,

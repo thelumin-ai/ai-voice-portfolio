@@ -81,8 +81,8 @@ const ROUTE_META: RouteMeta[] = [
   {
     prefix: '/admin/services',
     title: 'Services',
-    liveHref: '/#solutions',
-    liveLabel: 'View Services',
+    liveHref: '/solutions',
+    liveLabel: 'View Solutions',
     newLabel: 'New Service',
     editLabel: 'Edit Service',
   },
