@@ -69,9 +69,9 @@ export default function About({
                                     alt={`${name} — AI Systems Architect & RevOps Engineer`}
                                     fill
                                     sizes="(max-width: 1024px) 100vw, 50vw"
-                                    className="object-cover object-top md:grayscale md:group-hover:grayscale-0 transition-all duration-700"
+                                    className="object-cover object-top md:grayscale md:group-hover:grayscale-0 transition-[filter] duration-300"
                                 />
-                                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent pointer-events-none" />
+                                <div className="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-black/85 via-black/45 to-transparent pointer-events-none" />
                                 <div className="absolute bottom-6 left-6 right-6 z-20">
                                     <p className="text-2xl font-bold text-white">{name}</p>
                                     <p className="text-blue-300 font-medium">{title}</p>
