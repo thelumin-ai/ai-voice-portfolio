@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Calendar, Mic } from "lucide-react";
 import { DynamicLucideIcon } from "@/components/DynamicLucideIcon";
 import { defaultHeroContent, type HeroContent } from "@/lib/content/defaults";
+import { polishBrandText } from "@/lib/content/polish";
 import { sanitizeHref } from "@/lib/url";
 
 interface HeroProps {
@@ -17,12 +18,14 @@ export default function Hero({
     const hasCustomBadge = typeof content?.badge === "string";
     const rawBadge = hasCustomBadge ? content.badge : defaultHeroContent.badge;
     const badge = showBadge ? rawBadge.replace(/\.{3,}$/, "").trim() : "";
-    const headline =
+    const headline = polishBrandText(
         content?.headline ||
-        defaultHeroContent.headline;
-    const subtext =
+        defaultHeroContent.headline
+    );
+    const subtext = polishBrandText(
         content?.subtext ||
-        defaultHeroContent.subtext;
+        defaultHeroContent.subtext
+    );
     const ctaPrimary = content?.cta_primary || defaultHeroContent.cta_primary;
     const ctaSecondary = content?.cta_secondary || defaultHeroContent.cta_secondary;
     const proofMetrics = Array.isArray(content?.proof_metrics)

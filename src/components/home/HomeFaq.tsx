@@ -3,15 +3,20 @@ import {
     type FaqContent,
     type FaqItemContent,
 } from "@/lib/content/defaults";
+import { polishBrandText } from "@/lib/content/polish";
 
 export type FaqItem = FaqItemContent;
 export const HOME_FAQ_ITEMS: FaqItem[] = defaultFaqContent.items;
 
 export default function HomeFaq({ content }: { content?: FaqContent }) {
+    const rawItems = Array.isArray(content?.items) ? content.items : defaultFaqContent.items;
     const cfg = {
         ...defaultFaqContent,
         ...(content || {}),
-        items: Array.isArray(content?.items) ? content.items : defaultFaqContent.items,
+        items: rawItems.map((item) => ({
+            question: polishBrandText(item.question),
+            answer: polishBrandText(item.answer),
+        })),
     };
 
     if (cfg.items.length === 0) return null;
@@ -44,7 +49,9 @@ export default function HomeFaq({ content }: { content?: FaqContent }) {
                             className="group rounded-2xl border border-black/10 dark:border-white/10 bg-gray-50/70 dark:bg-zinc-900/60 p-6 transition-colors hover:border-blue-500/30"
                         >
                             <summary className="cursor-pointer list-none font-bold text-black dark:text-white flex items-start justify-between gap-4 text-base">
-                                <span>{item.question}</span>
+                                <h3 className="text-base font-bold text-black dark:text-white m-0">
+                                    {item.question}
+                                </h3>
                                 <span
                                     className="text-blue-700 dark:text-blue-400 font-mono text-lg leading-none shrink-0 group-open:rotate-45 transition-transform"
                                     aria-hidden="true"

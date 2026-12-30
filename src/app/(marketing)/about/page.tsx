@@ -11,17 +11,18 @@ import {
   Wrench,
 } from 'lucide-react'
 import { SafeImage } from '@/components/SafeImage'
+import { JsonLd } from '@/components/JsonLd'
 import { getPublicSeoByPath, getPublicSiteAndContent } from '@/lib/data/public'
 import { normalizeSocialProfileUrl } from '@/lib/content/polish'
 import { buildPageMetadata } from '@/lib/seo/metadata'
-import { serializeJsonLd } from '@/lib/seo/jsonLd'
-import { getSiteUrl, resolveConsultationLink } from '@/lib/seo/site'
+import { resolveConsultationLink } from '@/lib/seo/site'
+import { SITE_URL } from '@/lib/site-config'
 import { isSafeHttpUrl, sanitizeHref } from '@/lib/url'
 
 export const revalidate = 300
 
 const DEFAULT_ABOUT_TITLE =
-  'About Abimbola Akinsanmi — AI Systems Architect & Automation Engineer'
+  'About Abimbola Akinsanmi | AI Systems Architect & RevOps Engineer'
 const DEFAULT_ABOUT_DESCRIPTION =
   'Founder of Luminous Automation (thelumin.io), AI Systems Architect, and CRM/RevOps Consultant designing production-grade AI voice & chat agents, self-hosted n8n stacks, and CRM/ERP infrastructure.'
 
@@ -175,7 +176,7 @@ export default async function AboutPage() {
       ? profileImageUrl
       : 'https://images.unsplash.com/photo-1556157382-97eda2d62296?q=80&w=1000&auto=format&fit=crop'
 
-  const siteUrl = getSiteUrl()
+  const siteUrl = SITE_URL
   const sameAsLinks = [
     settings?.social_links?.linkedin,
     settings?.social_links?.github,
@@ -219,10 +220,7 @@ export default async function AboutPage() {
 
   return (
     <div className="bg-white dark:bg-black min-h-screen transition-colors duration-300 overflow-x-clip">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: serializeJsonLd(aboutJsonLd) }}
-      />
+      <JsonLd data={aboutJsonLd} />
 
       {/* 1. Hero Section */}
       <section className="relative pt-12 pb-20 lg:pt-16 lg:pb-24 border-b border-black/5 dark:border-white/5 overflow-hidden">

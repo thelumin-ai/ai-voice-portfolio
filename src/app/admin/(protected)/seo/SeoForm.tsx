@@ -16,7 +16,7 @@ import { getSiteUrl } from '@/lib/seo/site'
 import { isSafeHttpUrl } from '@/lib/url'
 import { createSeoSetting, updateSeoSetting } from './actions'
 
-const SEO_ROUTE_PRESETS = ['/', '/about', '/portfolio', '/playground', '/use-cases', '/blog', '/privacy', '/terms']
+const SEO_ROUTE_PRESETS = ['/', '/about', '/solutions', '/portfolio', '/playground', '/use-cases', '/blog', '/privacy', '/terms']
 
 interface SeoFormProps {
   initialData?: Partial<SeoFormValues> & { id?: string }

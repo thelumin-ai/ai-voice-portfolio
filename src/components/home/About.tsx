@@ -2,7 +2,7 @@ import Link from "next/link";
 import { SafeImage } from "@/components/SafeImage";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { defaultAboutContent, type AboutContent } from "@/lib/content/defaults";
-import { polishAboutSkill } from "@/lib/content/polish";
+import { polishAboutSkill, polishBrandText } from "@/lib/content/polish";
 import { isSafeHttpUrl, sanitizeHref } from "@/lib/url";
 
 interface AboutProps {
@@ -31,9 +31,9 @@ export default function About({
     socialLinks,
     content,
 }: AboutProps) {
-    const name = content?.name || defaultAboutContent.name;
-    const title = content?.title || defaultAboutContent.title;
-    const bio = content?.bio || defaultAboutContent.bio;
+    const name = polishBrandText(content?.name || defaultAboutContent.name);
+    const title = polishBrandText(content?.title || defaultAboutContent.title);
+    const bio = (content?.bio || defaultAboutContent.bio).map((p) => polishBrandText(p));
     const skills = (content?.skills || defaultAboutContent.skills).map(polishAboutSkill);
     const ctaText = content?.cta_text || defaultAboutContent.cta_text;
     const linkedinText = content?.linkedin_text || defaultAboutContent.linkedin_text;

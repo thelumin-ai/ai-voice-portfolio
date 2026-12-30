@@ -29,8 +29,12 @@ test('all 12 built-in RICH_USE_CASES contain complete domain-specific content', 
   )
 
   const uniqueHeadlines = new Set<string>()
+  const uniqueMetaTitles = new Set<string>()
+  const uniqueFaqQuestions = new Set<string>()
   for (const uc of RICH_USE_CASES) {
     assert.ok(uc.name.length > 2, `${uc.industry_slug} missing name`)
+    assert.ok(uc.metaTitle.length > 10, `${uc.industry_slug} missing metaTitle`)
+    assert.ok(uc.metaDescription.length >= 100 && uc.metaDescription.length <= 165, `${uc.industry_slug} metaDescription out of range (${uc.metaDescription.length})`)
     assert.ok(uc.headline.length > 10, `${uc.industry_slug} missing headline`)
     assert.ok(uc.subhead.length > 20, `${uc.industry_slug} missing subhead`)
     assert.ok(uc.problem.length > 30, `${uc.industry_slug} missing problem`)
@@ -44,13 +48,24 @@ test('all 12 built-in RICH_USE_CASES contain complete domain-specific content', 
       `${uc.industry_slug} should have realistic call dialogue turns`
     )
     assert.ok(uc.features.length >= 4, `${uc.industry_slug} should list capabilities`)
-    assert.ok(uc.flow.length >= 3, `${uc.industry_slug} should list call execution flow`)
+    assert.ok(uc.flow.length >= 3, `${uc.industry_slug} should list architecture stages`)
     assert.ok(uc.results.length >= 2, `${uc.industry_slug} should list KPI results`)
     assert.ok(uc.integrations.length >= 3, `${uc.industry_slug} should list integrations`)
+    assert.ok(uc.faqs.length >= 4, `${uc.industry_slug} should have at least 4 unique FAQs`)
+    for (const faq of uc.faqs) {
+      assert.equal(
+        uniqueFaqQuestions.has(faq.question),
+        false,
+        `Duplicate FAQ question across use cases: ${faq.question}`
+      )
+      uniqueFaqQuestions.add(faq.question)
+    }
     uniqueHeadlines.add(uc.headline)
+    uniqueMetaTitles.add(uc.metaTitle)
   }
 
   assert.equal(uniqueHeadlines.size, 12, 'Every use case must have a unique headline')
+  assert.equal(uniqueMetaTitles.size, 12, 'Every use case must have a unique metaTitle')
 })
 
 test('resolveRichUseCase preserves preset deepDive, scenarios, dialogue, and vapiAgentId when merged with DB rows', () => {

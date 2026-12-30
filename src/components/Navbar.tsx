@@ -7,6 +7,7 @@ import { Menu, X } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 import { sanitizeHref } from '@/lib/url';
 import { defaultChromeContent, type NavLinkItem } from '@/lib/content/defaults';
+import { polishPrimaryNavLinks } from '@/lib/content/polish';
 
 export default function Navbar({
   consultationLink = "/#consultation",
@@ -36,7 +37,7 @@ export default function Navbar({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen]);
 
-  const navLinks = (
+  const navLinks = polishPrimaryNavLinks(
     Array.isArray(customNavLinks) && customNavLinks.length > 0
       ? customNavLinks
       : defaultChromeContent.nav_links

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Github, Instagram, Linkedin, Youtube } from 'lucide-react';
 import { getPublicSiteAndContent } from '@/lib/data/public';
 import { defaultChromeContent, type ChromeContent } from '@/lib/content/defaults';
-import { normalizeSocialProfileUrl } from '@/lib/content/polish';
+import { normalizeSocialProfileUrl, polishFooterCopyright } from '@/lib/content/polish';
 import { sanitizeHref } from '@/lib/url';
 import { resolveConsultationLink } from '@/lib/seo/site';
 
@@ -89,9 +89,7 @@ export default async function Footer({ chrome: chromeProp }: { chrome?: ChromeCo
     ].filter((item) => Boolean(item.url));
 
     const brandName = settings?.admin_brand_name?.trim() || 'Abimbola.AI';
-    const footerText =
-        settings?.footer_text ||
-        `© ${new Date().getFullYear()} Abimbola Akinsanmi. All rights reserved.`;
+    const footerText = polishFooterCopyright(settings?.footer_text);
 
     const consultationLink = resolveConsultationLink(settings);
     const isExternalConsult = consultationLink.startsWith('http');
@@ -147,9 +145,9 @@ export default async function Footer({ chrome: chromeProp }: { chrome?: ChromeCo
                     </div>
 
                     <div>
-                        <h2 className="text-sm font-semibold tracking-wider text-black dark:text-white uppercase mb-4 transition-colors duration-300">
+                        <p className="text-sm font-semibold tracking-wider text-black dark:text-white uppercase mb-4 transition-colors duration-300">
                             {chrome.footer_solutions_heading || 'Solutions'}
-                        </h2>
+                        </p>
                         <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
                             {solutionsLinks.map((link, idx) => {
                                 const isExt = link.href.startsWith('http');
@@ -170,9 +168,9 @@ export default async function Footer({ chrome: chromeProp }: { chrome?: ChromeCo
                     </div>
 
                     <div>
-                        <h2 className="text-sm font-semibold tracking-wider text-black dark:text-white uppercase mb-4 transition-colors duration-300">
+                        <p className="text-sm font-semibold tracking-wider text-black dark:text-white uppercase mb-4 transition-colors duration-300">
                             {chrome.footer_explore_heading || 'Explore'}
-                        </h2>
+                        </p>
                         <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
                             {exploreLinks.map((link, idx) => {
                                 const isExt = link.href.startsWith('http');
@@ -193,9 +191,9 @@ export default async function Footer({ chrome: chromeProp }: { chrome?: ChromeCo
                     </div>
 
                     <div>
-                        <h2 className="text-sm font-semibold tracking-wider text-black dark:text-white uppercase mb-4 transition-colors duration-300">
+                        <p className="text-sm font-semibold tracking-wider text-black dark:text-white uppercase mb-4 transition-colors duration-300">
                             {chrome.footer_cta_heading || 'Start Here'}
-                        </h2>
+                        </p>
                         <p className="text-gray-600 dark:text-gray-400 text-sm mb-4 transition-colors duration-300">
                             {chrome.footer_cta_subtext}
                         </p>

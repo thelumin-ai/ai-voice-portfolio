@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { requireAdmin } from '@/lib/auth/admin'
 import { CACHE_TAGS, invalidatePublicTags } from '@/lib/data/cacheTags'
-import { RICH_USE_CASES_BY_SLUG } from '@/lib/useCasesData'
+import { RICH_USE_CASES_BY_SLUG, isLegacyRealEstateCopy } from '@/lib/useCasesData'
 import { DEFAULT_PROCESS_STEPS_SEED } from '@/lib/content/defaults'
 import {
   deduplicateRepeatedTitle,
@@ -15,6 +15,8 @@ import {
   normalizeIntegrationName,
   normalizeSocialProfileUrl,
   polishAboutSkill,
+  polishBrandText,
+  polishFooterCopyright,
   POLISHED_PORTFOLIO_UPGRADES,
 } from '@/lib/content/polish'
 import type { PortfolioMediaFile, UseCaseRecord } from '@/lib/types'
@@ -37,6 +39,16 @@ const PERSONA_PREFIX_FIXES: Record<string, string> = {
 function rowHasMessyUseCaseFields(row: Partial<UseCaseRecord>): boolean {
   const preset = row.industry_slug ? RICH_USE_CASES_BY_SLUG[row.industry_slug] : undefined
   if (!preset) return false
+  if (
+    row.industry_slug === 'real-estate' &&
+    (isLegacyRealEstateCopy(row.problem) ||
+      isLegacyRealEstateCopy(row.headline) ||
+      (Array.isArray(row.features) && row.features.some((f) => isLegacyRealEstateCopy(f))) ||
+      (Array.isArray(row.results) &&
+        row.results.some((r) => isLegacyRealEstateCopy(r?.label) || r?.stat === '300%' || r?.stat === '21x')))
+  ) {
+    return true
+  }
   if (
     isPlaceholderGibberish(row.headline) ||
     isPlaceholderGibberish(row.subhead) ||
@@ -147,7 +159,7 @@ export async function detectMessyLiveContent(
         supabase
           .from('site_settings')
           .select('setting_key, setting_value')
-          .in('setting_key', ['about_content', 'social_links']),
+          .in('setting_key', ['about_content', 'social_links', 'footer_text']),
         supabase
           .from('process_steps')
           .select('id, title, description, display_order')
@@ -221,24 +233,33 @@ export async function detectMessyLiveContent(
 
     const settingsList = settingsRes.data || []
     const aboutVal = settingsList.find((s) => s.setting_key === 'about_content')?.setting_value as
-      | { skills?: string[] }
+      | { name?: string; bio?: string[]; skills?: string[] }
       | undefined
     const socialVal = settingsList.find((s) => s.setting_key === 'social_links')?.setting_value as
       | { instagram?: string }
       | undefined
-    const hasAboutTypo = Boolean(
-      Array.isArray(aboutVal?.skills) && aboutVal.skills.some((s) => /\bDevelopement\b/.test(s))
+    const footerVal = settingsList.find((s) => s.setting_key === 'footer_text')?.setting_value as
+      | string
+      | undefined
+    const hasAboutIssue = Boolean(
+      (aboutVal?.name && polishBrandText(aboutVal.name) !== aboutVal.name) ||
+        (Array.isArray(aboutVal?.bio) && aboutVal.bio.some((p) => polishBrandText(p) !== p)) ||
+        (Array.isArray(aboutVal?.skills) && aboutVal.skills.some((s) => polishAboutSkill(s) !== s))
+    )
+    const hasFooterIssue = Boolean(
+      typeof footerVal === 'string' && /abimbola\s+portfolio|ai\s+voice\s+portfolio/i.test(footerVal)
     )
     const hasInstaAt = Boolean(
       socialVal?.instagram &&
         normalizeSocialProfileUrl('instagram', socialVal.instagram) !== socialVal.instagram.trim()
     )
-    if (hasAboutTypo || hasInstaAt) {
+    if (hasAboutIssue || hasFooterIssue || hasInstaAt) {
       issues.push({
         id: 'settings',
-        area: 'About & Social',
+        area: 'Branding, About & Social',
         summary: [
-          hasAboutTypo ? '"Chatbot Developement" typo in About skills' : '',
+          hasAboutIssue ? 'Legacy name/typo in About copy or skills' : '',
+          hasFooterIssue ? 'Legacy copyright text in footer_text' : '',
           hasInstaAt ? 'Instagram URL has invalid "@" prefix' : '',
         ]
           .filter(Boolean)
@@ -442,24 +463,42 @@ export async function polishAllMessyContent(): Promise<{
       }
     }
 
-    // 6. Fix site_settings (About skill typo + Instagram @ URL)
+    // 6. Fix site_settings (About name/typo + legacy footer copyright + Instagram @ URL)
     const { data: settingsRows } = await supabase
       .from('site_settings')
       .select('setting_key, setting_value')
-      .in('setting_key', ['about_content', 'social_links'])
+      .in('setting_key', ['about_content', 'social_links', 'footer_text'])
 
     for (const row of settingsRows || []) {
       if (row.setting_key === 'about_content' && row.setting_value && typeof row.setting_value === 'object') {
-        const val = row.setting_value as { skills?: string[] }
-        if (Array.isArray(val.skills) && val.skills.some((s) => /\bDevelopement\b/.test(s))) {
-          const next = { ...val, skills: val.skills.map(polishAboutSkill) }
+        const val = row.setting_value as { name?: string; bio?: string[]; skills?: string[] }
+        const next = {
+          ...val,
+          ...(val.name ? { name: polishBrandText(val.name) } : {}),
+          ...(Array.isArray(val.bio) ? { bio: val.bio.map((p) => polishBrandText(p)) } : {}),
+          ...(Array.isArray(val.skills) ? { skills: val.skills.map(polishAboutSkill) } : {}),
+        }
+        if (JSON.stringify(next) !== JSON.stringify(val)) {
           const { error } = await supabase
             .from('site_settings')
             .update({ setting_value: next })
             .eq('setting_key', 'about_content')
           if (!error) {
             updatedCount += 1
-            details.push('Fixed "Chatbot Development" spelling in About skills')
+            details.push('Cleaned brand name, typos, and timelines in About content')
+          }
+        }
+      }
+      if (row.setting_key === 'footer_text' && typeof row.setting_value === 'string') {
+        const nextFooter = polishFooterCopyright(row.setting_value)
+        if (nextFooter !== row.setting_value) {
+          const { error } = await supabase
+            .from('site_settings')
+            .update({ setting_value: nextFooter })
+            .eq('setting_key', 'footer_text')
+          if (!error) {
+            updatedCount += 1
+            details.push('Updated footer copyright to Abimbola.AI — Luminous Automation')
           }
         }
       }

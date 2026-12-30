@@ -5,6 +5,7 @@ import { sanitizeRichHtml } from '../src/lib/sanitizeHtml.ts'
 import { isPrivateOrReservedIp, assertSafePublicHttpsUrl } from '../src/lib/server/safeFetch.ts'
 import { verifySameOriginRequest } from '../src/lib/server/csrf.ts'
 import { buildPageMetadata, DEFAULT_OG_IMAGE } from '../src/lib/seo/metadata.ts'
+import { SITE_URL } from '../src/lib/site-config.ts'
 import { escapeCsvCell } from '../src/lib/csv.ts'
 
 test('CURATED_ICON_CHOICES has unique canonical names across all categories', () => {
@@ -190,7 +191,7 @@ test('buildPageMetadata guarantees OG image fallback, Twitter card, canonical, a
     canonicalPath: '/portfolio',
     ogImageUrl: 'javascript:alert(1)',
   })
-  assert.equal(meta.alternates?.canonical, '/portfolio')
+  assert.equal(meta.alternates?.canonical, `${SITE_URL}/portfolio`)
   const ogImages = Array.isArray(meta.openGraph?.images) ? meta.openGraph?.images : []
   assert.equal((ogImages[0] as { url?: string })?.url, DEFAULT_OG_IMAGE)
   assert.equal((meta.twitter as { card?: string })?.card, 'summary_large_image')

@@ -7,7 +7,7 @@ import {
 } from '@/lib/data/public'
 import { RICH_USE_CASES } from '@/lib/useCasesData'
 import { buildPortfolioSlug } from '@/lib/slug'
-import { getSiteUrl } from '@/lib/seo/site'
+import { SITE_URL } from '@/lib/site-config'
 
 export const revalidate = 3600
 
@@ -30,7 +30,7 @@ function maxDate(dates: Array<Date | string | undefined>): Date {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = getSiteUrl()
+  const baseUrl = SITE_URL
 
   const [blogRes, dbUseCases, hiddenSlugs, portfolioProjects] = await Promise.all([
     getPublicPublishedBlogIndex().catch(() => ({ data: [] })),
@@ -89,10 +89,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const staticPaths: MetadataRoute.Sitemap = [
     { url: baseUrl, lastModified: latestSiteDate, changeFrequency: 'weekly', priority: 1.0 },
-    { url: `${baseUrl}/about`, lastModified: latestSiteDate, changeFrequency: 'monthly', priority: 0.85 },
-    { url: `${baseUrl}/portfolio`, lastModified: latestPortfolioDate, changeFrequency: 'weekly', priority: 0.9 },
-    { url: `${baseUrl}/playground`, lastModified: latestSiteDate, changeFrequency: 'weekly', priority: 0.9 },
+    { url: `${baseUrl}/about`, lastModified: latestSiteDate, changeFrequency: 'monthly', priority: 0.9 },
+    { url: `${baseUrl}/solutions`, lastModified: latestSiteDate, changeFrequency: 'weekly', priority: 0.9 },
     { url: `${baseUrl}/use-cases`, lastModified: latestUseCaseDate, changeFrequency: 'weekly', priority: 0.85 },
+    { url: `${baseUrl}/portfolio`, lastModified: latestPortfolioDate, changeFrequency: 'weekly', priority: 0.9 },
+    { url: `${baseUrl}/playground`, lastModified: latestSiteDate, changeFrequency: 'weekly', priority: 0.85 },
     { url: `${baseUrl}/blog`, lastModified: latestBlogDate, changeFrequency: 'daily', priority: 0.85 },
     { url: `${baseUrl}/privacy`, lastModified: SITE_EPOCH, changeFrequency: 'monthly', priority: 0.3 },
     { url: `${baseUrl}/terms`, lastModified: SITE_EPOCH, changeFrequency: 'monthly', priority: 0.3 },

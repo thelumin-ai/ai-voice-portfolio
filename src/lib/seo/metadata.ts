@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { isSafeHttpUrl } from '../url.ts'
+import { SITE_URL } from '../site-config.ts'
 
 export const DEFAULT_OG_IMAGE = '/opengraph-image'
 
@@ -10,6 +11,13 @@ function resolveSafeOgImage(raw?: string | null): string {
     return trimmed
   }
   return DEFAULT_OG_IMAGE
+}
+
+function buildAbsoluteCanonical(canonicalPath: string): string {
+  const trimmed = (canonicalPath || '/').trim()
+  if (/^https?:\/\//i.test(trimmed)) return trimmed.replace(/\/$/, '')
+  const normalized = trimmed.startsWith('/') ? trimmed : `/${trimmed}`
+  return normalized === '/' ? SITE_URL : `${SITE_URL}${normalized.replace(/\/$/, '')}`
 }
 
 export interface BuildPageMetadataOptions {
@@ -30,6 +38,7 @@ export function buildPageMetadata(options: BuildPageMetadataOptions): Metadata {
   const cleanTitle = options.title.trim()
   const cleanDescription = options.description.trim()
   const isArticle = options.ogType === 'article'
+  const canonicalUrl = buildAbsoluteCanonical(options.canonicalPath)
 
   const hasBrandSuffix = /abimbola/i.test(cleanTitle)
   const resolvedOgTitle = hasBrandSuffix ? cleanTitle : `${cleanTitle} | Abimbola.AI`
@@ -38,14 +47,14 @@ export function buildPageMetadata(options: BuildPageMetadataOptions): Metadata {
     title: hasBrandSuffix ? { absolute: cleanTitle } : cleanTitle,
     description: cleanDescription,
     ...(options.keywords ? { keywords: options.keywords } : {}),
-    alternates: { canonical: options.canonicalPath },
+    alternates: { canonical: canonicalUrl },
     ...(options.noIndex ? { robots: { index: false, follow: false } } : {}),
     openGraph: {
       type: isArticle ? 'article' : 'website',
       title: resolvedOgTitle,
       description: cleanDescription,
-      url: options.canonicalPath,
-      siteName: 'Abimbola.AI — AI Systems Architecture & RevOps',
+      url: canonicalUrl,
+      siteName: 'Abimbola.AI — Luminous Automation',
       ...(isArticle && options.publishedTime ? { publishedTime: options.publishedTime } : {}),
       ...(isArticle && options.modifiedTime ? { modifiedTime: options.modifiedTime } : {}),
       ...(isArticle && options.authors && options.authors.length > 0

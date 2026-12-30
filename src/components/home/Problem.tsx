@@ -1,5 +1,6 @@
 import React from "react";
 import { defaultProblemContent, type ProblemContent } from "@/lib/content/defaults";
+import { polishBrandText } from "@/lib/content/polish";
 
 interface ProblemProps {
     content?: ProblemContent;
@@ -26,10 +27,10 @@ function renderSafeHighlightedText(raw: string): React.ReactNode[] {
 }
 
 export default function Problem({ content }: ProblemProps) {
-    const headline = content?.headline || defaultProblemContent.headline;
-    const description = content?.description || defaultProblemContent.description;
-    const solutionTitle = content?.solution_title || defaultProblemContent.solution_title;
-    const solutionText = content?.solution_text || defaultProblemContent.solution_text;
+    const headline = polishBrandText(content?.headline || defaultProblemContent.headline);
+    const description = polishBrandText(content?.description || defaultProblemContent.description);
+    const solutionTitle = polishBrandText(content?.solution_title || defaultProblemContent.solution_title);
+    const solutionText = polishBrandText(content?.solution_text || defaultProblemContent.solution_text);
 
     return (
         <section className="py-24 bg-gray-50 dark:bg-zinc-950 relative border-t border-black/5 dark:border-white/5 transition-colors duration-300">

@@ -357,7 +357,7 @@ export function SettingsForm({
               id="set-footer"
               {...form.register('footer_text')}
               className="adm-input"
-              placeholder="© 2026 AI Voice Portfolio. All rights reserved."
+              placeholder="© 2026 Abimbola.AI — Luminous Automation"
             />
           </div>
         </CardContent>

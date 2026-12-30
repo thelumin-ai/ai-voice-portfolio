@@ -1,21 +1,22 @@
 import { sanitizeHref } from '../url.ts'
+import { SITE_URL } from '../site-config.ts'
 
-export const DEFAULT_SITE_URL = 'https://abimbola-ai-portfolio.vercel.app'
+export const DEFAULT_SITE_URL = SITE_URL
 export const DEFAULT_CONSULTATION_URL = '/#consultation'
 export const DEFAULT_UPWORK_URL =
   'https://www.upwork.com/services/product/development-it-abimbola-1889268991195383021'
 
 export function getSiteUrl(): string {
-  const raw = (process.env.NEXT_PUBLIC_SITE_URL || DEFAULT_SITE_URL).trim()
+  const raw = (process.env.NEXT_PUBLIC_SITE_URL || SITE_URL).trim().replace(/\/$/, '')
   try {
     const parsed = new URL(raw)
     if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
       return parsed.origin
     }
   } catch {
-    // Fall back to canonical production domain
+    // Fall back to canonical SITE_URL
   }
-  return DEFAULT_SITE_URL
+  return SITE_URL
 }
 
 /**

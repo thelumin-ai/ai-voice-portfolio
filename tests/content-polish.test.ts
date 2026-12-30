@@ -10,6 +10,10 @@ import {
   normalizeSocialProfileUrl,
   polishAboutSkill,
   polishBlogContent,
+  polishBrandText,
+  polishFooterCopyright,
+  polishHomeSeoTitle,
+  polishPrimaryNavLinks,
   polishTestimonialContent,
   summarizeCardDescription,
 } from '../src/lib/content/polish.ts'
@@ -53,11 +57,13 @@ test('resolveRichUseCase replaces gibberish Real Estate DB fields with clean pre
   assert.ok(resolved)
   assert.equal(resolved.name, 'Real Estate')
   assert.equal(resolved.headline.includes('Speed-to-Lead'), true)
-  assert.equal(resolved.subhead.includes('Zillow'), true)
-  assert.equal(resolved.problem.includes('real estate'), true)
+  assert.equal(resolved.subhead.includes('Follow Up Boss'), true)
+  assert.equal(resolved.problem.includes('brokerage'), true)
   assert.equal(resolved.features.length, 6)
   assert.equal(resolved.flow.length, 4)
   assert.equal(resolved.results.length, 3)
+  assert.equal(resolved.faqs.length, 5)
+  assert.ok(resolved.complianceSection && resolved.complianceSection.items.length === 6)
 
   // Genuine custom admin copy is still preserved verbatim
   const realEdit = resolveRichUseCase('real-estate', {
@@ -150,4 +156,30 @@ test('isLegacyVoiceOnlyProcessSteps detects old voice-only seed steps while pres
     { title: 'Core Engineering & Integrations', description: 'n8n, QuickBooks, Shopify, and AI layers.' },
   ]
   assert.equal(isLegacyVoiceOnlyProcessSteps(customSteps), false)
+})
+
+test('brand hygiene helpers clean legacy names, typos, timelines, copyright, SEO titles, and nav links', () => {
+  assert.equal(
+    polishBrandText('Temitope Abimbola builds Chatbot Developement systems in under 14 days.'),
+    'Abimbola Akinsanmi builds Chatbot Development systems in 2 to 4 weeks.'
+  )
+  assert.equal(
+    polishFooterCopyright('© 2026 Abimbola Portfolio', 2026),
+    '© 2026 Abimbola.AI — Luminous Automation'
+  )
+  assert.equal(
+    polishHomeSeoTitle('AI Voice Portfolio'),
+    'Abimbola Akinsanmi — AI Systems Architect, Voice AI & RevOps Engineering'
+  )
+  const decluttered = polishPrimaryNavLinks([
+    { href: '/', label: 'Home' },
+    { href: '/playground', label: 'Playground' },
+    { href: '/portfolio', label: 'Portfolio' },
+    { href: '/#solutions', label: 'Solutions' },
+    { href: '/#estimator', label: 'Estimator' },
+  ])
+  assert.deepEqual(
+    decluttered.map((l) => l.href),
+    ['/solutions', '/use-cases', '/portfolio', '/playground', '/about']
+  )
 })

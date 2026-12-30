@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { Activity, ArrowRight, ChevronRight, ShieldCheck, X, Zap } from 'lucide-react'
 import type { ClientVoiceAgentConfig } from '@/lib/voiceAgentUrl'
 import { PlaygroundIcon } from '@/components/PlaygroundIcon'
-import UniversalVoiceAgentEmbed from '@/components/UniversalVoiceAgentEmbed'
+import LazyVoiceDemoFacade from '@/components/LazyVoiceDemoFacade'
 import { trackEvent } from '@/lib/analytics'
 import { defaultSubPagesContent, type SubPagesContent } from '@/lib/content/defaults'
 import { deduplicateRepeatedTitle } from '@/lib/content/polish'
@@ -285,13 +285,15 @@ export function PlaygroundClient({
               Live Voice Console{selectedAgent ? ` — ${selectedAgent.name}` : ''}
             </h2>
             {selectedAgent && (
-              <UniversalVoiceAgentEmbed
+              <LazyVoiceDemoFacade
                 key={selectedAgent.id}
                 resolvedConfig={selectedAgent.voiceConfig}
                 agentRole={selectedAgent.name}
                 categoryHint={selectedAgent.category}
                 playgroundAppId={selectedAgent.playgroundAppId}
                 defaultVapiPublicKey={vapiPublicKey}
+                consultationLink={consultationLink}
+                description={selectedAgent.desc}
                 onCallEnded={() => setShowConsultPopup(true)}
               />
             )}

@@ -23,16 +23,25 @@ import {
 import type { PortfolioProject } from "@/lib/types";
 import { defaultSiteContentBundle } from "@/lib/content/defaults";
 import { mergePublishedUseCases } from "@/lib/useCasesData";
-import { normalizeSocialProfileUrl } from "@/lib/content/polish";
-import { serializeJsonLd } from "@/lib/seo/jsonLd";
-import { buildPageMetadata } from "@/lib/seo/metadata";
 import {
-  getSiteUrl,
+  normalizeSocialProfileUrl,
+  polishBrandText,
+  polishHomeSeoTitle,
+} from "@/lib/content/polish";
+import { JsonLd } from "@/components/JsonLd";
+import { buildPageMetadata } from "@/lib/seo/metadata";
+import { SITE_URL } from "@/lib/site-config";
+import {
   resolveConsultationLink,
   resolveSecondaryExternalLink,
 } from "@/lib/seo/site";
 
 export const revalidate = 60;
+
+const HOME_TITLE =
+  "Abimbola Akinsanmi — AI Systems Architect, Voice AI & RevOps Engineering";
+const HOME_DESCRIPTION =
+  "Founder of Luminous Automation. Production AI voice & chat agents, self-hosted n8n stacks, CRM/ERP integrations, and custom Shopify & Next.js infrastructure built to scale.";
 
 export async function generateMetadata() {
   try {
@@ -40,10 +49,8 @@ export async function generateMetadata() {
 
     if (homeSeo) {
       return buildPageMetadata({
-        title: homeSeo.title || "AI Systems Architect | RevOps, CRM, Workflow Automation & AI Agents",
-        description:
-          homeSeo.description ||
-          "AI Systems Architect, RevOps & Automation Engineer building CRM pipelines, self-hosted automation stacks, ERP/accounting sync, custom Shopify & web apps, and omnichannel AI agents.",
+        title: polishHomeSeoTitle(homeSeo.title),
+        description: polishBrandText(homeSeo.description || HOME_DESCRIPTION),
         canonicalPath: '/',
         keywords: homeSeo.keywords,
         ogImageUrl: homeSeo.og_image_url,
@@ -54,9 +61,8 @@ export async function generateMetadata() {
   }
 
   return buildPageMetadata({
-    title: "AI Systems Architect | RevOps, CRM, Workflow Automation & AI Agents",
-    description:
-      "AI Systems Architect, RevOps & Automation Engineer building CRM pipelines, self-hosted automation stacks, ERP/accounting sync, custom Shopify & web apps, and omnichannel AI agents.",
+    title: HOME_TITLE,
+    description: HOME_DESCRIPTION,
     canonicalPath: '/',
   });
 }
@@ -144,8 +150,8 @@ export default async function Home() {
 
   const consultationLink = resolveConsultationLink(settings);
   const secondaryExternalLink = resolveSecondaryExternalLink(settings);
-  const siteUrl = getSiteUrl();
-  const personName = contentSettings.about?.name || 'Abimbola Akinsanmi';
+  const siteUrl = SITE_URL;
+  const personName = polishBrandText(contentSettings.about?.name || 'Abimbola Akinsanmi');
   const sameAsLinks = [
     settings?.social_links?.linkedin,
     settings?.social_links?.github,
@@ -162,18 +168,25 @@ export default async function Home() {
         '@type': 'Person',
         '@id': `${siteUrl}/#person`,
         name: personName,
-        jobTitle: contentSettings.about?.title || 'AI Systems Architect, RevOps & Automation Engineer',
-        url: siteUrl,
+        jobTitle: polishBrandText(
+          contentSettings.about?.title || 'AI Systems Architect, RevOps & Automation Engineer'
+        ),
+        worksFor: {
+          '@type': 'Organization',
+          name: 'Luminous Automation',
+          url: 'https://thelumin.io',
+        },
+        url: `${siteUrl}/about`,
         ...(sameAsLinks.length > 0 ? { sameAs: sameAsLinks } : {}),
       },
       {
         '@type': 'ProfessionalService',
         '@id': `${siteUrl}/#service`,
-        name: `${personName} — AI Systems Architecture & RevOps`,
-        description:
-          contentSettings.hero?.subtext ||
-          'CRM pipelines, self-hosted automation infrastructure, ERP/accounting integrations, custom Shopify & web tools, and omnichannel AI agents.',
-        serviceType: 'AI Systems Architecture, RevOps & Workflow Engineering',
+        name: `${personName} — Luminous Automation`,
+        description: polishBrandText(
+          contentSettings.hero?.subtext || HOME_DESCRIPTION
+        ),
+        serviceType: 'AI Systems Architecture, Voice AI & RevOps Engineering',
         url: siteUrl,
         provider: { '@id': `${siteUrl}/#person` },
       },
@@ -183,10 +196,10 @@ export default async function Home() {
               '@type': 'FAQPage',
               mainEntity: contentSettings.faq.items.map((faq) => ({
                 '@type': 'Question',
-                name: faq.question,
+                name: polishBrandText(faq.question),
                 acceptedAnswer: {
                   '@type': 'Answer',
-                  text: faq.answer,
+                  text: polishBrandText(faq.answer),
                 },
               })),
             },
@@ -197,10 +210,7 @@ export default async function Home() {
 
   return (
     <div className="flex flex-col min-h-screen bg-white dark:bg-black w-full overflow-x-clip">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: serializeJsonLd(homeStructuredData) }}
-      />
+      <JsonLd data={homeStructuredData} />
       <Hero consultationLink={consultationLink} content={contentSettings.hero} />
       <Problem content={contentSettings.problem} />
       <Solutions initialServices={services} heading={contentSettings.sections.solutions} />

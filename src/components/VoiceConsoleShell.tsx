@@ -1,8 +1,10 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 import {
   AlertCircle,
+  Calendar,
   Check,
   Clock,
   Copy,
@@ -95,6 +97,7 @@ interface VoiceConsoleShellProps {
   onToggleMute?: () => void
   onClearTranscript: () => void
   onDismissError?: () => void
+  fallbackBookHref?: string
 }
 
 export function VoiceConsoleShell({
@@ -114,6 +117,7 @@ export function VoiceConsoleShell({
   onToggleMute,
   onClearTranscript,
   onDismissError,
+  fallbackBookHref = '/#consultation',
 }: VoiceConsoleShellProps) {
   const transcriptRef = useRef<HTMLDivElement>(null)
   const [elapsedSeconds, setElapsedSeconds] = useState(0)
@@ -311,13 +315,13 @@ export function VoiceConsoleShell({
         {error && (
           <div
             role="alert"
-            className="p-4 bg-red-500/10 border border-red-500/25 rounded-xl text-red-800 dark:text-red-300 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            className="p-4 bg-red-500/10 border border-red-500/25 rounded-xl text-red-800 dark:text-red-300 text-sm flex flex-col gap-3"
           >
             <div className="flex items-start gap-2.5">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600 dark:text-red-400" aria-hidden="true" />
               <p className="leading-relaxed">{error}</p>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2.5">
               {state === 'idle' && (
                 <button
                   type="button"
@@ -328,6 +332,13 @@ export function VoiceConsoleShell({
                   Retry
                 </button>
               )}
+              <Link
+                href={fallbackBookHref}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-500/30 text-xs font-semibold text-red-900 dark:text-red-200 hover:bg-red-500/10 transition-colors"
+              >
+                <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                Book a Live Walkthrough
+              </Link>
               {onDismissError && (
                 <button
                   type="button"

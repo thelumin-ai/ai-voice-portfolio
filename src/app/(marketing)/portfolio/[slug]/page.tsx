@@ -22,7 +22,7 @@ import {
 } from '@/lib/content/polish'
 import { SafeImage } from '@/components/SafeImage'
 import { ShareUrlButton } from '@/components/ShareUrlButton'
-import UniversalVoiceAgentEmbed from '@/components/UniversalVoiceAgentEmbed'
+import LazyVoiceDemoFacade from '@/components/LazyVoiceDemoFacade'
 import type { PortfolioMetric } from '@/lib/types'
 import type { VoicePlatformHint } from '@/lib/voiceAgentUrl'
 
@@ -327,7 +327,7 @@ export default async function PortfolioCaseStudyPage({
               <Sparkles className="w-4 h-4" aria-hidden="true" />
               <span>Interactive Live System</span>
             </div>
-            <UniversalVoiceAgentEmbed
+            <LazyVoiceDemoFacade
               agentInput={project.media_url}
               agentRole={project.title}
               platformHint={
@@ -341,6 +341,7 @@ export default async function PortfolioCaseStudyPage({
               apiKey={project.api_key}
               defaultVapiPublicKey={vapiPublicKey}
               projectId={project.id}
+              consultationLink={consultationLink}
             />
           </section>
         )}

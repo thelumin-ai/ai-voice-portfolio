@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
-import { serializeJsonLd } from "@/lib/seo/jsonLd";
-import { getSiteUrl } from "@/lib/seo/site";
+import { JsonLd } from "@/components/JsonLd";
+import { SITE_URL } from "@/lib/site-config";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -11,17 +11,20 @@ const inter = Inter({
   display: "swap",
 });
 
-const siteUrl = getSiteUrl();
+const HOME_TITLE =
+  "Abimbola Akinsanmi — AI Systems Architect, Voice AI & RevOps Engineering";
+const HOME_DESCRIPTION =
+  "Founder of Luminous Automation. Production AI voice & chat agents, self-hosted n8n stacks, CRM/ERP integrations, and custom Shopify & Next.js infrastructure built to scale.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: "AI Systems Architect | RevOps, CRM, Workflow Automation & AI Agents",
+    default: HOME_TITLE,
     template: "%s | Abimbola.AI",
   },
-  description:
-    "AI Systems Architect, RevOps & Automation Engineer building CRM pipelines, self-hosted automation stacks, ERP/accounting sync, custom Shopify & web apps, and omnichannel AI agents.",
+  description: HOME_DESCRIPTION,
   alternates: {
+    canonical: SITE_URL,
     types: {
       "application/rss+xml": [
         {
@@ -48,25 +51,23 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_US",
-    url: siteUrl,
-    siteName: "Abimbola.AI — AI Systems Architecture & RevOps",
-    title: "AI Systems Architect | RevOps, CRM, Workflow Automation & AI Agents",
-    description:
-      "AI Systems Architect, RevOps & Automation Engineer building CRM pipelines, self-hosted automation stacks, ERP/accounting sync, custom Shopify & web apps, and omnichannel AI agents.",
+    url: SITE_URL,
+    siteName: "Abimbola.AI — Luminous Automation",
+    title: HOME_TITLE,
+    description: HOME_DESCRIPTION,
     images: [
       {
         url: "/opengraph-image",
         width: 1200,
         height: 630,
-        alt: "AI Systems Architect & RevOps Engineer — Abimbola Akinsanmi",
+        alt: HOME_TITLE,
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "AI Systems Architect | RevOps, CRM, Workflow Automation & AI Agents",
-    description:
-      "AI Systems Architect, RevOps & Automation Engineer building CRM pipelines, self-hosted automation stacks, ERP/accounting sync, custom Shopify & web apps, and omnichannel AI agents.",
+    title: HOME_TITLE,
+    description: HOME_DESCRIPTION,
     images: ["/opengraph-image"],
   },
 };
@@ -81,25 +82,27 @@ export default function RootLayout({
     "@graph": [
       {
         "@type": "WebSite",
-        "@id": `${siteUrl}/#website`,
-        url: siteUrl,
-        name: "Abimbola.AI — AI Systems Architecture & RevOps",
-        description:
-          "AI Systems Architect, RevOps & Automation Engineer building CRM pipelines, self-hosted automation stacks, ERP/accounting sync, custom Shopify & web apps, and omnichannel AI agents.",
-        publisher: { "@id": `${siteUrl}/#organization` },
+        "@id": `${SITE_URL}/#website`,
+        url: SITE_URL,
+        name: "Abimbola.AI — Luminous Automation",
+        description: HOME_DESCRIPTION,
+        publisher: { "@id": `${SITE_URL}/#organization` },
       },
       {
         "@type": "Organization",
-        "@id": `${siteUrl}/#organization`,
-        name: "Abimbola.AI",
-        url: siteUrl,
+        "@id": `${SITE_URL}/#organization`,
+        name: "Luminous Automation (Abimbola.AI)",
+        url: SITE_URL,
         logo: {
           "@type": "ImageObject",
-          url: `${siteUrl}/apple-icon`,
+          url: `${SITE_URL}/apple-icon`,
         },
         founder: {
           "@type": "Person",
+          "@id": `${SITE_URL}/#person`,
           name: "Abimbola Akinsanmi",
+          jobTitle: "AI Systems Architect & RevOps Engineer",
+          url: `${SITE_URL}/about`,
         },
       },
     ],
@@ -117,10 +120,7 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           {children}
-          <script
-            type="application/ld+json"
-            dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
-          />
+          <JsonLd data={jsonLd} />
         </ThemeProvider>
       </body>
     </html>

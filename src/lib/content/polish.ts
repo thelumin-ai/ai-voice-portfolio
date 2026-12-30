@@ -229,7 +229,77 @@ export function summarizeCardDescription(raw?: string | null, maxChars = 185): s
  * Fixes known typos in About skill tags on display.
  */
 export function polishAboutSkill(skill: string): string {
-  return skill.replace(/\bDevelopement\b/g, 'Development')
+  return polishBrandText(skill)
+}
+
+/**
+ * Normalizes legacy brand inconsistencies, typos, and conflicting rollout timelines
+ * across DB-stored CMS fields (so old Supabase records stay aligned with site-wide standards).
+ */
+export function polishBrandText(raw?: string | null): string {
+  const text = raw || ''
+  if (!text) return ''
+  return text
+    .replace(/\bTemitope\s+Abimbola\b/gi, 'Abimbola Akinsanmi')
+    .replace(/\bDevelopement\b/g, 'Development')
+    .replace(/\bdevelopement\b/g, 'development')
+    .replace(/\b(?:in\s+)?under\s+14\s+days\b/gi, 'in 2 to 4 weeks')
+    .replace(/\bwithin\s+14\s+days\b/gi, 'within 2 to 4 weeks')
+    .replace(/\bunder\s+two\s+weeks\b/gi, 'in 2 to 4 weeks')
+}
+
+/**
+ * Replaces legacy copyright strings with the canonical Luminous Automation brand line.
+ */
+export function polishFooterCopyright(raw?: string | null, year = new Date().getFullYear()): string {
+  const fallback = `© ${year} Abimbola.AI — Luminous Automation`
+  const trimmed = (raw || '').trim()
+  if (!trimmed) return fallback
+  if (/abimbola\s+portfolio|ai\s+voice\s+portfolio/i.test(trimmed)) {
+    return fallback
+  }
+  return polishBrandText(trimmed)
+}
+
+/**
+ * Upgrades legacy homepage SEO title overrides (e.g. "AI Voice Portfolio") stored in Supabase.
+ */
+export function polishHomeSeoTitle(raw?: string | null): string {
+  const canonical = 'Abimbola Akinsanmi — AI Systems Architect, Voice AI & RevOps Engineering'
+  const trimmed = (raw || '').trim()
+  if (!trimmed || /^ai\s+voice\s+portfolio\b/i.test(trimmed) || /^abimbola\s+portfolio\b/i.test(trimmed)) {
+    return canonical
+  }
+  return polishBrandText(trimmed)
+}
+
+/**
+ * Declutters untouched legacy default nav lists (which included redundant Home, Estimator, Blog)
+ * to the focused 5-link SaaS architecture navigation while preserving deliberate custom edits.
+ */
+export function polishPrimaryNavLinks(
+  links?: Array<{ label: string; href: string }> | null
+): Array<{ label: string; href: string }> {
+  const canonical = [
+    { href: '/solutions', label: 'Solutions' },
+    { href: '/use-cases', label: 'Use Cases' },
+    { href: '/portfolio', label: 'Portfolio' },
+    { href: '/playground', label: 'Playground' },
+    { href: '/about', label: 'About' },
+  ]
+  if (!Array.isArray(links) || links.length === 0) return canonical
+
+  const hrefSet = new Set(links.map((l) => (l.href || '').trim().toLowerCase()))
+  const isLegacyDefaultNav =
+    hrefSet.has('/') &&
+    (hrefSet.has('/#estimator') || hrefSet.has('/#solutions')) &&
+    hrefSet.has('/playground') &&
+    hrefSet.has('/portfolio')
+
+  if (isLegacyDefaultNav) {
+    return canonical
+  }
+  return links
 }
 
 export interface PolishedPortfolioPreset {
